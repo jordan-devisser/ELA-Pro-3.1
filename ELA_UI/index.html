@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta property="twitter:card" content="summary_large_image" />
+
+    <title>ELA - English Language Assistant Pro</title>
+
+    <!-- Stylesheets -->
+    <link href="./index.css" rel="stylesheet" />
+
+    <!-- External libraries (for PDFs and DOCX handling) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.10.377/pdf.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.4.2/mammoth.browser.min.js"></script>
+
+</head>
+
+<body>
+    <!-- Header -->
+    <header class="page-header">
+      <h1>ELA - English Language Assistant Pro</h1>
+    </header>
+  
+    <!-- Main container -->
+    <main class="main-container">
+      <h2 class="section-title">Submit an Essay</h2>
+  
+      <!-- Email Input -->
+      <div class="form-group">
+        <label for="email">Enter email</label>
+        <input type="email" id="email" placeholder="firstName.lastName@email.com" />
+      </div>
+    <div class="form-group">
+        <button id="view-submissions-btn" type="button">View My Previous Submissions</button>
+      </div>
+      <!-- Submission Group + Task Type (show on same row) -->
+      <div class="form-row">
+        <div class="form-group">
+          <label for="submission-group">Submission Group</label>
+          <select id="submission-group">
+            <option hidden>Select an option</option>
+            <option value="1">1</option>
+            <option value="2">2</option>
+            <option value="3">3</option>
+            <option value="4">4</option>
+            <option value="5">5</option>
+            <option value="6">6</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="task-type">Task Type</label>
+          <select id="task-type">
+            <option hidden>Select an option</option>
+            <!-- <option value="Academic Task 1">Academic Task 1</option> -->
+            <option value="Academic Task 2">Academic Task 2</option>
+            <option value="General Task 1">General Task 1</option>
+            <option value="General Task 2">General Task 2</option>
+          </select>
+        </div>
+      </div>
+  
+      <!-- Generate Question + Download Template (show on same row) -->
+      <div class="form-row">
+        <div class="form-group">
+          <label for="generate-question">Generate Question</label>
+          <select id="generate-question">
+            <option hidden>Select an option</option>
+            <option value="Yes">Yes - I require a question</option>
+            <option value="No">No - I will enter or upload a question</option>
+          </select>
+        </div>
+        <div class="form-group download-template">
+          <a href="https://github.com/haydenkerr/INFT3039-Capstone1-GroupA-25/raw/refs/heads/main/ELA_UI/template.docx" download="ELA-Template.docx">
+            <img src="public/external/download-icon.svg" alt="Download Icon" />
+            Download Template
+          </a>
+        </div>
+      </div>
+  
+      <!-- File Upload -->
+      <div class="form-group">
+        <label>Upload a Question & Essay (TXT, PDF, or DOCX)</label>
+        <!-- <div class="file-upload">
+          <input type="text" placeholder="No file chosen" readonly />
+          <button>
+            <img src="public/external/uploadi153-jmr8.svg" alt="Upload" />
+            Choose File
+          </button>
+        </div> -->
+        <div class="file-upload" style="display: flex; gap: 0.75rem; align-items: center;">
+          <input type="text" placeholder="No file chosen" readonly style="flex: 1;" />
+
+          <button type="button">
+            <img src="public/external/uploadi153-jmr8.svg" alt="Upload" style="margin-right: 0.5rem;" />
+            Choose File
+          <button id="clear-upload" class="clear-upload-btn">
+            ❌ Clear
+          </button>
+
+        </div>
+        <!-- PDF formatting guidance --> 
+        <div id="pdf-format-warning" style="display: none; margin-top: 1rem; color: #b91c1c; background-color: #fef2f2; padding: 1rem; border: 1px solid #fca5a5; border-radius: 6px;">
+          <strong>PDF formatting tip:</strong>
+          <ul style="margin-top: 0.5rem; padding-left: 1.5rem;">
+            <li>If you are uploading a file please ensure the <code>**Question** and **Essay**</code> headers are in your file</li>
+            <li>We recomend uploading pdf files rather than copying and pasting from them</li>            
+            <li>Please check you are happy with the formatting below before submitting, especially if you copy and paste from a pdf</li>           
+          </ul>
+        </div>
+        <!-- DOCX -->
+        <div id="docx-format-warning" style="display: none; margin-top: 1rem; color: #92400e; background-color: #fff7ed; padding: 1rem; border: 1px solid #fdba74; border-radius: 6px;">
+          <strong>Word document tip:</strong>
+          <ul style="margin-top: 0.5rem; padding-left: 1.5rem;">
+            <li>If you are uploading a file please ensure the <code>**Question** and **Essay**</code> headers are in your file</li>
+            <li>Please check you are happy with the formatting below before submitting</li>
+          </ul>
+        </div>
+        <!-- TXT -->
+        <div id="txt-format-warning" style="display: none; margin-top: 1rem; color: #1e40af; background-color: #eff6ff; padding: 1rem; border: 1px solid #93c5fd; border-radius: 6px;">
+          <strong>Plain text (.txt) tip:</strong>
+          <ul style="margin-top: 0.5rem; padding-left: 1.5rem;">
+            <li>If you are uploading a file please ensure the <code>**Question** and **Essay**</code> headers are in your file</li>
+            <li>Please check you are happy with the formatting below before submitting</li>
+          </ul>
+        </div>
+        <!-- Clear Upload Button -->
+        <!-- <div class="file-upload">
+          <button id="clear-upload" style="margin-top: 0.75rem;">
+            <img src="public/external/close-circle.svg" alt="Clear" style="margin-right: 0.5rem;" />
+            Clear Upload
+          </button>
+        </div> -->
+      </div>
+
+      <!-- Task Instructions -->
+      <div id="task-instructions" class="instructions-container">
+        <label for="taskType">Task Instructions</label>
+        <p id="instructions-text">Select a task type to view the instructions.</p>
+      </div>
+  
+      <!-- Question Textarea -->
+      <div class="form-group">
+        <label for="question-text">Question</label>
+        <textarea id="question-text" rows="6" placeholder="If Generate question is yes, a question will appear here; else type or paste yours."></textarea>
+      </div>
+  
+      <!-- Essay Textarea -->
+      <div class="form-group">
+        <label for="essay-text">Essay</label>
+        <textarea id="essay-text" rows="6" placeholder="Paste your essay here, or if loading from a file, the essay text will appear here."></textarea>
+      </div>
+  
+      <!-- Word Count -->
+      <div class="form-group">
+        <label for="word-count">Word count</label>
+        <input type="text" id="word-count" readonly/>
+      </div>
+  
+      <!-- Process Submission Button -->
+      <button class="process-btn">
+        <img src="public/external/playi149-a39l.svg" alt="Process" />
+        Process Submission
+      </button>
+  
+      <!-- View Results Text -->
+      <div class="results-text">View your Results</div>
+  
+      <!-- Report Section -->
+      <div class="report-section">
+        <p>Submit an essay to view your results report</p>
+      </div>
+  
+      <!-- Submit Feedback Link -->
+      <div class="feedback-section">
+        <a href="https://forms.office.com/r/6VVza6RudT" target="_blank">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="#ffffff" class="desktop1-feedbackicon">
+                <path d="M21 4H3c-1.1 0-1.99.89-1.99 2L1 18c0 1.1.89 1.99 1.99 1.99H15l4 4V6c0-1.1-.89-2-2-2z"/>
+              </svg>
+          Submit Feedback
+        </a>
+      </div>
+    </main>
+
+    <!-- Hidden file input -->
+    <input id="fileInput" type="file" style="display: none;" accept=".txt,.pdf,.docx" />
+
+    <!-- Optional Debug output areas -->
+    <!-- <div id="output" style="white-space: pre-wrap; margin: 2rem 0;"></div> -->
+    <!-- <div id="feedback" style="margin-bottom: 2rem;"></div> -->
+
+    <!-- Main script -->
+    <script src="config.js" defer></script> 
+    <script src="script.js" defer></script>
+
+</body>
+
+</html>
