@@ -21,7 +21,7 @@ generation_config = {
 
 # Initialize Gemini model and chat session
 model = genai.GenerativeModel(
-    model_name="gemini-2.5-flash-lite",#"gemini-2.0-flash",
+    model_name="gemini-2.5-flash-lite",
     generation_config=generation_config,
 )
 chat_session = model.start_chat(history=[])
@@ -47,10 +47,10 @@ def load_system_prompt(task_id, local_override=True):
         str: The combined system prompt and refinement text.
     """
     local_paths = {
-        1: "task1generalprompt_v6.md",
-        2: "task2generalprompt_v7.md",
-        3: "task2generalprompt_v7.md",
-        4: "task2generalprompt_v7.md"
+        1: "../system_prompts/task1generalprompt_v6.md",
+        2: "../system_prompts/task2generalprompt_v7.md",
+        3: "../system_prompts/task2generalprompt_v7.md",
+        4: "../system_prompts/task2generalprompt_v7.md"
     }
 
     remote_urls = {

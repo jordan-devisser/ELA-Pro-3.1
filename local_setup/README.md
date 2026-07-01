@@ -126,3 +126,34 @@ ela_rag_docker/vector_store/
 __pycache__/
 *.pyc
 ```
+
+## Cleanup local state
+
+If you have already got rows in your local DB and you want to expunge all state so that you can work on a clean version, do the following:
+
+From the repo root:
+
+- Stop the backend and frontend servers with Ctrl+C
+
+- Ensure your venv is activated:
+
+```bash
+source .venv/Scripts/activate
+```
+
+- Delete generated local backend mock state
+```bash
+rm -f ela_rag_docker/ela_local.db
+rm -rf ela_rag_docker/vector_store
+```
+
+- Recreate the local DB, seeded tasks and questions, and FAISS vector store
+```bash
+python local_setup/init_local_db.py
+python local_setup/seed_local_questions.py
+python local_setup/seed_local_vector_store.py --max-rows 100
+```
+
+- Repeat steps 4 - 6 from the original setup procedure to restart the client, server and run a smoketest
+
+Note that `.env`, `.venv/` and `ELA_UI/config.js` can remain. They do not need to be reset to get a "fresh app".
