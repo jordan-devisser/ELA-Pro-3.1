@@ -67,10 +67,10 @@ I haven't gone deep on this yet, but it seems that FAISS vector storage is used 
 
 ## 4. Start the frontend
 
-In a new Git Bash terminal:
+In a new Git Bash terminal (from repo root):
 
 ```bash
-cd /c/Users/jorda/Documents/INFO3013-Capstone1-GroupA-2026/ELA_UI
+cd ELA_UI/
 python -m http.server 8080
 ```
 
@@ -78,10 +78,9 @@ Why: this replaces AWS Amplify for local testing. It serves the frontend at `htt
 
 ## 5. Start the backend
 
-In another Git Bash terminal:
+In another Git Bash terminal (from repo root):
 
 ```bash
-cd /c/Users/jorda/Documents/INFO3013-Capstone1-GroupA-2026
 source .venv/Scripts/activate
 cd ela_rag_docker
 uvicorn main:app --reload --host 127.0.0.1 --port 8008
