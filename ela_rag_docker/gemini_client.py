@@ -21,7 +21,7 @@ generation_config = {
 
 # Initialize Gemini model and chat session
 model = genai.GenerativeModel(
-    model_name="gemini-2.0-flash",
+    model_name="gemini-2.5-flash-lite",#"gemini-2.0-flash",
     generation_config=generation_config,
 )
 chat_session = model.start_chat(history=[])
