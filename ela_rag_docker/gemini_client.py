@@ -47,10 +47,10 @@ def load_system_prompt(task_id, local_override=True):
         str: The combined system prompt and refinement text.
     """
     local_paths = {
-        1: "../system_prompts/task1generalprompt_v6.md",
-        2: "../system_prompts/task2generalprompt_v7.md",
-        3: "../system_prompts/task2generalprompt_v7.md",
-        4: "../system_prompts/task2generalprompt_v7.md"
+        1: "../system_prompts/system.md",
+        2: "../system_prompts/system.md",
+        3: "../system_prompts/system.md",
+        4: "../system_prompts/system.md"
     }
 
     remote_urls = {
