@@ -4,6 +4,9 @@
 env/
 ENV/
 
+# Last Gemini prompt debug output
+ela_rag_docker/last_gemini_prompt_debug.txt
+
 # Local environment
 .venv/
 venv/

@@ -15,8 +15,8 @@ def main():
     parser.add_argument(
         "--max-rows",
         type=int,
-        default=100,
-        help="Maximum number of CSV rows to ingest. Default: 100.",
+        default=10000,
+        help="Maximum number of CSV rows to ingest. Default: 10000.",
     )
     parser.add_argument(
         "--csv",

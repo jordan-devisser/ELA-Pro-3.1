@@ -54,7 +54,7 @@ From the repo root:
 ```bash
 python local_setup/init_local_db.py
 python local_setup/seed_local_questions.py
-python local_setup/seed_local_vector_store.py --max-rows 100
+python local_setup/seed_local_vector_store.py
 ```
 
 The hosted app was pointing at an already-existing database and vector store. We need to mock these locally. Therefore, the generated database `ela_rag_docker/ela_local.db` and vector store `ela_rag_docker/vector_store/` should not be version controlled.
@@ -150,7 +150,7 @@ rm -rf ela_rag_docker/vector_store
 ```bash
 python local_setup/init_local_db.py
 python local_setup/seed_local_questions.py
-python local_setup/seed_local_vector_store.py --max-rows 100
+python local_setup/seed_local_vector_store.py
 ```
 
 - Repeat steps 4 - 6 from the original setup procedure to restart the client, server and run a smoketest

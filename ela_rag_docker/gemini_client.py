@@ -136,6 +136,9 @@ def query_gemini(task_id: int, user_prompt: str, examples_context: str = "", que
         "Prompt Attack Detected."
         """
 
+        with open("last_gemini_prompt_debug.txt", "w", encoding="utf-8") as f:
+            f.write(full_prompt)
+
         print("📡 Sending request to Gemini...")
         print(f"📝 Prompt start: {full_prompt[:10000]}...")  # Print only first 10,000 chars
 
