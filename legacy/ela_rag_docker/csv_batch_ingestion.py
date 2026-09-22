@@ -107,8 +107,29 @@ def ingest_csv_documents(max_rows=10000, csv_url=None):
             # Use row index as document ID
             doc_id = f"row_{idx}"
             
-            # Include hash in metadata for future duplicate checks
-            metadata_preview = f"{content[:150].replace('\n', ' ')} hash:{content_hash}"
+            question = clean_multiline(row['question'])
+            essay_excerpt = clean_multiline(row['essay'])[:1200]
+            evaluation_excerpt = clean_multiline(row['cleaned_evaluation'])[:2000]
+            band = clean_inline(row['band'])
+            task_achievement = clean_inline(row['Task Achievement'])
+            coherence = clean_inline(row['Coherence'])
+            lexical_resource = clean_inline(row['Lexical Resource'])
+            grammar = clean_inline(row['Grammar'])
+            overall_band_score = clean_inline(row['Overall Band Score'])
+
+            # Store enough retrieved context for Gemini while keeping prompt size bounded.
+            metadata_preview = (
+                f"question: {question}\n"
+                f"essay_excerpt: {essay_excerpt}\n"
+                f"band: {band}\n"
+                f"evaluation_excerpt: {evaluation_excerpt}\n"
+                f"Task Achievement: {task_achievement}\n"
+                f"Coherence: {coherence}\n"
+                f"Lexical Resource: {lexical_resource}\n"
+                f"Grammar: {grammar}\n"
+                f"Overall Band Score: {overall_band_score}\n"
+                f"hash:{content_hash}"
+            )
             
             # Add document to vector database
             vector_db.add_document(np.array(embedding), doc_id, metadata_preview)
@@ -125,6 +146,14 @@ def ingest_csv_documents(max_rows=10000, csv_url=None):
         
     except Exception as e:
         print(f"❌ Error ingesting CSV data: {str(e)}")
+
+def clean_inline(value):
+    return " ".join(str(value).split())
+
+def clean_multiline(value):
+    text = str(value).replace("\r\n", "\n").replace("\r", "\n")
+    paragraphs = [" ".join(p.split()) for p in text.split("\n") if p.strip()]
+    return "\n\n".join(paragraphs)
 
 if __name__ == "__main__":
     ingest_csv_documents()

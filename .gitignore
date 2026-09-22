@@ -1,6 +1,25 @@
+# General
 .env
 .env.*
 env/
 ENV/
-venv/
+
+# Last Gemini prompt debug output
+ela_rag_docker/last_gemini_prompt_debug.txt
+
+# Local environment
 .venv/
+venv/
+ELA_UI/config.js
+
+# Local SQLite DB
+ela_rag_docker/*.db
+ela_rag_docker/*.sqlite
+ela_rag_docker/*.sqlite3
+
+# Local generated vector store
+ela_rag_docker/vector_store/
+
+# Python cache
+__pycache__/
+*.pyc
