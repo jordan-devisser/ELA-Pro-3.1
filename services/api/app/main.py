@@ -1,0 +1,21 @@
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.core.settings import get_settings
+
+# The first call to get_settings() will create the Settings object and read in all env variables
+# Subsequent calls from across the backend will get the cached version to avoid repeating this work.
+settings = get_settings()
+
+app = FastAPI(
+    title="ELA Pro API",
+    version="0.1.0"
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"]
+)
