@@ -30,6 +30,7 @@ from jwt import PyJWKClient
 from jwt.exceptions import PyJWTError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from pydantic import EmailStr, TypeAdapter, ValidationError
 
 from app.core.settings import get_settings
 from app.db.session import get_db
@@ -44,6 +45,7 @@ ROLE_SLUGS = {
 }
 
 bearer_scheme = HTTPBearer(auto_error=False)
+email_adapter = TypeAdapter(EmailStr)
 
 class AuthenticatedUser:
     def __init__(self, user: Users, claims: dict[str, Any]):
@@ -223,10 +225,14 @@ def _get_stable_entra_user_id(claims: dict[str, Any]) -> str:
     return str(user_id)
 
 def _get_email_from_claims(claims: dict[str, Any]) -> str:
-    email = claims.get("email") or claims.get("preferred_username") or claims.get("upn")
-    if not isinstance(email, str) or not email.strip() or "@" not in email:
+    raw_email = claims.get("email")
+    if not isinstance(raw_email, str) or not raw_email.strip():
         raise _unauthorized("Access token does not contain an email/username")
-    return email.strip().lower()
+
+    try:
+        return email_adapter.validate_python(raw_email.strip()).lower()
+    except ValidationError as exc:
+        raise _unauthorized("Access token does not contain a valid email address") from exc
 
 def _get_required_name_parts_from_claims(claims: dict[str, Any]) -> tuple[str, str]:
     first_name = claims.get("given_name")
