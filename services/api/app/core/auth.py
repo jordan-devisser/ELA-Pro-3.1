@@ -1,7 +1,12 @@
 """
-The most important function in this file is validate_access_token() which accepts Entra JWT tokens from the frontend and validates them.
+The most important internal function in this file is _validate_access_token() which accepts Entra JWT tokens from the frontend and validates them.
 
-API routes will use Depends(get_current_user) to unpack JWT tokens from HTTP Requests into Python Dictionary objects that can then be trusted and read.
+The next most important internal function in this file is _sync_user_from_entra_claims(), which is responsible for linking Entra identities with user rows from our database.
+
+API routes will use Depends(get_current_user) to unpack JWT tokens from HTTP Requests into Python Dictionary objects that can then be trusted and read:
+
+- These `AuthenticatedUser` objects store both the ELA Pro user data (an SQLA ORM object) as `user`, and the token claims (from Entra) as a dict[str, Any] called `claims`
+- API routes can operate on `AuthenticatedUser` objects, but will need to call `AuthenticatedUser.to_response()` in order to prepare a frontend-safe `CurrentUserResponse` object
 
 Under the hood, this file validates those tokens before returning their local user row and claims. Each token consists of three parts: header.payload.signature. Header contains some metadata
 about the token, as well as the id of the private key that Microsoft used to sign the token. The payload contains the token's claims about its issuer, API scope and the
@@ -29,8 +34,14 @@ from sqlalchemy.orm import Session
 from app.core.settings import get_settings
 from app.db.session import get_db
 from app.models.tables import Users, UserIdentities, UserRoles
+from app.schemas.me import CurrentUserResponse
 
 PROVIDER_NAME = "microsoft"
+ROLE_SLUGS = {
+    "Student": "student",
+    "Teacher": "teacher",
+    "Administrator": "admin"
+}
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -38,6 +49,30 @@ class AuthenticatedUser:
     def __init__(self, user: Users, claims: dict[str, Any]):
         self.user = user
         self.claims = claims
+
+    def to_response(self) -> CurrentUserResponse:
+        if self.user.role is None:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Fatal - No role configured for user"
+            )
+
+        role_slug = ROLE_SLUGS.get(self.user.role.name)
+        if role_slug is None:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Fatal - Unknown role configured for user"
+            )
+
+        return CurrentUserResponse(
+            id=self.user.id,
+            email=self.user.email,
+            first_name=self.user.first_name,
+            last_name=self.user.last_name,
+            role_id=self.user.role_id,
+            role=role_slug,
+            is_active=self.user.is_active
+        )
 
 def get_current_user(
         credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
