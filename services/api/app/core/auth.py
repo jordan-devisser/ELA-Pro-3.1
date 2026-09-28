@@ -1,9 +1,9 @@
 """
 The most important function in this file is validate_access_token() which accepts Entra JWT tokens from the frontend and validates them.
 
-API routes will use Depends(get_current_token_claims) to unpack JWT tokens from HTTP Requests into Python Dictionary objects that can then be trusted and read.
+API routes will use Depends(get_current_user) to unpack JWT tokens from HTTP Requests into Python Dictionary objects that can then be trusted and read.
 
-Under the hood, this file validates those tokens before returning their claims. Each token consists of three parts: header.payload.signature. Header contains some metadata
+Under the hood, this file validates those tokens before returning their local user row and claims. Each token consists of three parts: header.payload.signature. Header contains some metadata
 about the token, as well as the id of the private key that Microsoft used to sign the token. The payload contains the token's claims about its issuer, API scope and the
 preferred username (email address) of the user it purports to authenticate. And then the signature is verified with the public key indicated by the id in the header.
 
@@ -23,10 +23,21 @@ from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jwt import PyJWKClient
 from jwt.exceptions import PyJWTError
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from app.core.settings import get_settings
+from app.db.session import get_db
+from app.models.tables import Users, UserIdentities, UserRoles
+
+PROVIDER_NAME = "microsoft"
 
 bearer_scheme = HTTPBearer(auto_error=False)
+
+class AuthenticatedUser:
+    def __init__(self, user: Users, claims: dict[str, Any]):
+        self.user = user
+        self.claims = claims
 
 def unauthorized(message: str = "Not authenticated") -> HTTPException:
     return HTTPException(
@@ -72,22 +83,121 @@ def validate_access_token(token: str) -> dict[str, Any]:
 
     return claims
 
+def sync_user_from_entra_claims(db: Session, claims: dict[str, Any]) -> Users:
+    provider_subject = get_stable_entra_user_id(claims)
+    email = get_email_from_claims(claims)
+
+    # Step 1: Check for existing Microsoft identities for the provider_subject (Entra ID) in claims
+    identity = db.scalar(
+        select(UserIdentities).where(
+            UserIdentities.provider == PROVIDER_NAME,
+            UserIdentities.provider_subject == provider_subject
+        )
+    )
+
+    # Step 2: If an existing Microsoft identity was found with that provider_subject:
+    # - Fetch the ELA Pro user associated to that identity
+    # - Deny the request if the user account is inactive
+    # - Return the local user if they are active
+    if identity:
+        user = identity.user
+        if not user.is_active:
+            raise forbidden("User account is disabled, please contact an administrator")
+        return user
+
+    # Step 3: If no matching Microsoft identity was found, search for a local ELA Pro user with a matching email
+    user = db.scalar(select(Users).where(Users.email == email))
+
+    # Step 4: If a user row was found with matching email, create and link a Microsoft identity for that account, but guard against duplicates. Then return that user
+    if user:
+        existing_identity = db.scalar(
+            select(UserIdentities).where(
+                UserIdentities.user_id == user.id,
+                UserIdentities.provider == PROVIDER_NAME
+            )
+        )
+
+        if existing_identity:
+            raise forbidden("A Microsoft identity is already linked to this ELA Pro user")
+
+        db.add(
+            UserIdentities(
+                user_id=user.id,
+                provider=PROVIDER_NAME,
+                provider_subject=provider_subject,
+                password_hash=None
+            )
+        )
+        db.commit()
+        db.refresh(user)
+
+        if not user.is_active:
+            raise forbidden("User account is disabled, please contact an administrator")
+
+        return user
+
+    # Step 5: If no user row was found with matching email, assume this is a newly registered Student user. Create and link a local user row + identity and return the user
+    student_role = db.scalar(select(UserRoles).where(UserRoles.name == "Student"))
+    if not student_role:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Fatal - Student role is not configured"
+        )
+
+    first_name, last_name = get_required_name_parts_from_claims(claims)
+    
+    user = Users(
+        email=email,
+        first_name=first_name,
+        last_name=last_name,
+        role_id=student_role.id
+    )
+    db.add(user)
+    db.flush()
+
+    db.add(
+        UserIdentities(
+            user_id=user.id,
+            provider=PROVIDER_NAME,
+            provider_subject=provider_subject,
+            password_hash=None
+        )
+    )
+
+    db.commit()
+    db.refresh(user)
+
+    return user
+
 def get_stable_entra_user_id(claims: dict[str, Any]) -> str:
-    user_id = claims.get("oid")
+    user_id = claims.get("oid") or claims.get("sub")
     if not user_id:
         raise unauthorized("Access token does not contain a valid user identifier")
     return str(user_id)
 
 def get_email_from_claims(claims: dict[str, Any]) -> str:
     email = claims.get("email") or claims.get("preferred_username") or claims.get("upn")
-    if not isinstance(email, str) or not email.strip():
+    if not isinstance(email, str) or not email.strip() or "@" not in email:
         raise unauthorized("Access token does not contain an email/username")
     return email.strip().lower()
 
-def get_current_token_claims(
-        credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme)
-) -> dict[str, Any]:
+def get_required_name_parts_from_claims(claims: dict[str, Any]) -> tuple[str, str]:
+    first_name = claims.get("given_name")
+    last_name = claims.get("family_name") or claims.get("surname")
+    if not isinstance(first_name, str) or not first_name.strip():
+        raise unauthorized("Access token does not contain a given name")
+    if not isinstance(last_name, str) or not last_name.strip():
+        raise unauthorized("Access token does not contain a family name")
+    return first_name.strip(), last_name.strip()
+
+def get_current_user(
+        credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+        db: Session = Depends(get_db)
+) -> AuthenticatedUser:
     if credentials is None:
         raise unauthorized()
 
-    return validate_access_token(credentials.credentials)
+    claims = validate_access_token(credentials.credentials)
+    user = sync_user_from_entra_claims(db, claims)
+
+    return AuthenticatedUser(user=user, claims=claims)

@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.routes import auth
 from app.core.settings import get_settings
 
 # The first call to get_settings() will create the Settings object and read in all env variables
@@ -19,3 +20,5 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"]
 )
+
+app.include_router(auth.router, prefix="/api/v1")
