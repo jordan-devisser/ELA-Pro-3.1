@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends, status
 from app.core.auth import AuthenticatedUser, get_current_user
 from app.schemas.me import CurrentUserResponse
 
-router = APIRouter(prefix="/auth")
+router = APIRouter(prefix="/auth", tags=["auth"])
 
 @router.post("/sync-profile", response_model=CurrentUserResponse, status_code=status.HTTP_200_OK)
 def sync_profile(
