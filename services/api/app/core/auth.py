@@ -39,26 +39,32 @@ class AuthenticatedUser:
         self.user = user
         self.claims = claims
 
-def unauthorized(message: str = "Not authenticated") -> HTTPException:
+def get_current_user(
+        credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+        db: Session = Depends(get_db)
+) -> AuthenticatedUser:
+    if credentials is None:
+        raise _unauthorized()
+
+    claims = _validate_access_token(credentials.credentials)
+    user = _sync_user_from_entra_claims(db, claims)
+
+    return AuthenticatedUser(user=user, claims=claims)
+
+def _unauthorized(message: str = "Not authenticated") -> HTTPException:
     return HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail=message,
         headers={"WWW-Authenticate": "Bearer"}
     )
 
-def forbidden(message: str = "Forbidden") -> HTTPException:
+def _forbidden(message: str = "Forbidden") -> HTTPException:
     return HTTPException(
         status_code=status.HTTP_403_FORBIDDEN,
         detail=message
     )
 
-def extract_scopes(claims: dict[str, Any]) -> set[str]:
-    scope_string = claims.get("scp", "")
-    if not isinstance(scope_string, str):
-        return set()
-    return set(scope_string.split())
-
-def validate_access_token(token: str) -> dict[str, Any]:
+def _validate_access_token(token: str) -> dict[str, Any]:
     settings = get_settings()
 
     try:
@@ -75,17 +81,17 @@ def validate_access_token(token: str) -> dict[str, Any]:
         )
     except PyJWTError as exc:
         # TODO: Log the precise cause of this token being rejected, but never share this with the client
-        raise unauthorized("Invalid access token") from exc
+        raise _unauthorized("Invalid access token") from exc
 
-    scopes = extract_scopes(claims)
+    scopes = _extract_scopes(claims)
     if settings.entra_required_scope not in scopes:
-        raise forbidden("Access token is missing the required API scope")
+        raise _forbidden("Access token is missing the required API scope")
 
     return claims
 
-def sync_user_from_entra_claims(db: Session, claims: dict[str, Any]) -> Users:
-    provider_subject = get_stable_entra_user_id(claims)
-    email = get_email_from_claims(claims)
+def _sync_user_from_entra_claims(db: Session, claims: dict[str, Any]) -> Users:
+    provider_subject = _get_stable_entra_user_id(claims)
+    email = _get_email_from_claims(claims)
 
     # Step 1: Check for existing Microsoft identities for the provider_subject (Entra ID) in claims
     identity = db.scalar(
@@ -102,7 +108,7 @@ def sync_user_from_entra_claims(db: Session, claims: dict[str, Any]) -> Users:
     if identity:
         user = identity.user
         if not user.is_active:
-            raise forbidden("User account is disabled, please contact an administrator")
+            raise _forbidden("User account is disabled, please contact an administrator")
         return user
 
     # Step 3: If no matching Microsoft identity was found, search for a local ELA Pro user with a matching email
@@ -118,7 +124,7 @@ def sync_user_from_entra_claims(db: Session, claims: dict[str, Any]) -> Users:
         )
 
         if existing_identity:
-            raise forbidden("A Microsoft identity is already linked to this ELA Pro user")
+            raise _forbidden("A Microsoft identity is already linked to this ELA Pro user")
 
         db.add(
             UserIdentities(
@@ -132,7 +138,7 @@ def sync_user_from_entra_claims(db: Session, claims: dict[str, Any]) -> Users:
         db.refresh(user)
 
         if not user.is_active:
-            raise forbidden("User account is disabled, please contact an administrator")
+            raise _forbidden("User account is disabled, please contact an administrator")
 
         return user
 
@@ -144,7 +150,7 @@ def sync_user_from_entra_claims(db: Session, claims: dict[str, Any]) -> Users:
             detail="Fatal - Student role is not configured"
         )
 
-    first_name, last_name = get_required_name_parts_from_claims(claims)
+    first_name, last_name = _get_required_name_parts_from_claims(claims)
     
     user = Users(
         email=email,
@@ -169,35 +175,29 @@ def sync_user_from_entra_claims(db: Session, claims: dict[str, Any]) -> Users:
 
     return user
 
-def get_stable_entra_user_id(claims: dict[str, Any]) -> str:
+def _extract_scopes(claims: dict[str, Any]) -> set[str]:
+    scope_string = claims.get("scp", "")
+    if not isinstance(scope_string, str):
+        return set()
+    return set(scope_string.split())
+
+def _get_stable_entra_user_id(claims: dict[str, Any]) -> str:
     user_id = claims.get("oid") or claims.get("sub")
     if not user_id:
-        raise unauthorized("Access token does not contain a valid user identifier")
+        raise _unauthorized("Access token does not contain a valid user identifier")
     return str(user_id)
 
-def get_email_from_claims(claims: dict[str, Any]) -> str:
+def _get_email_from_claims(claims: dict[str, Any]) -> str:
     email = claims.get("email") or claims.get("preferred_username") or claims.get("upn")
     if not isinstance(email, str) or not email.strip() or "@" not in email:
-        raise unauthorized("Access token does not contain an email/username")
+        raise _unauthorized("Access token does not contain an email/username")
     return email.strip().lower()
 
-def get_required_name_parts_from_claims(claims: dict[str, Any]) -> tuple[str, str]:
+def _get_required_name_parts_from_claims(claims: dict[str, Any]) -> tuple[str, str]:
     first_name = claims.get("given_name")
     last_name = claims.get("family_name") or claims.get("surname")
     if not isinstance(first_name, str) or not first_name.strip():
-        raise unauthorized("Access token does not contain a given name")
+        raise _unauthorized("Access token does not contain a given name")
     if not isinstance(last_name, str) or not last_name.strip():
-        raise unauthorized("Access token does not contain a family name")
+        raise _unauthorized("Access token does not contain a family name")
     return first_name.strip(), last_name.strip()
-
-def get_current_user(
-        credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
-        db: Session = Depends(get_db)
-) -> AuthenticatedUser:
-    if credentials is None:
-        raise unauthorized()
-
-    claims = validate_access_token(credentials.credentials)
-    user = sync_user_from_entra_claims(db, claims)
-
-    return AuthenticatedUser(user=user, claims=claims)

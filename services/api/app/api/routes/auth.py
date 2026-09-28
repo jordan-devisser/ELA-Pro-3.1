@@ -11,7 +11,18 @@ ROLE_SLUGS = {
     "Administrator": "admin"
 }
 
-def build_current_user_response(current: AuthenticatedUser) -> CurrentUserResponse:
+@router.post("/sync-profile", response_model=CurrentUserResponse, status_code=status.HTTP_200_OK)
+def sync_profile(
+    current: AuthenticatedUser = Depends(get_current_user)
+) -> CurrentUserResponse:
+    return _build_current_user_response(current)
+
+@router.post("/logout", status_code=status.HTTP_200_OK)
+def logout() -> dict[str, str]:
+    # TODO: If necessary, log this event. Actual log out is handled by the frontend/MSAL, not by the backend.
+    return {"status": "ok"}
+
+def _build_current_user_response(current: AuthenticatedUser) -> CurrentUserResponse:
     user = current.user
 
     if user.role is None:
@@ -36,18 +47,3 @@ def build_current_user_response(current: AuthenticatedUser) -> CurrentUserRespon
         role=role_slug,
         is_active=user.is_active
     )
-
-@router.post(
-    "/sync-profile",
-    response_model=CurrentUserResponse,
-    status_code=status.HTTP_200_OK
-)
-def sync_profile(
-    current: AuthenticatedUser = Depends(get_current_user)
-) -> CurrentUserResponse:
-    return build_current_user_response(current)
-
-@router.post("/logout", status_code=status.HTTP_200_OK)
-def logout() -> dict[str, str]:
-    # TODO: If necessary, log this event. Actual log out is handled by the frontend/MSAL, not by the backend.
-    return {"status": "ok"}
