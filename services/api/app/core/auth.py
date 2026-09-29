@@ -81,6 +81,7 @@ def get_current_user(
         db: Session = Depends(get_db)
 ) -> AuthenticatedUser:
     if credentials is None:
+        # TODO: Consider logging? Although logging requests with no auth token may be overkill.
         raise _unauthorized()
 
     claims = _validate_access_token(credentials.credentials)
@@ -122,6 +123,7 @@ def _validate_access_token(token: str) -> dict[str, Any]:
 
     scopes = _extract_scopes(claims)
     if settings.entra_required_scope not in scopes:
+        # TODO: Log misconfigured API scope.
         raise _forbidden("Access token is missing the required API scope")
 
     return claims
@@ -145,6 +147,7 @@ def _sync_user_from_entra_claims(db: Session, claims: dict[str, Any]) -> Users:
     if identity:
         user = identity.user
         if not user.is_active:
+            # TODO: Log inactive user login attempt?
             raise _forbidden("User account is disabled, please contact an administrator")
         return user
 
@@ -161,6 +164,7 @@ def _sync_user_from_entra_claims(db: Session, claims: dict[str, Any]) -> Users:
         )
 
         if existing_identity:
+            # TODO: Log Microsoft identity clash on email, but failed to find identity by provider_subject
             raise _forbidden("A Microsoft identity is already linked to this ELA Pro user")
 
         db.add(
@@ -175,6 +179,7 @@ def _sync_user_from_entra_claims(db: Session, claims: dict[str, Any]) -> Users:
         db.refresh(user)
 
         if not user.is_active:
+            # TODO: Log inactive user login attempt?
             raise _forbidden("User account is disabled, please contact an administrator")
 
         return user
@@ -182,6 +187,7 @@ def _sync_user_from_entra_claims(db: Session, claims: dict[str, Any]) -> Users:
     # Step 5: If no user row was found with matching email, assume this is a newly registered Student user. Create and link a local user row + identity and return the user
     student_role = db.scalar(select(UserRoles).where(UserRoles.name == "Student"))
     if not student_role:
+        # TODO: Log misconfigured Roles in DB
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Fatal - Student role is not configured"
@@ -221,24 +227,29 @@ def _extract_scopes(claims: dict[str, Any]) -> set[str]:
 def _get_stable_entra_user_id(claims: dict[str, Any]) -> str:
     user_id = claims.get("oid") or claims.get("sub")
     if not user_id:
+        # TODO: Log provider_subject not found in JWT token?
         raise _unauthorized("Access token does not contain a valid user identifier")
     return str(user_id)
 
 def _get_email_from_claims(claims: dict[str, Any]) -> str:
     raw_email = claims.get("email")
     if not isinstance(raw_email, str) or not raw_email.strip():
+        # TODO: Log email/username not found in JWT token?
         raise _unauthorized("Access token does not contain an email/username")
 
     try:
         return email_adapter.validate_python(raw_email.strip()).lower()
     except ValidationError as exc:
+        # TODO: Log valid email not found in JWT token email claim?
         raise _unauthorized("Access token does not contain a valid email address") from exc
 
 def _get_required_name_parts_from_claims(claims: dict[str, Any]) -> tuple[str, str]:
     first_name = claims.get("given_name")
     last_name = claims.get("family_name") or claims.get("surname")
     if not isinstance(first_name, str) or not first_name.strip():
+        # TODO: Log given name / first name not found in JWT token?
         raise _unauthorized("Access token does not contain a given name")
     if not isinstance(last_name, str) or not last_name.strip():
+        # TODO: Log last name / family name / surname not found in JWT token?
         raise _unauthorized("Access token does not contain a family name")
     return first_name.strip(), last_name.strip()
