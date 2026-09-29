@@ -42,7 +42,7 @@ def test_validate_access_token_returns_claims_for_valid_token(jwt_mocks, token_s
     result = auth._validate_access_token("raw.jwt.token")
 
     assert result == claims
-    jwk_client_cls.assert_called_once_within(token_settings.entra_jwks_url)
+    jwk_client_cls.assert_called_once_with(token_settings.entra_jwks_url)
     jwk_client.get_signing_key_from_jwt.assert_called_once_with("raw.jwt.token")
     decode.assert_called_once_with(
         "raw.jwt.token",

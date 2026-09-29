@@ -12,7 +12,7 @@ def test_extract_scopes_from_space_separated_scp():
     assert _extract_scopes({"scp": "openid profile access-as-user"}) == {
         "openid",
         "profile",
-        "access_as_user"
+        "access-as-user"
     }
 
 def test_extract_scopes_returns_empty_set_when_missing():
@@ -35,7 +35,7 @@ def test_get_stable_entra_user_id_rejects_missing_identifier():
     with pytest.raises(HTTPException) as exc_info:
         _get_stable_entra_user_id({})
 
-    assert exc_info.value.status_code == status.HTTP_401
+    assert exc_info.value.status_code == status.HTTP_401_UNAUTHORIZED
 
 def test_get_email_from_claims_normalises_email():
     claims = {"email": "   STUDENT@EXAMPLE.COM   "}
