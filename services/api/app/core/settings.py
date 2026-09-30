@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     entra_required_scope: str = "access_as_user"
 
     cors_origins: list[str] = ["http://localhost:5173"]
+    environment: str = "local"
 
     class Config:
         env_file = ".env"
