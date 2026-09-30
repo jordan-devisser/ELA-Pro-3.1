@@ -3,6 +3,7 @@ import bookLogo from './assets/book_icon.svg'
 import './App.css'
 
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import { useMsal } from '@azure/msal-react'
 
 // import each of the dashboards once setup properly
 import StudentDashboard from './features/student/StudentDashboard'
@@ -14,6 +15,11 @@ import AdminDashboard from './features/admin/AdminDashboard'
 // EVENTUALLY UPDATE THIS SO THAT THE DASHBOARD COMPONENTS RECEIVE THIS DATA FROM THE LOGIN PAGE OR FROM A GLOBAL STATE MANAGEMENT SOLUTION LIKE REACT CONTEXT OR REDUX
 
 function App() {
+  const { instance } = useMsal();
+
+  const handleLogin = () => {
+    instance.loginRedirect()
+  }
   return (
     <BrowserRouter>
       <Routes>
@@ -39,6 +45,7 @@ function App() {
                 <button
                   type="button"
                   className="LoginButton"
+                  onClick={handleLogin}
                 >
                   Login with Microsoft
                 </button>
@@ -52,6 +59,7 @@ function App() {
           }
         />
 
+{/* EVENTUALLY REPLACE THESE WITH THINGS LIKE firstName={user.firstName} etc.*/}
         {/* Student dashboard */}
         <Route
           path="/student"
