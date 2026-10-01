@@ -1,5 +1,6 @@
 //import { useState } from 'react'
-import bookLogo from './assets/book_icon.svg'
+import ELAlogo from './assets/favicon.ico'
+
 import './App.css'
 
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
@@ -9,6 +10,7 @@ import { useMsal } from '@azure/msal-react'
 import StudentDashboard from './features/student/StudentDashboard'
 import TeacherDashboard from './features/teacher/TeacherDashboard'
 import AdminDashboard from './features/admin/AdminDashboard'
+import TopBanner from './features/TopBanner'
 
 
 // CURRENTLY HAVE FIRST NAME, LAST NAME, AND ROLE HARDCODED INTO EACH DASHBOARD COMPONENT. 
@@ -31,7 +33,7 @@ function App() {
             <main className="login-page">
               <section className="login-card">
                 <img
-                  src={bookLogo}
+                  src={ELAlogo}
                   className="book"
                   alt="ELA Pro logo"
                 />
@@ -64,33 +66,45 @@ function App() {
         <Route
           path="/student"
           element={
-          <StudentDashboard 
-            firstName="John"
-            lastName="Doe"
-            role="Student"
-          />}
+            <>
+              <TopBanner />
+              <StudentDashboard 
+                firstName="John"
+                lastName="Doe"
+                role="Student"
+              />
+            </>
+          }
         />
 
         {/* Teacher dashboard */}
         <Route
           path="/teacher"
           element={
-          <TeacherDashboard 
-            firstName="Jane"
-            lastName="Smith"
-            role="Teacher"
-          />}
+            <>
+              <TopBanner />
+              <TeacherDashboard 
+                firstName="Jane"
+                lastName="Smith"
+                role="Teacher"
+              />
+            </>
+          }
         />
 
         {/* Admin dashboard */}
         <Route
           path="/admin"
           element={
-          <AdminDashboard 
-            firstName="Someone"
-            lastName="Else"
-            role="Administrator"
-          />}
+            <>
+              <TopBanner />
+              <AdminDashboard 
+                firstName="Someone"
+                lastName="Else"
+                role="Administrator"
+              />
+            </>
+          }
         />
 
       </Routes>

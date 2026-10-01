@@ -98,3 +98,34 @@ h1 {
     height: 75px;
   }
 }
+
+
+/* Top banner */
+.top-banner {
+  width: 100%;
+  height: 40px;
+  background-color: white;
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  box-sizing: border-box;
+  border-bottom: 1px solid #ddd;
+}
+
+.banner-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.banner-icon {
+  width: 42px;
+  height: 42px;
+  object-fit: contain;
+}
+
+.banner-title {
+  font-size: 24px;
+  font-weight: 600;
+  color: #1e3a8a;
+}
