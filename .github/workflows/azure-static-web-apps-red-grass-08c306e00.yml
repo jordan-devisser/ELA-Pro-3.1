@@ -4,10 +4,16 @@ on:
   push:
     branches:
       - main
+    paths:
+      - "apps/web/**"
+      - ".github/workflows/azure-static-web-apps-red-grass-08c306e00.yml"
   pull_request:
     types: [opened, synchronize, reopened, closed]
     branches:
       - main
+    paths:
+      - "apps/web/**"
+      - ".github/workflows/azure-static-web-apps-red-grass-08c306e00.yml"
 
 jobs:
   build_and_deploy_job:
