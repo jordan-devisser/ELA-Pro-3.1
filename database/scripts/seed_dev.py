@@ -7,7 +7,7 @@ Files load in name order, so parents (users) come before children (submissions).
 
 DEV ONLY: this empties every table that has a CSV before loading it.
 
-Run from services/api: python scripts/seed_dev.py
+python database/scripts/seed_dev.py
 """
 
 import csv
@@ -17,10 +17,10 @@ from pathlib import Path
 from dotenv import load_dotenv
 from sqlalchemy import URL, create_engine, text
 
-API_DIR = Path(__file__).resolve().parents[1]
-SEED_DIR = API_DIR / "seed" / "dev"
+DB_DIR = Path(__file__).resolve().parents[1]
+SEED_DIR = DB_DIR / "seed" / "dev"
 
-load_dotenv(API_DIR / ".env")
+load_dotenv(DB_DIR.parent / "services" / "api" / ".env")
 engine = create_engine(URL.create(
     "postgresql+psycopg2",
     host=os.environ["DB_HOST"],

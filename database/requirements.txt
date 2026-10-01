@@ -1,0 +1,2 @@
+-r ../services/api/requirements.txt
+sqlacodegen[pgvector]>=3.0
