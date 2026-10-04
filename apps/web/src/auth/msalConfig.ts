@@ -1,8 +1,8 @@
 import { PublicClientApplication } from '@azure/msal-browser'
 
-const clientId = import.meta.env.VITE_MSAL_CLIENT_ID ?? ''
+const clientId = import.meta.env.VITE_ENTRA_CLIENT_ID ?? ''
 const authority =
-  import.meta.env.VITE_MSAL_AUTHORITY ?? 'https://login.microsoftonline.com/common'
+  import.meta.env.VITE_ENTRA_AUTHORITY ?? 'https://login.microsoftonline.com/common'
 
 export const loginRequest = {
   scopes: ['User.Read'],
@@ -10,7 +10,7 @@ export const loginRequest = {
 
 if (!clientId) {
   console.warn(
-    'MSAL is not configured yet. Add VITE_MSAL_CLIENT_ID and VITE_MSAL_AUTHORITY to apps/web/.env before signing in.',
+    'MSAL is not configured yet. Add VITE_ENTRA_CLIENT_ID and VITE_ENTRA_AUTHORITY to apps/web/.env before signing in.',
   )
 }
 
