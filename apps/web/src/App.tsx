@@ -3,7 +3,7 @@ import ELAlogo from './assets/favicon.ico'
 
 import './App.css'
 
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { useMsal } from '@azure/msal-react'
 
 import { loginRequest } from './auth/msalConfig'
@@ -14,8 +14,10 @@ import TeacherDashboard from './features/teacher/TeacherDashboard'
 import AdminDashboard from './features/admin/AdminDashboard'
 import TopBanner from './features/TopBanner'
 
+// Supported dashboard roles in the application.
 type DashboardRole = 'student' | 'teacher' | 'admin'
 
+// Matches the backend CurrentUserResponse contract used by the API.
 type CurrentUserResponse = {
   id: number
   email: string
@@ -26,8 +28,10 @@ type CurrentUserResponse = {
   is_active: boolean
 }
 
+// Base URL for the backend API used to fetch the authenticated user record.
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000'
 
+// Normalise role strings from the API or token claims into the allowed frontend roles.
 const normalizeRole = (value?: string | string[] | null): DashboardRole | null => {
   const rawRole = Array.isArray(value) ? value[0] : value
 
@@ -42,6 +46,8 @@ const normalizeRole = (value?: string | string[] | null): DashboardRole | null =
   return null
 }
 
+// Fetch the authenticated user from the API using the token returned by MSAL.
+// The backend is the source of truth for current user details and role assignment.
 async function fetchCurrentUserFromApi(
   accessToken: string,
 ): Promise<CurrentUserResponse | null> {
@@ -83,6 +89,7 @@ async function fetchCurrentUserFromApi(
   return null
 }
 
+// Guard component that blocks access to dashboard routes unless the logged in user has the correct role.
 function ProtectedRoute({
   allowedRole,
   currentUser,
@@ -110,17 +117,23 @@ function ProtectedRoute({
 }
 
 function App() {
+  // MSAL provides the active account after Entra sign-in and redirect handling.
   const { instance, accounts } = useMsal()
   const activeAccount = accounts[0]
+  const location = useLocation()
   const [currentUser, setCurrentUser] = useState<CurrentUserResponse | null>(null)
   const [authError, setAuthError] = useState<string | null>(null)
+  const loginPageError =
+    (location.state as { error?: string } | null)?.error ?? authError ?? null
 
+  // Handle the redirect callback when the user returns from Microsoft Entra ID.
   useEffect(() => {
     instance.handleRedirectPromise().catch((error) => {
       console.error('MSAL redirect error:', error)
     })
   }, [instance])
 
+  // Fetch the current user from the API once the account is available.
   useEffect(() => {
     const loadCurrentUser = async () => {
       if (!activeAccount) {
@@ -154,6 +167,7 @@ function App() {
     void loadCurrentUser()
   }, [activeAccount, instance])
 
+  // Start the Microsoft Entra sign-in flow using the configured app registration.
   const handleLogin = () => {
     if (!import.meta.env.VITE_ENTRA_CLIENT_ID) {
       window.alert(
@@ -165,9 +179,11 @@ function App() {
     instance.loginRedirect(loginRequest)
   }
 
+  // Routes define which pages are public and which are role-protected dashboards.
   return (
     <BrowserRouter>
       <Routes>
+        {/* Public login page. Anyone can open it before authentication. */}
         <Route
           path="/"
           element={
@@ -184,9 +200,9 @@ function App() {
                     Your AI-powered IELTS assessment platform.
                   </p>
 
-                  {authError ? (
+                  {loginPageError ? (
                     <p className="login-info" style={{ color: '#b91c1c', maxWidth: '28rem' }}>
-                      {authError}
+                      {loginPageError}
                     </p>
                   ) : null}
 
@@ -207,6 +223,7 @@ function App() {
           }
         />
 
+        {/* Student-only dashboard. */}
         <Route
           path="/student"
           element={
@@ -223,6 +240,7 @@ function App() {
           }
         />
 
+        {/* Teacher-only dashboard. */}
         <Route
           path="/teacher"
           element={
@@ -239,6 +257,7 @@ function App() {
           }
         />
 
+        {/* Admin-only dashboard. */}
         <Route
           path="/admin"
           element={
@@ -255,9 +274,20 @@ function App() {
           }
         />
 
+        {/* Catch-all route: if the user role is unrecognised, do not redirect to a dashboard. Stay on the login page and show an error. */}
         <Route
           path="*"
-          element={<Navigate to={currentUser ? `/${normalizeRole(currentUser.role) ?? ''}` : '/'} replace />}
+          element={
+            currentUser && normalizeRole(currentUser.role) ? (
+              <Navigate to={`/${normalizeRole(currentUser.role) ?? ''}`} replace />
+            ) : (
+              <Navigate
+                to="/"
+                replace
+                state={{ error: 'Unknown user role. Please contact your administrator.' }}
+              />
+            )
+          }
         />
       </Routes>
     </BrowserRouter>
