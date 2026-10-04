@@ -109,7 +109,7 @@ function ProtectedRoute({
   return <>{children}</>
 }
 
-function App() {
+function AppRoutes() {
   // MSAL provides the active account after Entra sign-in and redirect handling.
   const { instance, accounts } = useMsal()
   const activeAccount = accounts[0]
@@ -174,115 +174,121 @@ function App() {
 
   // Routes define which pages are public and which are role-protected dashboards.
   return (
-    <BrowserRouter>
-      <Routes>
-        {/* Public login page. Anyone can open it before authentication. */}
-        <Route
-          path="/"
-          element={
-            currentUser ? (
-              <Navigate to={`/${currentUser.role}`} replace />
-            ) : (
-              <main className="login-page">
-                <section className="login-card">
-                  <img src={ELAlogo} className="book" alt="ELA Pro logo" />
+    <Routes>
+      {/* Public login page. Anyone can open it before authentication. */}
+      <Route
+        path="/"
+        element={
+          currentUser ? (
+            <Navigate to={`/${currentUser.role}`} replace />
+          ) : (
+            <main className="login-page">
+              <section className="login-card">
+                <img src={ELAlogo} className="book" alt="ELA Pro logo" />
 
-                  <h1>Welcome to ELA Pro</h1>
+                <h1>Welcome to ELA Pro</h1>
 
-                  <p className="subtitle">
-                    Your AI-powered IELTS assessment platform.
+                <p className="subtitle">
+                  Your AI-powered IELTS assessment platform.
+                </p>
+
+                {loginPageError ? (
+                  <p className="login-info" style={{ color: '#b91c1c', maxWidth: '28rem' }}>
+                    {loginPageError}
                   </p>
+                ) : null}
 
-                  {loginPageError ? (
-                    <p className="login-info" style={{ color: '#b91c1c', maxWidth: '28rem' }}>
-                      {loginPageError}
-                    </p>
-                  ) : null}
+                <button
+                  type="button"
+                  className="LoginButton"
+                  onClick={handleLogin}
+                >
+                  Login with Microsoft
+                </button>
 
-                  <button
-                    type="button"
-                    className="LoginButton"
-                    onClick={handleLogin}
-                  >
-                    Login with Microsoft
-                  </button>
+                <p className="login-info">
+                  Sign in using your ELA Pro account
+                </p>
+              </section>
+            </main>
+          )
+        }
+      />
 
-                  <p className="login-info">
-                    Sign in using your ELA Pro account
-                  </p>
-                </section>
-              </main>
-            )
-          }
-        />
-
-        {/* Student-only dashboard. */}
-        <Route
-          path="/student"
-          element={
-            <ProtectedRoute allowedRole="Student" currentUser={currentUser}>
-              <>
-                <TopBanner />
-                <StudentDashboard
-                  firstName={currentUser?.first_name ?? 'John'}
-                  lastName={currentUser?.last_name ?? 'Doe'}
-                  role="Student"
-                />
-              </>
-            </ProtectedRoute>
-          }
-        />
-
-        {/* Teacher-only dashboard. */}
-        <Route
-          path="/teacher"
-          element={
-            <ProtectedRoute allowedRole="Teacher" currentUser={currentUser}>
-              <>
-                <TopBanner />
-                <TeacherDashboard
-                  firstName={currentUser?.first_name ?? 'Jane'}
-                  lastName={currentUser?.last_name ?? 'Smith'}
-                  role="Teacher"
-                />
-              </>
-            </ProtectedRoute>
-          }
-        />
-
-        {/* Admin-only dashboard. */}
-        <Route
-          path="/admin"
-          element={
-            <ProtectedRoute allowedRole="Administrator" currentUser={currentUser}>
-              <>
-                <TopBanner />
-                <AdminDashboard
-                  firstName={currentUser?.first_name ?? 'Someone'}
-                  lastName={currentUser?.last_name ?? 'Else'}
-                  role="Administrator"
-                />
-              </>
-            </ProtectedRoute>
-          }
-        />
-
-        {/* Catch-all route: if the user role is unrecognised, do not redirect to a dashboard. Stay on the login page and show an error. */}
-        <Route
-          path="*"
-          element={
-            currentUser && isValidRole(currentUser.role) ? (
-              <Navigate to={`/${currentUser.role}`} replace />
-            ) : (
-              <Navigate
-                to="/"
-                replace
-                state={{ error: 'Unknown user role. Please contact your administrator.' }}
+      {/* Student-only dashboard. */}
+      <Route
+        path="/student"
+        element={
+          <ProtectedRoute allowedRole="Student" currentUser={currentUser}>
+            <>
+              <TopBanner />
+              <StudentDashboard
+                firstName={currentUser?.first_name ?? 'John'}
+                lastName={currentUser?.last_name ?? 'Doe'}
+                role="Student"
               />
-            )
-          }
-        />
-      </Routes>
+            </>
+          </ProtectedRoute>
+        }
+      />
+
+      {/* Teacher-only dashboard. */}
+      <Route
+        path="/teacher"
+        element={
+          <ProtectedRoute allowedRole="Teacher" currentUser={currentUser}>
+            <>
+              <TopBanner />
+              <TeacherDashboard
+                firstName={currentUser?.first_name ?? 'Jane'}
+                lastName={currentUser?.last_name ?? 'Smith'}
+                role="Teacher"
+              />
+            </>
+          </ProtectedRoute>
+        }
+      />
+
+      {/* Admin-only dashboard. */}
+      <Route
+        path="/admin"
+        element={
+          <ProtectedRoute allowedRole="Administrator" currentUser={currentUser}>
+            <>
+              <TopBanner />
+              <AdminDashboard
+                firstName={currentUser?.first_name ?? 'Someone'}
+                lastName={currentUser?.last_name ?? 'Else'}
+                role="Administrator"
+              />
+            </>
+          </ProtectedRoute>
+        }
+      />
+
+      {/* Catch-all route: if the user role is unrecognised, do not redirect to a dashboard. Stay on the login page and show an error. */}
+      <Route
+        path="*"
+        element={
+          currentUser && isValidRole(currentUser.role) ? (
+            <Navigate to={`/${currentUser.role}`} replace />
+          ) : (
+            <Navigate
+              to="/"
+              replace
+              state={{ error: 'Unknown user role. Please contact your administrator.' }}
+            />
+          )
+        }
+      />
+    </Routes>
+  )
+}
+
+function App() {
+  return (
+    <BrowserRouter>
+      <AppRoutes />
     </BrowserRouter>
   )
 }
