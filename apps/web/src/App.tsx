@@ -155,9 +155,9 @@ function App() {
   }, [activeAccount, instance])
 
   const handleLogin = () => {
-    if (!import.meta.env.VITE_MSAL_CLIENT_ID) {
+    if (!import.meta.env.VITE_ENTRA_CLIENT_ID) {
       window.alert(
-        'Add VITE_MSAL_CLIENT_ID and VITE_MSAL_AUTHORITY to apps/web/.env before logging in with Microsoft.',
+        'Add VITE_ENTRA_CLIENT_ID and VITE_ENTRA_AUTHORITY to apps/web/.env before logging in with Microsoft.',
       )
       return
     }
