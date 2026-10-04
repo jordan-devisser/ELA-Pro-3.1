@@ -15,7 +15,7 @@ import AdminDashboard from './features/admin/AdminDashboard'
 import TopBanner from './features/TopBanner'
 
 // Supported dashboard roles in the application.
-type DashboardRole = 'student' | 'teacher' | 'admin'
+type DashboardRole = 'Student' | 'Teacher' | 'Administrator'
 
 // Matches the backend CurrentUserResponse contract used by the API.
 type CurrentUserResponse = {
@@ -31,20 +31,9 @@ type CurrentUserResponse = {
 // Base URL for the backend API used to fetch the authenticated user record.
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000'
 
-// Normalise role strings from the API or token claims into the allowed frontend roles.
-const normalizeRole = (value?: string | string[] | null): DashboardRole | null => {
-  const rawRole = Array.isArray(value) ? value[0] : value
-
-  if (!rawRole) return null
-
-  const role = rawRole.toLowerCase()
-
-  if (role === 'student' || role === 'students') return 'student'
-  if (role === 'teacher' || role === 'teachers') return 'teacher'
-  if (role === 'admin' || role === 'administrator' || role === 'administrators') return 'admin'
-
-  return null
-}
+// The backend will only ever return one of the three allowed role names.
+const isValidRole = (role: string): role is DashboardRole =>
+  role === 'Student' || role === 'Teacher' || role === 'Administrator'
 
 // Fetch the authenticated user from the API using the token returned by MSAL.
 // The backend is the source of truth for current user details and role assignment.
@@ -71,13 +60,19 @@ async function fetchCurrentUserFromApi(
       const payload = (await response.json()) as Partial<CurrentUserResponse>
 
       if (payload?.role && typeof payload.email === 'string') {
+        const role = payload.role
+
+        if (!isValidRole(role)) {
+          return null
+        }
+
         return {
           id: payload.id ?? 0,
           email: payload.email,
           first_name: payload.first_name ?? 'User',
           last_name: payload.last_name ?? 'User',
           role_id: payload.role_id ?? 0,
-          role: normalizeRole(payload.role) ?? payload.role,
+          role,
           is_active: payload.is_active ?? true,
         }
       }
@@ -103,14 +98,12 @@ function ProtectedRoute({
     return <Navigate to="/" replace />
   }
 
-  const normalizedCurrentRole = normalizeRole(currentUser.role)
-
-  if (!normalizedCurrentRole) {
+  if (!isValidRole(currentUser.role)) {
     return <Navigate to="/" replace />
   }
 
-  if (normalizedCurrentRole !== allowedRole) {
-    return <Navigate to={`/${normalizedCurrentRole}`} replace />
+  if (currentUser.role !== allowedRole) {
+    return <Navigate to={`/${currentUser.role}`} replace />
   }
 
   return <>{children}</>
@@ -188,7 +181,7 @@ function App() {
           path="/"
           element={
             currentUser ? (
-              <Navigate to={`/${normalizeRole(currentUser.role) ?? ''}`} replace />
+              <Navigate to={`/${currentUser.role}`} replace />
             ) : (
               <main className="login-page">
                 <section className="login-card">
@@ -227,7 +220,7 @@ function App() {
         <Route
           path="/student"
           element={
-            <ProtectedRoute allowedRole="student" currentUser={currentUser}>
+            <ProtectedRoute allowedRole="Student" currentUser={currentUser}>
               <>
                 <TopBanner />
                 <StudentDashboard
@@ -244,7 +237,7 @@ function App() {
         <Route
           path="/teacher"
           element={
-            <ProtectedRoute allowedRole="teacher" currentUser={currentUser}>
+            <ProtectedRoute allowedRole="Teacher" currentUser={currentUser}>
               <>
                 <TopBanner />
                 <TeacherDashboard
@@ -261,7 +254,7 @@ function App() {
         <Route
           path="/admin"
           element={
-            <ProtectedRoute allowedRole="admin" currentUser={currentUser}>
+            <ProtectedRoute allowedRole="Administrator" currentUser={currentUser}>
               <>
                 <TopBanner />
                 <AdminDashboard
@@ -278,8 +271,8 @@ function App() {
         <Route
           path="*"
           element={
-            currentUser && normalizeRole(currentUser.role) ? (
-              <Navigate to={`/${normalizeRole(currentUser.role) ?? ''}`} replace />
+            currentUser && isValidRole(currentUser.role) ? (
+              <Navigate to={`/${currentUser.role}`} replace />
             ) : (
               <Navigate
                 to="/"
