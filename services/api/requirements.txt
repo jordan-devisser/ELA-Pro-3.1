@@ -1,3 +1,9 @@
-SQLAlchemy
-psycopg2-binary
-python-dotenv
+SQLAlchemy==2.0.38
+psycopg2-binary==2.9.13
+python-dotenv==1.0.1
+pydantic[email]==2.10.6
+pydantic-settings==2.8.1
+fastapi==0.115.11
+PyJWT[crypto]==2.15.0
+pgvector==0.5.0
+uvicorn[standard]==0.34.0
