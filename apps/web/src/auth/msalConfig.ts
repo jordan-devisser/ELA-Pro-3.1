@@ -4,8 +4,8 @@ const clientId = import.meta.env.VITE_ENTRA_CLIENT_ID ?? ''
 const authority =
   import.meta.env.VITE_ENTRA_AUTHORITY ?? 'https://login.microsoftonline.com/common'
 
-export const loginRequest = {
-  scopes: ['User.Read'],
+export const tokenRequest = {
+  scopes: [import.meta.env.VITE_ENTRA_API_SCOPE],
 }
 
 if (!clientId) {
