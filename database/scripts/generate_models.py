@@ -24,7 +24,7 @@ url = os.environ["DATABASE_URL"]
 TMP_FILE = OUT_FILE.with_suffix(".tmp")
 
 result = subprocess.run(
-    ["sqlacodegen", url.render_as_string(hide_password=False), "--outfile", str(TMP_FILE)],
+    ["sqlacodegen", url, "--outfile", str(TMP_FILE)],
     capture_output=True, text=True,
 )
 if result.returncode != 0:
