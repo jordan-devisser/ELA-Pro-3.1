@@ -194,7 +194,7 @@ function AppRoutes() {
                   className="LoginButton"
                   onClick={handleLogin}
                 >
-                  Login with Microsoft
+                  Login / Signup with Microsoft
                 </button>
 
                 <p className="login-info">
