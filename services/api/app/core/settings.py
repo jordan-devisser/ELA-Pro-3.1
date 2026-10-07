@@ -20,6 +20,10 @@ class Settings(BaseSettings):
     cors_origins: list[str] = ["http://localhost:5173"]
     environment: str = "local"
 
+    gemini_api_key: str
+    gemini_model: str = "gemini-3.5-flash-lite"
+    gemini_timeout_secs: int = 60
+
     class Config:
         env_file = ".env"
 
