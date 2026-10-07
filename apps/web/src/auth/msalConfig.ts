@@ -1,6 +1,7 @@
 import { PublicClientApplication } from '@azure/msal-browser'
 
 const clientId = import.meta.env.VITE_ENTRA_CLIENT_ID ?? ''
+const redirect = import.meta.env.VITE_ENTRA_REDIRECT_URI ?? window.location.origin
 const authority =
   import.meta.env.VITE_ENTRA_AUTHORITY ?? 'https://login.microsoftonline.com/common'
 
@@ -18,8 +19,8 @@ export const msalConfig = {
   auth: {
     clientId,
     authority,
-    redirectUri: window.location.origin,
-    postLogoutRedirectUri: window.location.origin,
+    redirectUri: redirect,
+    postLogoutRedirectUri: redirect,
   },
   cache: {
     cacheLocation: 'sessionStorage',
