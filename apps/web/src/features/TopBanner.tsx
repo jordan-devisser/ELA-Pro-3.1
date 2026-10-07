@@ -9,7 +9,7 @@ function TopBanner() {
 
   const handleLogout = () => {
     instance.logoutRedirect({
-      postLogoutRedirectUri: window.location.origin,
+      postLogoutRedirectUri: import.meta.env.VITE_ENTRA_REDIRECT_URI ?? window.location.origin,
     })
   }
 
@@ -18,16 +18,17 @@ function TopBanner() {
 
   return (
     <header className="top-banner">
+      {/* Top left logo */}
       <div className="banner-brand">
         <img
           src={bookLogo}
           alt="ELA Pro"
           className="banner-icon"
         />
-
         <span className="banner-title">ELA Pro</span>
       </div>
 
+      {/* Top right user menu */}
       <div className="top-banner-user">
         <button
           type="button"
@@ -41,7 +42,7 @@ function TopBanner() {
 
         {isMenuOpen ? (
           <div className="user-menu" role="menu">
-            <div className="user-menu-header">{userLabel}</div>
+            <div className="user-menu-header">{userLabel}</div>       {/* Possibly update this so that it allows user to view their settings? rather than just listing email*/}
             <button
               type="button"
               className="logout-button"

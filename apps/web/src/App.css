@@ -18,8 +18,6 @@ body {
   align-items: center;
   padding: 24px;
 }
-
-/* Login card */
 .login-card {
   width: 100%;
   max-width: 440px;
@@ -29,31 +27,23 @@ body {
   text-align: center;
   box-shadow: 0 10px 35px rgba(0, 0, 0, 0.08);
 }
-
-/* Logo */
 .book {
   width: 90px;
   height: 90px;
   margin-bottom: 24px;
 }
-
-/* Heading */
 h1 {
   margin: 0;
   font-size: 32px;
   font-weight: 700;
   color: #172554;
 }
-
-/* Description */
 .subtitle {
   margin: 14px 0 30px;
   color: #64748b;
   font-size: 16px;
   line-height: 1.6;
 }
-
-/* Login button */
 .LoginButton {
   width: 100%;
   padding: 14px 20px;
@@ -66,12 +56,10 @@ h1 {
   cursor: pointer;
   transition: background 0.2s ease, transform 0.2s ease;
 }
-
 .LoginButton:hover {
   background: #1d4ed8;
   transform: translateY(-1px);
 }
-
 .LoginButton:active {
   transform: translateY(0);
 }
@@ -85,14 +73,8 @@ h1 {
 
 /* Mobile */
 @media (max-width: 500px) {
-  .login-card {
-    padding: 36px 24px;
-  }
-
-  h1 {
-    font-size: 28px;
-  }
-
+  .login-card {padding: 36px 24px;}
+  h1 {font-size: 28px;}
   .book {
     width: 75px;
     height: 75px;
@@ -112,31 +94,26 @@ h1 {
   box-sizing: border-box;
   border-bottom: 1px solid #ddd;
 }
-
 .banner-brand {
   display: flex;
   align-items: center;
   gap: 12px;
 }
-
 .banner-icon {
   width: 42px;
   height: 42px;
   object-fit: contain;
 }
-
 .banner-title {
   font-size: 24px;
   font-weight: 600;
   color: #1e3a8a;
 }
-
 .top-banner-user {
   position: relative;
   display: flex;
   align-items: center;
 }
-
 .user-menu-button {
   border: none;
   background: transparent;
@@ -147,17 +124,14 @@ h1 {
   padding: 4px;
   border-radius: 999px;
 }
-
 .user-menu-button:hover {
   background: #f3f4f6;
 }
-
 .user-icon {
   width: 22px;
   height: 22px;
   object-fit: contain;
 }
-
 .user-menu {
   position: absolute;
   top: calc(100% + 8px);
@@ -169,7 +143,6 @@ h1 {
   min-width: 180px;
   z-index: 10;
 }
-
 .user-menu-header {
   padding: 10px 12px 8px;
   font-size: 12px;
@@ -177,7 +150,6 @@ h1 {
   border-bottom: 1px solid #f1f5f9;
   word-break: break-word;
 }
-
 .logout-button {
   width: 100%;
   border: none;
@@ -188,7 +160,23 @@ h1 {
   padding: 10px 12px;
   cursor: pointer;
 }
-
 .logout-button:hover {
   background: #f8fafc;
 }
+
+/* Student tabs */
+.dashboard-tabs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.dashboard-tab-buttons {
+  display: flex;
+  gap: 8px;
+}
+.start-exam-button {
+  margin-left: auto;
+}
+
+
