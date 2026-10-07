@@ -18,15 +18,8 @@ API_DIR = REPO_ROOT / "services" / "api"
 OUT_FILE = API_DIR / "app" / "models" / "tables.py"
 
 load_dotenv(API_DIR / ".env")
-url = URL.create(
-    "postgresql+psycopg2",
-    host=os.environ["DB_HOST"],
-    port=int(os.environ.get("DB_PORT", 5432)),
-    database=os.environ["DB_NAME"],
-    username=os.environ["DB_USER"],
-    password=os.environ["DB_PASSWORD"],
-    query={"sslmode": "require"},
-)
+url = os.environ["DATABASE_URL"]
+
 
 TMP_FILE = OUT_FILE.with_suffix(".tmp")
 
