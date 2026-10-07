@@ -5,7 +5,7 @@ import './App.css'
 
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { useMsal } from '@azure/msal-react'
-import { InteractionRequiredAuthError } from '@azure/msal-browser'
+import { InteractionRequiredAuthError, InteractionStatus } from '@azure/msal-browser'
 
 import { tokenRequest } from './auth/msalConfig'
 
@@ -32,9 +32,12 @@ type CurrentUserResponse = {
 // Base URL for the backend API used to fetch the authenticated user record.
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000'
 
-// The backend will only ever return one of the three allowed role names.
+// Roles with dashboards are routed directly; other values reach the catch-all route.
 const isValidRole = (role: string): role is DashboardRole =>
   role === 'student' || role === 'teacher' || role === 'admin'
+
+const getRolePath = (role: string) =>
+  isValidRole(role) ? `/${role}` : '/unknown-role'
 
 // Fetch the authenticated user from the API using the token returned by MSAL.
 // The backend is the source of truth for current user details and role assignment.
@@ -53,10 +56,9 @@ async function fetchCurrentUserFromApi(
 
     const payload = (await response.json()) as Partial<CurrentUserResponse>
 
-    if (!payload?.role || typeof payload.email !== 'string') return null
-
-    const role = payload.role
-    if (!isValidRole(role)) return null
+    if (typeof payload?.role !== 'string' || typeof payload.email !== 'string') {
+      return null
+    }
 
     return {
       id: payload.id ?? 0,
@@ -64,7 +66,7 @@ async function fetchCurrentUserFromApi(
       first_name: payload.first_name ?? 'User',
       last_name: payload.last_name ?? 'User',
       role_id: payload.role_id ?? 0,
-      role,
+      role: payload.role,
       is_active: payload.is_active ?? true,
     }
   } catch {
@@ -76,12 +78,22 @@ async function fetchCurrentUserFromApi(
 function ProtectedRoute({
   allowedRole,
   currentUser,
+  isLoadingUser,
   children,
 }: {
   allowedRole: DashboardRole
   currentUser: CurrentUserResponse | null
+  isLoadingUser: boolean
   children: React.ReactNode
 }) {
+  if (isLoadingUser) {
+    return (
+      <main className="login-page" role="status">
+        Loading your account...
+      </main>
+    )
+  }
+
   if (!currentUser || !currentUser.is_active) {
     return <Navigate to="/" replace />
   }
@@ -99,22 +111,29 @@ function ProtectedRoute({
 
 function AppRoutes() {
   // MSAL provides the active account after Entra sign-in and redirect handling.
-  const { instance, accounts } = useMsal()
+  const { instance, accounts, inProgress } = useMsal()
   const activeAccount = accounts[0]
   const location = useLocation()
   const [currentUser, setCurrentUser] = useState<CurrentUserResponse | null>(null)
   const [authError, setAuthError] = useState<string | null>(null)
+  const [isLoadingUser, setIsLoadingUser] = useState(true)
   const loginPageError =
     (location.state as { error?: string } | null)?.error ?? authError ?? null
 
   // Fetch the current user from the API once the account is available.
   useEffect(() => {
+    if (inProgress !== InteractionStatus.None) return
+
     const loadCurrentUser = async () => {
       if (!activeAccount) {
         setCurrentUser(null)
         setAuthError(null)
+        setIsLoadingUser(false)
         return
       }
+
+      setIsLoadingUser(true)
+      let redirectStarted = false
 
       try {
         const response = await instance.acquireTokenSilent({
@@ -135,21 +154,25 @@ function AppRoutes() {
         setAuthError(null)
       } catch (error) {
         if (error instanceof InteractionRequiredAuthError) {
+          redirectStarted = true
           void instance
             .acquireTokenRedirect({ ...tokenRequest, account: activeAccount })
             .catch(() => {
               setAuthError('Unable to get an access token for the API. Please sign in again.')
+              setIsLoadingUser(false)
             })
           return
         }
 
         setAuthError('Unable to get an access token for the API.')
         setCurrentUser(null)
+      } finally {
+        if (!redirectStarted) setIsLoadingUser(false)
       }
     }
 
     void loadCurrentUser()
-  }, [activeAccount, instance])
+  }, [activeAccount, inProgress, instance])
 
   // Start the Microsoft Entra sign-in flow using the configured app registration.
   const handleLogin = () => {
@@ -171,7 +194,7 @@ function AppRoutes() {
         path="/"
         element={
           currentUser ? (
-            <Navigate to={`/${currentUser.role}`} replace />
+            <Navigate to={getRolePath(currentUser.role)} replace />
           ) : (
             <main className="login-page">
               <section className="login-card">
@@ -206,11 +229,35 @@ function AppRoutes() {
         }
       />
 
+      {/* MSAL returns here as expected by RedirectURI; keep the route mounted until the user's role is loaded. */}
+      <Route
+        path="/auth/callback"
+        element={
+          isLoadingUser ? (
+            <main className="login-page" role="status">
+              Completing sign-in and account creation...
+            </main>
+          ) : currentUser ? (
+            <Navigate to={getRolePath(currentUser.role)} replace />
+          ) : (
+            <Navigate
+              to="/"
+              replace
+              state={authError ? { error: authError } : undefined}
+            />
+          )
+        }
+      />
+
       {/* Student-only dashboard. */}
       <Route
         path="/student"
         element={
-          <ProtectedRoute allowedRole="student" currentUser={currentUser}>
+          <ProtectedRoute
+            allowedRole="student"
+            currentUser={currentUser}
+            isLoadingUser={isLoadingUser}
+          >
             <>
               <TopBanner />
               <StudentDashboard
@@ -227,7 +274,11 @@ function AppRoutes() {
       <Route
         path="/teacher"
         element={
-          <ProtectedRoute allowedRole="teacher" currentUser={currentUser}>
+          <ProtectedRoute
+            allowedRole="teacher"
+            currentUser={currentUser}
+            isLoadingUser={isLoadingUser}
+          >
             <>
               <TopBanner />
               <TeacherDashboard
@@ -244,7 +295,11 @@ function AppRoutes() {
       <Route
         path="/admin"
         element={
-          <ProtectedRoute allowedRole="admin" currentUser={currentUser}>
+          <ProtectedRoute
+            allowedRole="admin"
+            currentUser={currentUser}
+            isLoadingUser={isLoadingUser}
+          >
             <>
               <TopBanner />
               <AdminDashboard
@@ -257,17 +312,33 @@ function AppRoutes() {
         }
       />
 
-      {/* Catch-all route: if the user role is unrecognised, do not redirect to a dashboard. Stay on the login page and show an error. */}
+      {/* Catch-all route: unknown roles are shown here rather than sent to a dashboard. */}
       <Route
         path="*"
         element={
-          currentUser && isValidRole(currentUser.role) ? (
+          isLoadingUser ? (
+            <main className="login-page" role="status">
+              Loading your account...
+            </main>
+          ) : currentUser && isValidRole(currentUser.role) ? (
             <Navigate to={`/${currentUser.role}`} replace />
+          ) : currentUser ? (
+            <main className="login-page">
+              <section className="login-card">
+                <h1>Unrecognized user role</h1>
+                <p>
+                  Unknown user role &quot;{currentUser.role}&quot;. Please
+                  contact your administrator.
+                </p>
+              </section>
+            </main>
           ) : (
             <Navigate
               to="/"
               replace
-              state={{ error: 'Unknown user role. Please contact your administrator.' }}
+              state={{
+                error: 'Unable to determine your user role. Please sign in again.',
+              }}
             />
           )
         }
