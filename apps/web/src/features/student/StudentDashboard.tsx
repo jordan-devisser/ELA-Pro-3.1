@@ -32,6 +32,10 @@ function StudentDashboard({
     window.alert('Requesting teacher review is not available yet.')
   }
 
+  const subscriptions = () => {
+    window.alert('Subscription related functions are not available yet.')
+  }
+
   const toggleAttemptRow = (rowId: number) => {
     setExpandedRow(current => current === rowId ? null : rowId)
   }
@@ -90,7 +94,6 @@ function StudentDashboard({
                   </tr>
                 </thead>
                 <tbody>
-                  {/* MAKE SURE THIS IS ALL FORMATTED CORRECTLY AND USES API'S/SQL QUERY TO RETRIEVE AND SORT TABLE RESULTS */}
                   {placeholderAttempts.map((rowId, index) => {
                     const isExpanded = expandedRow === rowId
                     const detailsId = `attempt-${rowId}-details`
@@ -98,6 +101,7 @@ function StudentDashboard({
 
                     return (
                       <Fragment key={`attempt-${rowId}`}>
+                        {/* MAKE SURE THIS IS ALL FORMATTED CORRECTLY AND USES API'S/SQL QUERY TO RETRIEVE AND SORT TABLE RESULTS */}
                         <tr
                           className={`attempt-row${isExpanded ? ' is-expanded' : ''}${isLast && !isExpanded ? ' is-last' : ''}`}
                           onClick={() => toggleAttemptRow(rowId)}
@@ -142,6 +146,47 @@ function StudentDashboard({
               </table>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Subscription */}
+      {activeTab === 'subscription' && (
+        <div className="subscription-grid">
+          <section className="subscription-card">
+            <h2>Current Plan</h2>
+            <div className="subscription-plan">
+              <div className="subscription-plan-header">
+                {/* REPLACE WITH ALL THE ACTUAL SUBSCRIPTION PLAN DATA... */}
+                <div>
+                  <p className="subscription-plan-name">Pro Plan</p>
+                  <p className="subscription-plan-description">Unlimited submissions · AI feedback · Expert review</p>
+                </div>
+                {/*<Badge label="Active" color="#059669" />*/}
+              </div>
+              <p className="subscription-price">$29<span>/mo</span></p>
+              <p className="subscription-next-billing">Next billing: Aug 22, 2026</p>
+            </div>
+            <div className="subscription-actions">
+              <button className="subscription-action-button" onClick={subscriptions}>
+                Change Plan
+              </button>
+              <button className="subscription-action-button subscription-cancel-button" onClick={subscriptions}>
+                Cancel Subscription
+              </button>
+            </div>
+          </section>
+          <section className="subscription-card">
+            <h2>Billing History</h2>
+            <div className="billing-history">
+              {/* REPLACE WITH ALL THE ACTUAL BILLING HISTORY DATA... OR DELETE??? */}
+              {[['Jul 22, 2026', 'Pro Plan', '$29.00'], ['Jun 22, 2026', 'Pro Plan', '$29.00'], ['May 22, 2026', 'Pro Plan', '$29.00']].map(([date, plan, amt]) => (
+                <div key={date} className="billing-history-row">
+                  <div><p className="billing-plan-name">{plan}</p><p className="billing-date">{date}</p></div>
+                  <p className="billing-amount">{amt}</p>
+                </div>
+              ))}
+            </div>
+          </section>
         </div>
       )}
 
