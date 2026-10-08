@@ -166,6 +166,21 @@ function AppRoutes() {
   // Routes define which pages are public and which are role-protected dashboards.
   return (
     <Routes>
+      {import.meta.env.DEV ? (
+        <Route
+          path="/__preview/student"
+          element={
+            <>
+              <TopBanner />
+              <StudentDashboard
+                firstName={currentUser?.first_name ?? 'Student_Test'}
+                userID={currentUser?.id ?? 0}
+              />
+            </>
+          }
+        />
+      ) : null}
+
       {/* Public login page. Anyone can open it before authentication. */}
       <Route
         path="/"
@@ -215,8 +230,7 @@ function AppRoutes() {
               <TopBanner />
               <StudentDashboard
                 firstName={currentUser?.first_name ?? 'John'}
-                lastName={currentUser?.last_name ?? 'Doe'}
-                role="Student"
+                userID={currentUser?.id ?? 0}
               />
             </>
           </ProtectedRoute>
@@ -232,8 +246,7 @@ function AppRoutes() {
               <TopBanner />
               <TeacherDashboard
                 firstName={currentUser?.first_name ?? 'Jane'}
-                lastName={currentUser?.last_name ?? 'Smith'}
-                role="Teacher"
+                userID={currentUser?.id ?? 0}
               />
             </>
           </ProtectedRoute>
@@ -249,8 +262,7 @@ function AppRoutes() {
               <TopBanner />
               <AdminDashboard
                 firstName={currentUser?.first_name ?? 'Someone'}
-                lastName={currentUser?.last_name ?? 'Else'}
-                role="Administrator"
+                userID={currentUser?.id ?? 0}
               />
             </>
           </ProtectedRoute>
