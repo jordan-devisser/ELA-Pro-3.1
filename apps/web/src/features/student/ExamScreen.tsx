@@ -1,3 +1,5 @@
+import './ExamScreen.css'
+
 interface ExamScreenProps {
   onReturnToDashboard: () => void
 }
