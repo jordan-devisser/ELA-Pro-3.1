@@ -1,0 +1,81 @@
+/* Top banner */
+.top-banner {
+  width: 100%;
+  height: 40px;
+  background-color: white;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 10px;
+  box-sizing: border-box;
+  border-bottom: 1px solid #ddd;
+}
+.banner-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.banner-icon {
+  width: 42px;
+  height: 42px;
+  object-fit: contain;
+}
+.banner-title {
+  font-size: 24px;
+  font-weight: 600;
+  color: #1e3a8a;
+}
+.top-banner-user {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.user-menu-button {
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  border-radius: 999px;
+}
+.user-menu-button:hover {
+  background: #f3f4f6;
+}
+.user-icon {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+}
+.user-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  background: white;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.12);
+  min-width: 180px;
+  z-index: 10;
+}
+.user-menu-header {
+  padding: 10px 12px 8px;
+  font-size: 12px;
+  color: #475569;
+  border-bottom: 1px solid #f1f5f9;
+  word-break: break-word;
+}
+.logout-button {
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: #1f2937;
+  text-align: left;
+  font-size: 14px;
+  padding: 10px 12px;
+  cursor: pointer;
+}
+.logout-button:hover {
+  background: #f8fafc;
+}

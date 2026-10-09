@@ -14,7 +14,7 @@ import StudentDashboard from './features/student/StudentDashboard'
 import ExamScreen from './features/student/ExamScreen'
 import TeacherDashboard from './features/teacher/TeacherDashboard'
 import AdminDashboard from './features/admin/AdminDashboard'
-import TopBanner from './features/TopBanner'
+import TopBanner from './components/TopBanner'
 
 // Supported dashboard roles in the application.
 type DashboardRole = 'student' | 'teacher' | 'admin'
@@ -177,7 +177,7 @@ function AppRoutes() {
                 <TopBanner />
                 <StudentDashboard
                   firstName={currentUser?.first_name ?? 'Student_Test'}
-                  userID={currentUser?.id ?? 0}
+                  userID={currentUser?.id ?? 1}
                 />
               </>
             }

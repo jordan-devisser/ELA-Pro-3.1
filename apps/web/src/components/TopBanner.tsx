@@ -3,6 +3,8 @@ import { useMsal } from '@azure/msal-react'
 import bookLogo from '../assets/book_icon.svg'
 import userIcon from '../assets/user_icon.svg'
 
+import './TopBanner.css'
+
 function TopBanner() {
   const { instance, accounts } = useMsal()
   const [isMenuOpen, setIsMenuOpen] = useState(false)

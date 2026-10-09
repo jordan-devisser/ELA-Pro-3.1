@@ -1,26 +1,15 @@
 import { Fragment, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import WelcomeBanner from '../../components/WelcomeBanner'
 
 interface StudentDashboardProps {
   firstName: string
   userID: number
 }
 
-function StudentDashboard({
-  firstName,
-  userID,
-
-}: StudentDashboardProps) {
+function StudentDashboard({ firstName, userID }: StudentDashboardProps) {
   const navigate = useNavigate()
   const accent = '#2563EB'
-  const now = new Date()
-  const currentDate = new Intl.DateTimeFormat(undefined, {
-    weekday: 'long',
-    month: 'long',
-    day: 'numeric',
-    year: 'numeric',
-  }).format(now)
-  const greeting = now.getHours() < 12 ? 'Good morning' : 'Good afternoon'
   const [activeTab, setActiveTab] = useState<'history' | 'subscription'>('history')
   const [expandedRow, setExpandedRow] = useState<number | null>(null)
   const placeholderAttempts = [1, 2]
@@ -43,23 +32,8 @@ function StudentDashboard({
 
   return (
     <main className="student-dashboard">
-      {/* OLD CODE - DELETE LATER
-      <h1>Student Dashboard</h1>
-      */}
-
-      {/* Welcome banner */}
-      {/* MAKE SURE ALL THE HARDCODED VALUES ARE REPLACED WITH ACCURATE VALUES FROM DATABASE */}
-      <div className="welcome-background" style={{ background: 'linear-gradient(135deg, #1D4ED8 0%, #2563EB 70%, #3B82F6 100%)' }}>
-        <div className="background" style={{ background: 'white', transform: 'translate(30%,-40%)' }} />
-        <p className="Date-msg">{currentDate}</p>
-        <h1 className="Welcome-msg">{greeting}, {firstName} {userID}.</h1>
-        <p className="Date-msg">You've submitted 4 essays this month. Average band: 6.75</p>
-        <div className="score-summary">
-          {[['41', 'Total Submissions'], ['6.75', 'Avg Band Score'], ['7.5', 'Personal Best']].map(([v, l]) => (
-            <div key={l}><p className="Welcome-msg">{v}</p><p className="Date-msg">{l}</p></div>
-          ))}
-        </div>
-      </div>
+      {/* Call welcome banner component for student*/}
+      <WelcomeBanner firstName={firstName} role="student" userID={userID} />
 
       {/* Tabs + Start Exam button */}
       <div className="dashboard-tabs">
