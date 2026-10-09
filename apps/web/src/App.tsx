@@ -3,7 +3,7 @@ import ELAlogo from './assets/favicon.ico'
 
 import './App.css'
 
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useMsal } from '@azure/msal-react'
 import { InteractionRequiredAuthError } from '@azure/msal-browser'
 
@@ -11,6 +11,7 @@ import { tokenRequest } from './auth/msalConfig'
 
 // import each of the dashboards once setup properly
 import StudentDashboard from './features/student/StudentDashboard'
+import ExamScreen from './features/student/ExamScreen'
 import TeacherDashboard from './features/teacher/TeacherDashboard'
 import AdminDashboard from './features/admin/AdminDashboard'
 import TopBanner from './features/TopBanner'
@@ -102,6 +103,7 @@ function AppRoutes() {
   const { instance, accounts } = useMsal()
   const activeAccount = accounts[0]
   const location = useLocation()
+  const navigate = useNavigate()
   const [currentUser, setCurrentUser] = useState<CurrentUserResponse | null>(null)
   const [authError, setAuthError] = useState<string | null>(null)
   const loginPageError =
@@ -167,18 +169,29 @@ function AppRoutes() {
   return (
     <Routes>
       {import.meta.env.DEV ? (
-        <Route
-          path="/__preview/student"
-          element={
-            <>
-              <TopBanner />
-              <StudentDashboard
-                firstName={currentUser?.first_name ?? 'Student_Test'}
-                userID={currentUser?.id ?? 0}
-              />
-            </>
-          }
-        />
+        <>
+          <Route
+            path="/__preview/student"
+            element={
+              <>
+                <TopBanner />
+                <StudentDashboard
+                  firstName={currentUser?.first_name ?? 'Student_Test'}
+                  userID={currentUser?.id ?? 0}
+                />
+              </>
+            }
+          />
+          <Route
+            path="/__preview/student/exam"
+            element={
+              <>
+                <TopBanner />
+                <ExamScreen onReturnToDashboard={() => navigate('/__preview/student')} />
+              </>
+            }
+          />
+        </>
       ) : null}
 
       {/* Public login page. Anyone can open it before authentication. */}
@@ -232,6 +245,17 @@ function AppRoutes() {
                 firstName={currentUser?.first_name ?? 'John'}
                 userID={currentUser?.id ?? 0}
               />
+            </>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/student/exam"
+        element={
+          <ProtectedRoute allowedRole="student" currentUser={currentUser}>
+            <>
+              <TopBanner />
+              <ExamScreen onReturnToDashboard={() => navigate('/student')} />
             </>
           </ProtectedRoute>
         }

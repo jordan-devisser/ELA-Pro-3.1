@@ -1,4 +1,5 @@
 import { Fragment, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 
 interface StudentDashboardProps {
   firstName: string
@@ -10,6 +11,7 @@ function StudentDashboard({
   userID,
 
 }: StudentDashboardProps) {
+  const navigate = useNavigate()
   const accent = '#2563EB'
   const now = new Date()
   const currentDate = new Intl.DateTimeFormat(undefined, {
@@ -23,9 +25,8 @@ function StudentDashboard({
   const [expandedRow, setExpandedRow] = useState<number | null>(null)
   const placeholderAttempts = [1, 2]
   
-  // FIX THIS PROPERLY ONCE EXAM.TSX IS SETUP FOR REDIRECT
   const onStartExam = () => {
-    window.alert('Starting a new exam is not available yet.')
+    navigate('exam')
   }
 
   const requestReview = () => {
@@ -51,7 +52,7 @@ function StudentDashboard({
       <div className="welcome-background" style={{ background: 'linear-gradient(135deg, #1D4ED8 0%, #2563EB 70%, #3B82F6 100%)' }}>
         <div className="background" style={{ background: 'white', transform: 'translate(30%,-40%)' }} />
         <p className="Date-msg">{currentDate}</p>
-        <h1 className="Welcome-msg">{greeting}, {firstName}.</h1>
+        <h1 className="Welcome-msg">{greeting}, {firstName} {userID}.</h1>
         <p className="Date-msg">You've submitted 4 essays this month. Average band: 6.75</p>
         <div className="score-summary">
           {[['41', 'Total Submissions'], ['6.75', 'Avg Band Score'], ['7.5', 'Personal Best']].map(([v, l]) => (
