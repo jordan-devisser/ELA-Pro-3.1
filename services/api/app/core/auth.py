@@ -19,6 +19,16 @@ important that these tokens only ever have a short expiry.
 Because Microsoft has signed the entire token, any changes to its internal claims would cause the signature verification to fail. If a token is found to have a valid
 signature, matches our Entra tenant issuer, targets the correct API with the correct scope, and is within its expiry time, the oid (Entra ID) can be trusted. Apart from
 checking the API scope, all of this critical work is being done by the PyJWT library during jwt.decode().
+
+---
+
+The methods require_role() and require_any_role() allow endpoints to define RBAC, providing a single mandatory role in the first case and any role from a list of acceptable
+roles in the second. These can be used in the pattern: current: AuthenticatedUser = Depends(require_role("student")) to, for example, gate a certain endpoint as only being
+available to student users.
+
+These RBAC methods use Depends(get_current_user) to validate JWT token claims and turn them into an AuthenticatedUser containing the SQLAlchemy ORM object for that user from
+the database. This means that these authorization methods cannot be called inappropriately in a way that would circumvent authentication.
+
 """
 
 from typing import Any
@@ -31,6 +41,8 @@ from jwt.exceptions import PyJWTError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from pydantic import EmailStr, TypeAdapter, ValidationError
+from collections.abc import Iterable
+from typing import Callable
 
 from app.core.settings import get_settings
 from app.db.session import get_db
@@ -101,6 +113,24 @@ def _forbidden(message: str = "Forbidden") -> HTTPException:
         status_code=status.HTTP_403_FORBIDDEN,
         detail=message
     )
+
+def require_role(required_role: str) -> Callable[..., AuthenticatedUser]:
+    def dependency(current: AuthenticatedUser = Depends(get_current_user)) -> AuthenticatedUser:
+        if current.to_response().role != required_role:
+            raise _forbidden("Role mismatch, requires role: " + str(current.to_response().role) + ".")
+        return current
+
+    return dependency
+
+def require_any_role(allowed_roles: Iterable[str]) -> Callable[..., AuthenticatedUser]:
+    allowed = set(allowed_roles)
+
+    def dependency(current: AuthenticatedUser = Depends(get_current_user)) -> AuthenticatedUser:
+        if current.to_response().role not in allowed:
+            raise _forbidden("Role mismatch.")
+        return current
+
+    return dependency
 
 def _validate_access_token(token: str) -> dict[str, Any]:
     settings = get_settings()
