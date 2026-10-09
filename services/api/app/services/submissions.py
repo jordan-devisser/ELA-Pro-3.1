@@ -152,7 +152,6 @@ def _select_random_active_task(db: Session, task_type_id: int) -> Tasks:
         .limit(1)
     )
     if task is None:
-        # TODO: Log this event so that we can investigate issues with Task availability.
         raise SubmissionPreparationUnavailableError("No active Task was found for task_type_id: " + str(task_type_id))
     return task
 
