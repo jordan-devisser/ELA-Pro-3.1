@@ -192,6 +192,7 @@ function AppRoutes() {
   // Routes define which pages are public and which are role-protected dashboards.
   return (
     <Routes>
+      {/* Page specific to development, remove for production */}
       {import.meta.env.DEV ? (
         <>
           <Route

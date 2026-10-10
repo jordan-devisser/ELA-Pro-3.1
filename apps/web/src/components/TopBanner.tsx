@@ -18,6 +18,7 @@ function TopBanner({ homePath }: { homePath: string }) {
     })
   }
 
+  // MAKE SURE TO UPDATE THIS PRIOR TO MERGE WITH MAIN (RATHER THAN PREVIEW SHOULD PASS ACTUAL ACCOUNT DETAILS)
   const accountDetails = () => {
     const isPreviewRoute =
       import.meta.env.DEV && location.pathname.startsWith('/__preview/')
