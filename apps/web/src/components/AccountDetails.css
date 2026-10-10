@@ -1,0 +1,225 @@
+/* Account details */
+.account-details-page {
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 64px;
+}
+.account-details-page .login-card,
+.account-details-page .subscription-grid {
+  width: 100%;
+  max-width: 900px;
+}
+.account-details-page .login-card,
+.account-details-page .subscription-card,
+.account-details-page .subscription-plan {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.account-details-page .subscription-card h2 {
+  color: #172554;
+}
+.account-details-page .subscription-plan {
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  background: #ffffff;
+}
+.account-details-page .billing-history-row {
+  margin-bottom: 8px;
+  padding: 12px;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+}
+.account-details-page .billing-history-row:last-child {
+  margin-bottom: 0;
+}
+.account-details-table-wrapper {
+  margin-top: 24px;
+  overflow-x: auto;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  text-align: left;
+}
+.account-details-table {
+  width: 100%;
+  border-collapse: collapse;
+  color: #374151;
+  font-size: 14px;
+}
+.account-details-table th,
+.account-details-table td {
+  padding: 14px 16px;
+  border-bottom: 1px solid #f1f5f9;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.account-details-table tr:last-child th,
+.account-details-table tr:last-child td {
+  border-bottom: 0;
+}
+.account-details-table th {
+  width: 34%;
+  background: #f8fafc;
+  color: #64748b;
+  font-weight: 600;
+}
+.account-details-table td {
+  color: #1f2937;
+}
+
+/* Subscription */
+.subscription-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+.exam-screen .subscription-card {
+  width: 100%;
+  max-width: 640px;
+}
+.exam-screen h1 {
+  margin: 0 0 12px;
+  color: #111827;
+  font-size: 24px;
+}
+.exam-screen p {
+  margin: 0;
+  color: #6b7280;
+}
+.exam-return-button {
+  margin-top: 20px;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 12px;
+  background: #2563eb;
+  color: #ffffff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.exam-return-button:hover {
+  opacity: 0.9;
+}
+.exam-return-button:focus-visible {
+  outline: 3px solid #bfdbfe;
+  outline-offset: 2px;
+}
+.subscription-card {
+  padding: 24px;
+  border: 1px solid #f3f4f6;
+  border-radius: 16px;
+  background: #ffffff;
+}
+.subscription-card h2 {
+  margin: 0 0 16px;
+  color: #111827;
+  font-size: 18px;
+  font-weight: 600;
+}
+.subscription-plan {
+  margin-bottom: 16px;
+  padding: 16px;
+  border: 2px solid #2563eb;
+  border-radius: 12px;
+  background: #f8faff;
+}
+.subscription-plan-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+.subscription-plan-name,
+.billing-plan-name {
+  margin: 0;
+  color: #111827;
+  font-size: 14px;
+  font-weight: 600;
+}
+.subscription-plan-description {
+  margin: 2px 0 0;
+  color: #6b7280;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.subscription-price {
+  margin: 12px 0 0;
+  color: #111827;
+  font-size: 24px;
+  font-weight: 600;
+}
+.subscription-price span {
+  color: #6b7280;
+  font-size: 14px;
+  font-weight: 400;
+}
+.subscription-next-billing {
+  margin: 4px 0 0;
+  color: #9ca3af;
+  font-size: 12px;
+}
+.subscription-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.subscription-action-button {
+  width: 100%;
+  padding: 10px 16px;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #4b5563;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+.subscription-action-button:hover {
+  background: #f9fafb;
+}
+.subscription-action-button:focus-visible {
+  outline: 3px solid #bfdbfe;
+  outline-offset: 2px;
+}
+.subscription-cancel-button {
+  border-color: #fee2e2;
+  color: #ef4444;
+}
+.subscription-cancel-button:hover {
+  background: #fef2f2;
+}
+.billing-history {
+  display: flex;
+  flex-direction: column;
+}
+.billing-history-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid #f9fafb;
+}
+.billing-history-row:last-child {
+  border-bottom: 0;
+}
+.billing-date {
+  margin: 2px 0 0;
+  color: #9ca3af;
+  font-size: 12px;
+}
+.billing-amount {
+  margin: 0;
+  color: #1f2937;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: right;
+  white-space: nowrap;
+}

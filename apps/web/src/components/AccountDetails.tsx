@@ -1,3 +1,6 @@
+import Subscriptions from './Subscription.tsx'
+import './AccountDetails.css'
+
 type AccountDetailsProps = {
   firstName: string
   lastName: string
@@ -12,20 +15,29 @@ function AccountDetails({
   role,
 }: AccountDetailsProps) {
   return (
-    <main className="login-page">
+    <main className="login-page account-details-page">
       <section className="login-card">
         <h1>Account Details</h1>
-        <dl>
-          <dt>Name</dt>
-          <dd>
-            {firstName} {lastName}
-          </dd>
-          <dt>Email</dt>
-          <dd>{email}</dd>
-          <dt>Role</dt>
-          <dd>{role}</dd>
-        </dl>
+        <div className="account-details-table-wrapper">
+          <table className="account-details-table">
+            <tbody>
+              <tr>
+                <th scope="row">Name</th>
+                <td>{firstName} {lastName}</td>
+              </tr>
+              <tr>
+                <th scope="row">Email</th>
+                <td>{email}</td>
+              </tr>
+              <tr>
+                <th scope="row">Role</th>
+                <td>{role}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </section>
+      {role === 'student' ? <Subscriptions firstName={firstName} /> : null}
     </main>
   )
 }

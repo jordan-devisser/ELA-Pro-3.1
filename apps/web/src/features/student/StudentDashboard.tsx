@@ -10,7 +10,6 @@ interface StudentDashboardProps {
 function StudentDashboard({ firstName, userID }: StudentDashboardProps) {
   const navigate = useNavigate()
   const accent = '#2563EB'
-  const [activeTab, setActiveTab] = useState<'history' | 'subscription'>('history')
   const [expandedRow, setExpandedRow] = useState<number | null>(null)
   const placeholderAttempts = [1, 2]
   
@@ -22,10 +21,6 @@ function StudentDashboard({ firstName, userID }: StudentDashboardProps) {
     window.alert('Requesting teacher review is not available yet.')
   }
 
-  const subscriptions = () => {
-    window.alert('Subscription related functions are not available yet.')
-  }
-
   const toggleAttemptRow = (rowId: number) => {
     setExpandedRow(current => current === rowId ? null : rowId)
   }
@@ -35,15 +30,9 @@ function StudentDashboard({ firstName, userID }: StudentDashboardProps) {
       {/* Call welcome banner component for student*/}
       <WelcomeBanner firstName={firstName} role="student" userID={userID} />
 
-      {/* Tabs + Start Exam button */}
-      <div className="dashboard-tabs">
-        <div className="dashboard-tab-buttons">
-          {([['history', 'Past Submissions'], ['subscription', 'Subscription']] as const).map(([id, label]) => (
-            <button key={id} onClick={() => setActiveTab(id)} className="selected-tab" style={activeTab === id ? { background: accent, color: 'white' } : { color: '#6B7280' }}>
-              {label}
-            </button>
-          ))}
-        </div>
+      {/* Past Submissions + Start Exam button */}
+      <div className="student-dashboard-header">
+        <h2 className="past-submissions-heading">Past Submissions</h2>
         <button
           onClick={onStartExam}
           className="start-exam-button"
@@ -54,7 +43,6 @@ function StudentDashboard({ firstName, userID }: StudentDashboardProps) {
       </div>
 
       {/* Past Submissions */}
-      {activeTab === 'history' && (
         <div className="student-history">
           {/* Exam attempt table */}
           <div className="exam-attempts-card">
@@ -121,49 +109,7 @@ function StudentDashboard({ firstName, userID }: StudentDashboardProps) {
               </table>
             </div>
           </div>
-        </div>
-      )}
-
-      {/* Subscription */}
-      {activeTab === 'subscription' && (
-        <div className="subscription-grid">
-          <section className="subscription-card">
-            <h2>Current Plan</h2>
-            <div className="subscription-plan">
-              <div className="subscription-plan-header">
-                {/* REPLACE WITH ALL THE ACTUAL SUBSCRIPTION PLAN DATA... */}
-                <div>
-                  <p className="subscription-plan-name">Pro Plan</p>
-                  <p className="subscription-plan-description">Unlimited submissions · AI feedback · Expert review</p>
-                </div>
-                {/*<Badge label="Active" color="#059669" />*/}
-              </div>
-              <p className="subscription-price">$29<span>/mo</span></p>
-              <p className="subscription-next-billing">Next billing: Aug 22, 2026</p>
-            </div>
-            <div className="subscription-actions">
-              <button className="subscription-action-button" onClick={subscriptions}>
-                Change Plan
-              </button>
-              <button className="subscription-action-button subscription-cancel-button" onClick={subscriptions}>
-                Cancel Subscription
-              </button>
-            </div>
-          </section>
-          <section className="subscription-card">
-            <h2>Billing History</h2>
-            <div className="billing-history">
-              {/* REPLACE WITH ALL THE ACTUAL BILLING HISTORY DATA... OR DELETE??? */}
-              {[['Jul 22, 2026', 'Pro Plan', '$29.00'], ['Jun 22, 2026', 'Pro Plan', '$29.00'], ['May 22, 2026', 'Pro Plan', '$29.00']].map(([date, plan, amt]) => (
-                <div key={date} className="billing-history-row">
-                  <div><p className="billing-plan-name">{plan}</p><p className="billing-date">{date}</p></div>
-                  <p className="billing-amount">{amt}</p>
-                </div>
-              ))}
-            </div>
-          </section>
-        </div>
-      )}   
+        </div>        
     </main>
   )
 }
