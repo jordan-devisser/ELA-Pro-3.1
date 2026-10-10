@@ -163,13 +163,7 @@ function StudentDashboard({ firstName, userID }: StudentDashboardProps) {
             </div>
           </section>
         </div>
-      )}
-
-      {/* OLD CODE - DELETE LATER
-      <p>
-        Logged in as {firstName} {lastName} - {role}
-      </p> 
-      */}      
+      )}   
     </main>
   )
 }

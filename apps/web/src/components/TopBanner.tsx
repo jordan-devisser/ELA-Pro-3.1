@@ -1,13 +1,16 @@
 import { useState } from 'react'
 import { useMsal } from '@azure/msal-react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import bookLogo from '../assets/book_icon.svg'
 import userIcon from '../assets/user_icon.svg'
 
 import './TopBanner.css'
 
-function TopBanner() {
-  const { instance, accounts } = useMsal()
+function TopBanner({ homePath }: { homePath: string }) {
+  const { instance } = useMsal()
   const [isMenuOpen, setIsMenuOpen] = useState(false)
+  const location = useLocation()
+  const navigate = useNavigate()
 
   const handleLogout = () => {
     instance.logoutRedirect({
@@ -15,20 +18,28 @@ function TopBanner() {
     })
   }
 
-  const activeAccount = accounts[0]
-  const userLabel = activeAccount?.username ?? 'User'
+  const accountDetails = () => {
+    const isPreviewRoute =
+      import.meta.env.DEV && location.pathname.startsWith('/__preview/')
+    navigate(isPreviewRoute ? '/__preview/account' : '/account')
+  }
 
   return (
     <header className="top-banner">
-      {/* Top left logo */}
-      <div className="banner-brand">
+      {/* Top left logo, clicking on it returns the user to their home page */}
+      <button
+        type="button"
+        className="banner-brand"
+        aria-label="Go to home page"
+        onClick={() => navigate(homePath)}
+      >
         <img
           src={bookLogo}
-          alt="ELA Pro"
+          alt=""
           className="banner-icon"
         />
         <span className="banner-title">ELA Pro</span>
-      </div>
+      </button>
 
       {/* Top right user menu */}
       <div className="top-banner-user">
@@ -44,7 +55,13 @@ function TopBanner() {
 
         {isMenuOpen ? (
           <div className="user-menu" role="menu">
-            <div className="user-menu-header">{userLabel}</div>       {/* Possibly update this so that it allows user to view their settings? rather than just listing email*/}
+            <button
+              type="button"
+              className="logout-button"
+              onClick={accountDetails}
+            >
+              Account Details
+            </button>
             <button
               type="button"
               className="logout-button"

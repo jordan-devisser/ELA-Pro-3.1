@@ -14,6 +14,7 @@ import StudentDashboard from './features/student/StudentDashboard'
 import ExamScreen from './features/student/ExamScreen'
 import TeacherDashboard from './features/teacher/TeacherDashboard'
 import AdminDashboard from './features/admin/AdminDashboard'
+import AccountDetails from './components/AccountDetails'
 import TopBanner from './components/TopBanner'
 
 // Supported dashboard roles in the application.
@@ -82,7 +83,7 @@ function ProtectedRoute({
   isLoadingUser,
   children,
 }: {
-  allowedRole: DashboardRole
+  allowedRole?: DashboardRole
   currentUser: CurrentUserResponse | null
   isLoadingUser: boolean
   children: React.ReactNode
@@ -103,7 +104,7 @@ function ProtectedRoute({
     return <Navigate to="/" replace />
   }
 
-  if (currentUser.role !== allowedRole) {
+  if (allowedRole && currentUser.role !== allowedRole) {
     return <Navigate to={`/${currentUser.role}`} replace />
   }
 
@@ -197,7 +198,7 @@ function AppRoutes() {
             path="/__preview/student"
             element={
               <>
-                <TopBanner />
+                <TopBanner homePath="/__preview/student" />
                 <StudentDashboard
                   firstName={currentUser?.first_name ?? 'Student_Test'}
                   userID={currentUser?.id ?? 1}
@@ -209,8 +210,22 @@ function AppRoutes() {
             path="/__preview/student/exam"
             element={
               <>
-                <TopBanner />
+                <TopBanner homePath="/__preview/student" />
                 <ExamScreen onReturnToDashboard={() => navigate('/__preview/student')} />
+              </>
+            }
+          />
+          <Route
+            path="/__preview/account"
+            element={
+              <>
+                <TopBanner homePath="/__preview/student" />
+                <AccountDetails
+                  firstName="Student"
+                  lastName="Preview"
+                  email="student@example.com"
+                  role="student"
+                />
               </>
             }
           />
@@ -277,6 +292,27 @@ function AppRoutes() {
         }
       />
 
+      {/* Any recognized, signed-in role can view their account details. */}
+      <Route
+        path="/account"
+        element={
+          <ProtectedRoute
+            currentUser={currentUser}
+            isLoadingUser={isLoadingUser}
+          >
+            <>
+              <TopBanner homePath={getRolePath(currentUser?.role ?? '')} />
+              <AccountDetails
+                firstName={currentUser?.first_name ?? 'User'}
+                lastName={currentUser?.last_name ?? ''}
+                email={currentUser?.email ?? ''}
+                role={currentUser?.role ?? ''}
+              />
+            </>
+          </ProtectedRoute>
+        }
+      />
+
       {/* Student-only dashboard. */}
       <Route
         path="/student"
@@ -287,7 +323,7 @@ function AppRoutes() {
             isLoadingUser={isLoadingUser}
           >
             <>
-              <TopBanner />
+              <TopBanner homePath="/student" />
               <StudentDashboard
                 firstName={currentUser?.first_name ?? 'John'}
                 userID={currentUser?.id ?? 0}
@@ -299,9 +335,12 @@ function AppRoutes() {
       <Route
         path="/student/exam"
         element={
-          <ProtectedRoute allowedRole="student" currentUser={currentUser}>
+          <ProtectedRoute 
+            allowedRole="student" 
+            currentUser={currentUser} 
+            isLoadingUser={isLoadingUser}>
             <>
-              <TopBanner />
+              <TopBanner homePath="/student" />
               <ExamScreen onReturnToDashboard={() => navigate('/student')} />
             </>
           </ProtectedRoute>
@@ -318,7 +357,7 @@ function AppRoutes() {
             isLoadingUser={isLoadingUser}
           >
             <>
-              <TopBanner />
+              <TopBanner homePath="/teacher" />
               <TeacherDashboard
                 firstName={currentUser?.first_name ?? 'Jane'}
                 userID={currentUser?.id ?? 0}
@@ -338,7 +377,7 @@ function AppRoutes() {
             isLoadingUser={isLoadingUser}
           >
             <>
-              <TopBanner />
+              <TopBanner homePath="/admin" />
               <AdminDashboard
                 firstName={currentUser?.first_name ?? 'Someone'}
                 userID={currentUser?.id ?? 0}

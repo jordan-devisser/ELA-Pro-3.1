@@ -14,6 +14,14 @@
   display: flex;
   align-items: center;
   gap: 12px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.banner-brand:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
 }
 .banner-icon {
   width: 42px;
