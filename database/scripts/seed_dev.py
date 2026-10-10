@@ -21,15 +21,7 @@ DB_DIR = Path(__file__).resolve().parents[1]
 SEED_DIR = DB_DIR / "seed" / "dev"
 
 load_dotenv(DB_DIR.parent / "services" / "api" / ".env")
-engine = create_engine(URL.create(
-    "postgresql+psycopg2",
-    host=os.environ["DB_HOST"],
-    port=int(os.environ.get("DB_PORT", 5432)),
-    database=os.environ["DB_NAME"],
-    username=os.environ["DB_USER"],
-    password=os.environ["DB_PASSWORD"],
-    query={"sslmode": "require"},
-))
+engine = create_engine(os.environ["DATABASE_URL"])
 
 files = sorted(SEED_DIR.glob("*.csv"))
 tables = [f.stem.split("_", 1)[1] for f in files] # Remove the order prefix from the filename to get the table name.

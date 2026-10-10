@@ -15,7 +15,8 @@ TEST_ENV = {
     "ENTRA_API_AUDIENCE": "api://test-api-client-id",
     "ENTRA_REQUIRED_SCOPE": "access_as_user",
     "CORS_ORIGINS": '["http://localhost:5173"]',
-    "ENVIRONMENT": "test"
+    "ENVIRONMENT": "test",
+    "GEMINI_API_KEY": "test-gemini-api-key",
 }
 
 for key, value in TEST_ENV.items():
