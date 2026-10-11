@@ -67,12 +67,12 @@ def begin_submission(
 
 def _task_response(task: PreparedSubmissionTask) -> SubmissionTaskResponse:
     return SubmissionTaskResponse(
-        response_id=task.response_id,
         task_id=task.task_id,
         task_type_id=task.task_type_id,
         task_type_name=task.task_type_name,
         task_number=task.task_number,
         instruction=task.instruction,
         image_url=task.image_url,
-        min_words=task.min_words
+        min_words=task.min_words,
+        server_saved_at=task.server_saved_at
     )

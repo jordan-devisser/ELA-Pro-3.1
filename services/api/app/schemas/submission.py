@@ -8,6 +8,7 @@ exam to the Student user. Each SubmissionBeginResponse contains two SubmissionTa
 frontend can grab the instruction for that task and display it to the user.
 
 The frontend can read the exam duration from the SubmissionBeginResponse, as well as the started_at time, in order to calculate and display a timer for the user.
+
 """
 
 from datetime import datetime
@@ -31,7 +32,6 @@ class SubmissionBeginRequest(BaseModel):
 
 # This object represents a single Task within the exam / submission
 class SubmissionTaskResponse(BaseModel):
-    response_id: int
     task_id: int
     task_type_id: int
     task_type_name: str
@@ -39,6 +39,7 @@ class SubmissionTaskResponse(BaseModel):
     instruction: str
     image_url: str | None = None
     min_words: int
+    server_saved_at: datetime
 
 class SubmissionBeginResponse(BaseModel):
     submission_id: int

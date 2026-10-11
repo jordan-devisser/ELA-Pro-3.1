@@ -23,7 +23,8 @@ record an ends_at time in UTC in case the client application wants to use it.
 
 5) Create a row in the submission table, with an empty submitted_at time (i.e., an "open" exam) and add+flush this row so that we can get the generated ID for this row.
 
-6) Use the ID from the submission table row in order to create a submission_responses row for EACH task. Add+flush both submission_responses rows to get their IDs.
+6) Use the ID from the submission table row in order to create a submission_drafts row for EACH task. Note that this file gives a dummy value to client_saved_at, which is
+a field we will be removing.
 
 7) Return a PreparedSubmission object containing 2x PreparedSubmissionTasks. This gets returned to the caller, and it is the caller (the API route handler) who will
 finally commit this whole transaction, or roll it back if there are any errors in the process. The caller will then convert the PreparedSubmission object into a
@@ -36,7 +37,7 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session, joinedload
 
-from app.models.tables import SubmissionResponses, Submissions, Tasks
+from app.models.tables import SubmissionDrafts, Submissions, Tasks
 from app.schemas.submission import ExamType
 
 TASK_TYPE_IDS_BY_EXAM_TYPE = {
@@ -52,7 +53,6 @@ class SubmissionPreparationUnavailableError(Exception):
 
 @dataclass(frozen=True)
 class PreparedSubmissionTask:
-    response_id: int
     task_id: int
     task_type_id: int
     task_type_name: str
@@ -60,6 +60,7 @@ class PreparedSubmissionTask:
     instruction: str
     image_url: str | None
     min_words: int
+    server_saved_at: datetime
 
 @dataclass(frozen=True)
 class PreparedSubmission:
@@ -107,21 +108,25 @@ def begin_submission_for_student(
     db.add(submission)
     db.flush()
 
-    response_1 = SubmissionResponses(
+    draft_saved_at = datetime.now(timezone.utc)
+
+    draft_1 = SubmissionDrafts(
         submission_id=submission.id,
         task_id=task_1.id,
-        response_text="",
+        draft_text="",
         word_count=0,
-        duration_sec=None
+        client_saved_at=draft_saved_at, # Placeholder, this column will be removed
+        server_saved_at=draft_saved_at
     )
-    response_2 = SubmissionResponses(
+    draft_2 = SubmissionDrafts(
         submission_id=submission.id,
         task_id=task_2.id,
-        response_text="",
+        draft_text="",
         word_count=0,
-        duration_sec=None
+        client_saved_at=draft_saved_at,
+        server_saved_at=draft_saved_at
     )
-    db.add_all([response_1, response_2])
+    db.add_all([draft_1, draft_2])
     db.flush()
 
     return PreparedSubmission(
@@ -130,8 +135,8 @@ def begin_submission_for_student(
         started_at=started_at,
         duration_seconds=duration_seconds,
         ends_at=ends_at,
-        task_1=_to_prepared_task(task_1, response_1.id),
-        task_2=_to_prepared_task(task_2, response_2.id)
+        task_1=_to_prepared_task(task_1, draft_1.server_saved_at),
+        task_2=_to_prepared_task(task_2, draft_2.server_saved_at)
     )
 
 def _lock_student_submission_start(db: Session, student_id: int) -> None:
@@ -161,14 +166,14 @@ def _total_duration_seconds(task_1: Tasks, task_2: Tasks) -> int:
         + task_2.task_type.time_limit_mins
     ) * 60
 
-def _to_prepared_task(task: Tasks, response_id: int) -> PreparedSubmissionTask:
+def _to_prepared_task(task: Tasks, server_saved_at: datetime) -> PreparedSubmissionTask:
     return PreparedSubmissionTask(
-        response_id=response_id,
         task_id=task.id,
         task_type_id=task.task_type_id,
         task_type_name=task.task_type.name,
         task_number=task.task_type.task_number,
         instruction=task.instruction,
         image_url=task.image_url,
-        min_words=task.task_type.min_words
+        min_words=task.task_type.min_words,
+        server_saved_at=server_saved_at
     )
