@@ -2,7 +2,6 @@
 * {
   box-sizing: border-box;
 }
-
 body {
   margin: 0;
   font-family: Arial, Helvetica, sans-serif;
@@ -63,8 +62,6 @@ h1 {
 .LoginButton:active {
   transform: translateY(0);
 }
-
-/* Small text underneath button */
 .login-info {
   margin-top: 18px;
   font-size: 13px;
@@ -174,6 +171,36 @@ h1 {
   color: #4b5563;
   white-space: normal;
 }
+.attempt-criteria-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.attempt-criteria-grid h3 {
+  margin: 0 0 8px;
+  color: #172554;
+  font-size: 14px;
+  font-weight: 600;
+}
+.attempt-criteria-grid dl {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+.attempt-criteria-grid dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.attempt-criteria-grid dt,
+.attempt-criteria-grid dd {
+  margin: 0;
+  font-size: 13px;
+}
+.attempt-criteria-grid dd {
+  font-weight: 600;
+  color: #1e293b;
+}
 .review-button-container {
   display: flex;
   justify-content: flex-start;
@@ -226,6 +253,9 @@ h1 {
   }
   .exam-attempt-table {
     min-width: 720px;
+  }
+  .attempt-criteria-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
   .student-dashboard-header {
     align-items: stretch;

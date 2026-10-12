@@ -1,6 +1,7 @@
 import { Fragment, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import WelcomeBanner from '../../components/WelcomeBanner'
+import ScoreTrend, { type TrendAttempt } from '../../components/ScoreTrend'
 
 interface StudentDashboardProps {
   firstName: string
@@ -10,8 +11,7 @@ interface StudentDashboardProps {
 function StudentDashboard({ firstName, userID }: StudentDashboardProps) {
   const navigate = useNavigate()
   const accent = '#2563EB'
-  const [expandedRow, setExpandedRow] = useState<number | null>(null)
-  const placeholderAttempts = [1, 2]
+  const [expandedRow, setExpandedRow] = useState<string | null>(null)
   
   const onStartExam = () => {
     navigate('exam')
@@ -21,9 +21,122 @@ function StudentDashboard({ firstName, userID }: StudentDashboardProps) {
     window.alert('Requesting teacher review is not available yet.')
   }
 
-  const toggleAttemptRow = (rowId: number) => {
+  const toggleAttemptRow = (rowId: string) => {
     setExpandedRow(current => current === rowId ? null : rowId)
   }
+
+  {/* ALL THIS FROM 29-140 will likely get deleted once add API/backend*/}
+  const trendPoints: TrendAttempt[] = [
+    {
+      id: 'attempt-1',
+      date: '2026-09-01',
+      examType: 'Academic',
+      task1: {
+        score: 6.0,
+        criteria: {
+          taskResponse: 6.0,
+          coherenceCohesion: 6.5,
+          lexicalResource: 6.0,
+          grammaticalRange: 6.0,
+        },
+      },
+      task2: {
+        score: 6.5,
+        criteria: {
+          taskResponse: 6.5,
+          coherenceCohesion: 6.5,
+          lexicalResource: 6.0,
+          grammaticalRange: 6.5,
+        },
+      },
+    },
+    {
+      id: 'attempt-2',
+      date: '2026-09-08',
+      examType: 'General',
+      task1: {
+        score: 6.5,
+        criteria: {
+          taskResponse: 6.5,
+          coherenceCohesion: 6.5,
+          lexicalResource: 6.5,
+          grammaticalRange: 6.0,
+        },
+      },
+      task2: {
+        score: 7.0,
+        criteria: {
+          taskResponse: 7.0,
+          coherenceCohesion: 7.0,
+          lexicalResource: 6.5,
+          grammaticalRange: 7.0,
+        },
+      },
+    },
+    {
+      id: 'attempt-3',
+      date: '2026-09-15',
+      examType: 'Academic',
+      task1: {
+        score: 7.0,
+        criteria: {
+          taskResponse: 7.0,
+          coherenceCohesion: 7.0,
+          lexicalResource: 7.0,
+          grammaticalRange: 6.5,
+        },
+      },
+      task2: {
+        score: 7.5,
+        criteria: {
+          taskResponse: 7.5,
+          coherenceCohesion: 7.5,
+          lexicalResource: 7.0,
+          grammaticalRange: 7.5,
+        },
+      },
+    },
+    {
+      id: 'attempt-4',
+      date: '2026-09-22',
+      examType: 'General',
+      task1: {
+        score: 6.5,
+        criteria: {
+          taskResponse: 6.5,
+          coherenceCohesion: 6.0,
+          lexicalResource: 6.5,
+          grammaticalRange: 6.5,
+        },
+      },
+      task2: {
+        score: 7.0,
+        criteria: {
+          taskResponse: 7.0,
+          coherenceCohesion: 7.0,
+          lexicalResource: 7.0,
+          grammaticalRange: 6.5,
+        },
+      },
+    },
+  ]
+  const sortedAttempts = [...trendPoints].sort((a, b) =>
+    b.date.localeCompare(a.date),
+  )
+  const overallScore = (task1: number, task2: number) =>
+    (task1 * 0.33 + task2 * 0.67).toFixed(1)
+  const formatAttemptDate = (date: string) =>
+    new Date(`${date}T00:00:00`).toLocaleDateString('en-AU', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    })
+  const criteriaLabels = [
+    ['taskResponse', 'Task Response'],
+    ['coherenceCohesion', 'Coherence & Cohesion'],
+    ['lexicalResource', 'Lexical Resource'],
+    ['grammaticalRange', 'Grammar'],
+  ] as const
 
   return (
     <main className="student-dashboard">
@@ -57,48 +170,67 @@ function StudentDashboard({ firstName, userID }: StudentDashboardProps) {
                   </tr>
                 </thead>
                 <tbody>
-                  {placeholderAttempts.map((rowId, index) => {
-                    const isExpanded = expandedRow === rowId
-                    const detailsId = `attempt-${rowId}-details`
-                    const isLast = index === placeholderAttempts.length - 1
+                  {sortedAttempts.map((attempt, index) => {
+                    const isExpanded = expandedRow === attempt.id
+                    const detailsId = `${attempt.id}-details`
+                    const isLast = index === sortedAttempts.length - 1
 
                     return (
-                      <Fragment key={`attempt-${rowId}`}>
-                        {/* MAKE SURE THIS IS ALL FORMATTED CORRECTLY AND USES API'S/SQL QUERY TO RETRIEVE AND SORT TABLE RESULTS */}
+                      <Fragment key={attempt.id}>
                         <tr
                           className={`attempt-row${isExpanded ? ' is-expanded' : ''}${isLast && !isExpanded ? ' is-last' : ''}`}
-                          onClick={() => toggleAttemptRow(rowId)}
+                          onClick={() => toggleAttemptRow(attempt.id)}
                           onKeyDown={event => {
                             if (event.key === 'Enter' || event.key === ' ') {
                               event.preventDefault()
-                              toggleAttemptRow(rowId)
+                              toggleAttemptRow(attempt.id)
                             }
                           }}
                           tabIndex={0}
                           aria-expanded={isExpanded}
                           aria-controls={detailsId}
                         >
-                          <td>null</td>
-                          <td>0</td>
-                          <td>null</td>
-                          <td>0</td>
-                          <td>0</td>
-                          <td>0</td>
-                          <td>null</td>
+                          <td>{formatAttemptDate(attempt.date)}</td>
+                          <td>{attempt.id}</td>
+                          <td>{attempt.examType}</td>
+                          <td>{attempt.task1.score.toFixed(1)}</td>
+                          <td>{attempt.task2.score.toFixed(1)}</td>
+                          <td>{overallScore(attempt.task1.score, attempt.task2.score)}</td>
+                          <td>Completed</td>
                           <td className="attempt-expand-indicator" aria-hidden="true">{isExpanded ? '▲' : '▼'}</td>
                         </tr>
                         {isExpanded && (
                           <tr id={detailsId} className="attempt-details-row">
-                            <td colSpan={8}>No further feedback available yet
-                              {/* Review button — bottom-left */}
+                            <td colSpan={8}>
+                              <div className="attempt-criteria-grid">
+                                {[
+                                  { label: 'Task 1', scores: attempt.task1 },
+                                  { label: 'Task 2', scores: attempt.task2 },
+                                ].map(task => (
+                                  <section key={task.label}>
+                                    <h3>{task.label} criteria</h3>
+                                    <dl>
+                                      {criteriaLabels.map(([key, label]) => (
+                                        <div key={key}>
+                                          <dt>{label}</dt>
+                                          <dd>{task.scores.criteria[key].toFixed(1)}</dd>
+                                        </div>
+                                      ))}
+                                    </dl>
+                                  </section>
+                                ))}
+                              </div>
                               <div className="review-button-container">
                                 <button
-                                    onClick={requestReview}
-                                    className="review-button"
-                                  >
-                                    Request Teacher Review
-                                  </button>
-                            </div>
+                                  onClick={event => {
+                                    event.stopPropagation()
+                                    requestReview()
+                                  }}
+                                  className="review-button"
+                                >
+                                  Request Teacher Review
+                                </button>
+                              </div>
                             </td>
                           </tr>
                         )}
@@ -109,9 +241,14 @@ function StudentDashboard({ firstName, userID }: StudentDashboardProps) {
               </table>
             </div>
           </div>
-        </div>        
+        </div>    
+
+      {/* Score Trend Chart */}
+      <div className="score-trend-card">
+        <ScoreTrend points={trendPoints} />
+      </div>
     </main>
   )
-}
+}    
 
 export default StudentDashboard
