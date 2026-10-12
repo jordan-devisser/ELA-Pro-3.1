@@ -212,7 +212,7 @@ function AppRoutes() {
             element={
               <>
                 <TopBanner homePath="/__preview/student" />
-                <ExamScreen onReturnToDashboard={() => navigate('/__preview/student')} />
+
               </>
             }
           />
@@ -342,7 +342,10 @@ function AppRoutes() {
             isLoadingUser={isLoadingUser}>
             <>
               <TopBanner homePath="/student" />
-              <ExamScreen onReturnToDashboard={() => navigate('/student')} />
+              <ExamScreen
+                userID={currentUser?.id ?? 0}
+                onReturnToDashboard={() => navigate('/student')}
+              />
             </>
           </ProtectedRoute>
         }

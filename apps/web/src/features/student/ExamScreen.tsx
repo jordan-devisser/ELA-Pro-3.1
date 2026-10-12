@@ -3,29 +3,25 @@ import { useEffect, useMemo, useState } from 'react'
 
 interface ExamPageProps {
   userID: number
+  onReturnToDashboard: () => void
 }
 
 type TaskType = 'task1' | 'task2'
 
 const EXAM_DURATION_SECONDS = 60 * 60
 
-function ExamPage({ userID }: ExamPageProps) {
+function ExamPage({ userID, onReturnToDashboard }: ExamPageProps) {
   const accent = '#2563EB'
 
   const [activeTask, setActiveTask] = useState<TaskType>('task1')
+  const [examType, setExamType] = useState<'general' | 'academic' | null>(null)
+  const [showSubmitConfirmation, setShowSubmitConfirmation] = useState(false)
 
-  const [task1Response, setTask1Response] = useState(
-    localStorage.getItem(`task1-${userID}`) ?? ''
-  )
+  const [task1Response, setTask1Response] = useState('')
 
-  const [task2Response, setTask2Response] = useState(
-    localStorage.getItem(`task2-${userID}`) ?? ''
-  )
+  const [task2Response, setTask2Response] = useState('')
 
-  const [timeRemaining, setTimeRemaining] = useState(() => {
-    const saved = localStorage.getItem(`exam-timer-${userID}`)
-    return saved ? Number(saved) : EXAM_DURATION_SECONDS
-  })
+  const [timeRemaining, setTimeRemaining] = useState(EXAM_DURATION_SECONDS)
 
   const [saveStatus, setSaveStatus] = useState('Draft Saved')
 
@@ -36,10 +32,12 @@ function ExamPage({ userID }: ExamPageProps) {
 
   const task1Question = {
     title: 'Task 1',
-    instructions:
-      'The graph below shows radio and television audiences throughout the day in 1992.\nSummarise the information by selecting and reporting the main features, and make comparisons where relevant.',
-    imageUrl: 'https://res.cloudinary.com/dtz0urit6/image/upload/q_auto:best,f_jpg/cloudinary-tools-uploads/nmpsxcbldd6dm4nhdvwo'
+    instructions: examType === 'general'
+      ? 'You recently bought an item from a shop and discovered a problem with it. Write a letter to the shop manager. In your letter, describe the item and the problem, explain what you have done so far, and say what you would like the manager to do.'
+      : 'The graph below shows radio and television audiences throughout the day in 1992.\nSummarise the information by selecting and reporting the main features, and make comparisons where relevant.'
   }
+
+  const task1ImageUrl = 'https://res.cloudinary.com/dtz0urit6/image/upload/q_auto:best,f_jpg/cloudinary-tools-uploads/xsymqbru5jnecwlzrwn0'
 
   const task2Question = {
     title: 'Task 2',
@@ -48,6 +46,10 @@ function ExamPage({ userID }: ExamPageProps) {
   }
 
   useEffect(() => {
+    if (!examType) {
+      return
+    }
+
     const timer = setInterval(() => {
       setTimeRemaining(current => {
         if (current <= 1) {
@@ -59,16 +61,19 @@ function ExamPage({ userID }: ExamPageProps) {
     }, 1000)
 
     return () => clearInterval(timer)
-  }, [])
+  }, [examType])
 
   useEffect(() => {
-    localStorage.setItem(
-      `exam-timer-${userID}`,
-      timeRemaining.toString()
-    )
-  }, [timeRemaining, userID])
+    localStorage.removeItem(`task1-${userID}`)
+    localStorage.removeItem(`task2-${userID}`)
+    localStorage.removeItem(`exam-timer-${userID}`)
+  }, [userID])
 
   useEffect(() => {
+    if (!examType) {
+      return
+    }
+
     const autoSave = setInterval(() => {
       setSaveStatus('Saving...')
 
@@ -81,7 +86,7 @@ function ExamPage({ userID }: ExamPageProps) {
     }, 15000)
 
     return () => clearInterval(autoSave)
-  }, [task1Response, task2Response, userID])
+  }, [examType, task1Response, task2Response, userID])
 
   const activeResponse =
     activeTask === 'task1' ? task1Response : task2Response
@@ -138,33 +143,60 @@ function ExamPage({ userID }: ExamPageProps) {
   const saveDraft = () => {
     localStorage.setItem(`task1-${userID}`, task1Response)
     localStorage.setItem(`task2-${userID}`, task2Response)
-
     setSaveStatus('Draft Saved')
   }
 
-  const submitExam = () => {
-    const confirmed = window.confirm(
-      `Submit Exam?\n\nTask 1: ${task1Words} words\nTask 2: ${task2Words} words\n\nYou will not be able to edit after submission.`
-    )
-
-    if (!confirmed) {
-      return
-    }
-
+  const confirmSubmitExam = () => {
     console.log({
       task1Response,
       task2Response,
       userID
     })
 
-    window.alert('Exam submitted successfully.')
+    onReturnToDashboard()
+  }
+
+  if (!examType) {
+    return (
+      <main className="exam-page">
+        <div className="exam-type-backdrop">
+          <section
+            className="exam-type-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="exam-type-title"
+          >
+            <h1 id="exam-type-title">Choose IELTS Writing Test</h1>
+            <p>Select the test type to continue.</p>
+            <div className="exam-type-options">
+              <button
+                type="button"
+                className="exam-type-button"
+                onClick={() => setExamType('general')}
+              >
+                General
+              </button>
+              <button
+                type="button"
+                className="exam-type-button"
+                onClick={() => setExamType('academic')}
+              >
+                Academic
+              </button>
+            </div>
+          </section>
+        </div>
+      </main>
+    )
   }
 
   return (
     <main className="exam-page">
       <header className="exam-header">
         <div>
-          <h1>IELTS Writing</h1>
+          <h1>
+            IELTS Writing - {examType === 'general' ? 'General' : 'Academic'}
+          </h1>
           <p>User ID: {userID}</p>
         </div>
 
@@ -222,11 +254,12 @@ function ExamPage({ userID }: ExamPageProps) {
 
           <p>{currentQuestion.instructions}</p>
 
-          {activeTask === 'task1' && (
+          {activeTask === 'task1' && examType === 'academic' && (
             <div className="question-image">
-              <img 
-              src={task1Question.imageUrl} 
-              alt="Question_chart" />
+              <img
+                src={task1ImageUrl}
+                alt="Graph showing radio and television audiences throughout the day"
+              />
             </div>
           )}
         </aside>
@@ -281,7 +314,14 @@ function ExamPage({ userID }: ExamPageProps) {
 
         <div className="footer-actions">
           <button
-            onClick={submitExam}
+            onClick={saveDraft}
+            className="save-button"
+          >
+            Save Draft
+          </button>
+
+          <button
+            onClick={() => setShowSubmitConfirmation(true)}
             className="submit-button"
             style={{ background: accent }}
           >
@@ -289,6 +329,39 @@ function ExamPage({ userID }: ExamPageProps) {
           </button>
         </div>
       </footer>
+
+      {showSubmitConfirmation && (
+        <div className="submit-confirm-backdrop">
+          <section
+            className="submit-confirm-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="submit-confirm-title"
+          >
+            <h2 id="submit-confirm-title">Submit Exam?</h2>
+            <p>Task 1: {task1Words} words</p>
+            <p>Task 2: {task2Words} words</p>
+            <p>You will not be able to edit your responses after submission.</p>
+            <div className="submit-confirm-actions">
+              <button
+                type="button"
+                className="save-button"
+                onClick={() => setShowSubmitConfirmation(false)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="submit-button"
+                style={{ background: accent }}
+                onClick={confirmSubmitExam}
+              >
+                Submit Exam
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
     </main>
   )
 }
