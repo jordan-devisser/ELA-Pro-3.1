@@ -9,12 +9,20 @@ frontend can grab the instruction for that task and display it to the user.
 
 The frontend can read the exam duration from the SubmissionBeginResponse, as well as the started_at time, in order to calculate and display a timer for the user.
 
+---
+
+When the client wants to autosave, they will send a request in the pattern of SubmissionDraftAutosaveRequest, in which they must include the server_saved_at time of the
+last update they received from the server. This value is used in a comparison by the server to try and guard against out-of-order requests, to ensure that newer work is
+not erased by older, more latent requests.
+
 """
 
-from datetime import datetime
+from datetime import datetime, timezone
 from enum import Enum
 
 from pydantic import BaseModel, Field, field_validator
+
+ESSAY_MAX_CHARS = 40000
 
 class ExamType(str, Enum):
     academic = "academic"
@@ -49,3 +57,20 @@ class SubmissionBeginResponse(BaseModel):
     ends_at: datetime
     task_1: SubmissionTaskResponse
     task_2: SubmissionTaskResponse
+
+class SubmissionDraftAutosaveRequest(BaseModel):
+    draft_text: str = Field(default="", max_length=ESSAY_MAX_CHARS)
+    base_server_saved_at: datetime
+
+    @field_validator("base_server_saved_at")
+    @classmethod
+    def normalize_base_server_saved_at(cls, value: datetime) -> datetime:
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("base_server_saved_at must include a timezone")
+        return value.astimezone(timezone.utc)
+
+class SubmissionDraftAutosaveResponse(BaseModel):
+    submission_id: int
+    task_id: int
+    word_count: int = Field(ge=0)
+    server_saved_at: datetime

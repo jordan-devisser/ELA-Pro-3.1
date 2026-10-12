@@ -31,10 +31,12 @@ finally commit this whole transaction, or roll it back if there are any errors i
 SubmissionBeginResponse object and pass it back to the requester.
 """
 
+import re
+
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select, text, update
 from sqlalchemy.orm import Session, joinedload
 
 from app.models.tables import SubmissionDrafts, Submissions, Tasks
@@ -45,11 +47,26 @@ TASK_TYPE_IDS_BY_EXAM_TYPE = {
     ExamType.general: (3, 4)
 }
 
+WORD_COUNT_REGEX = re.compile(r"\b[\w'-]+\b")
+
+# EXCEPTION TYPES
+
 class SubmissionAlreadyInProgressError(Exception):
     pass
 
 class SubmissionPreparationUnavailableError(Exception):
     pass
+
+class SubmissionDraftNotFoundError(Exception):
+    pass
+
+class SubmissionDraftConflictError(Exception):
+    def __init__(self, current_server_saved_at: datetime, current_word_count: int):
+        self.current_server_saved_at = current_server_saved_at
+        self.current_word_count = current_word_count
+        super().__init__("Rejected stale autosave")
+
+# INTERNAL DATA CLASSES
 
 @dataclass(frozen=True)
 class PreparedSubmissionTask:
@@ -71,6 +88,15 @@ class PreparedSubmission:
     ends_at: datetime
     task_1: PreparedSubmissionTask
     task_2: PreparedSubmissionTask
+
+@dataclass(frozen=True)
+class SavedSubmissionDraft:
+    submission_id: int
+    task_id: int
+    word_count: int
+    server_saved_at: datetime
+
+# BEGIN EXAM PROCEDURE & HELPERS
 
 def begin_submission_for_student(
         db: Session,
@@ -177,3 +203,27 @@ def _to_prepared_task(task: Tasks, server_saved_at: datetime) -> PreparedSubmiss
         min_words=task.task_type.min_words,
         server_saved_at=server_saved_at
     )
+
+# AUTOSAVE DRAFT PROCEDURE & HELPERS
+
+def autosave_submission_draft_for_student(
+        db: Session,
+        *,
+        student_id: int,
+        submission_id: int,
+        task_id: int,
+        draft_text: str,
+        base_server_saved_at: datetime
+) -> SavedSubmissionDraft:
+    word_count = _count_words(draft_text)
+    saved_at = datetime.now(timezone.utc)
+
+    row = db.execute(
+        update(SubmissionDrafts)
+        .where( This is all wrong......
+            SubmissionDrafts.submission_id == submission_id,
+            SubmissionDrafts.task_id == task_id,
+            SubmissionDrafts.server_saved_at == base_server_saved_at,
+            SubmissionDrafts.submission_id 
+        )
+    ).one_or_none()
