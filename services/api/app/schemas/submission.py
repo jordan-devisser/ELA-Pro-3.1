@@ -39,7 +39,7 @@ class SubmissionBeginRequest(BaseModel):
         return value
 
 # This object represents a single Task within the exam / submission
-class SubmissionTaskResponse(BaseModel):
+class SubmissionTaskDraftResponse(BaseModel):
     task_id: int
     task_type_id: int
     task_type_name: str
@@ -47,16 +47,19 @@ class SubmissionTaskResponse(BaseModel):
     instruction: str
     image_url: str | None = None
     min_words: int
+
+    draft_text: str = Field(default="", max_length=ESSAY_MAX_CHARS)
+    word_count: int = Field(ge=0)
     server_saved_at: datetime
 
-class SubmissionBeginResponse(BaseModel):
+class SubmissionExamResponse(BaseModel):
     submission_id: int
-    exam_type: ExamType
+    exam_type: ExamType | None = None
     started_at: datetime
     duration_seconds: int = Field(gt=0)
     ends_at: datetime
-    task_1: SubmissionTaskResponse
-    task_2: SubmissionTaskResponse
+    task_1: SubmissionTaskDraftResponse
+    task_2: SubmissionTaskDraftResponse
 
 class SubmissionDraftAutosaveRequest(BaseModel):
     draft_text: str = Field(default="", max_length=ESSAY_MAX_CHARS)

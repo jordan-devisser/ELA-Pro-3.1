@@ -8,30 +8,92 @@ from sqlalchemy.orm import Session
 from app.core.auth import AuthenticatedUser, require_role
 from app.db.session import get_db
 from app.schemas.submission import (
-    SubmissionTaskResponse,
+    SubmissionTaskDraftResponse,
     SubmissionBeginRequest,
-    SubmissionBeginResponse,
+    SubmissionExamResponse,
     SubmissionDraftAutosaveRequest,
     SubmissionDraftAutosaveResponse
 )
 from app.services.submissions import (
     PreparedSubmissionTask,
+    OpenSubmissionNotFoundError,
     SubmissionAlreadyInProgressError,
     SubmissionPreparationUnavailableError,
     SubmissionDraftConflictError,
     SubmissionDraftNotFoundError,
     begin_submission_for_student,
+    get_current_submission_for_student,
+    get_submission_task_draft_for_student,
     autosave_submission_draft_for_student
 )
 
 router = APIRouter(prefix="/student/me/submissions", tags=["student"])
 
-@router.post("", response_model=SubmissionBeginResponse, status_code=status.HTTP_201_CREATED)
+@router.get("/current", response_model=SubmissionExamResponse)
+def get_current_submission(
+    current: AuthenticatedUser = Depends(require_role("student")),
+    db: Session = Depends(get_db)
+) -> SubmissionExamResponse:
+    try:
+        prepared = get_current_submission_for_student(
+            db,
+            student_id=current.user.id
+        )
+
+    except OpenSubmissionNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No exam is currently in progress for this Student"
+        ) from exc
+
+    except SubmissionPreparationUnavailableError as exc:
+        # TODO: Log this error, indicating something went wrong with reloading the user's currently-open exam
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc)
+        ) from exc
+
+    return SubmissionExamResponse(
+        submission_id=prepared.submission_id,
+        exam_type=prepared.exam_type,
+        started_at=prepared.started_at,
+        duration_seconds=prepared.duration_seconds,
+        ends_at=prepared.ends_at,
+        task_1=_task_response(prepared.task_1),
+        task_2=_task_response(prepared.task_2)
+    )
+
+@router.get(
+        "/{submission_id}/drafts/{task_id}",
+        response_model=SubmissionTaskDraftResponse
+)
+def get_submission_draft(
+    submission_id: int,
+    task_id: int,
+    current: AuthenticatedUser = Depends(require_role("student")),
+    db: Session = Depends(get_db)
+) -> SubmissionTaskDraftResponse:
+    try:
+        draft = get_submission_task_draft_for_student(
+            db,
+            student_id=current.user.id,
+            submission_id=submission_id,
+            task_id=task_id
+        )
+    except SubmissionDraftNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Draft not found"
+        ) from exc
+
+    return _task_response(draft)
+
+@router.post("", response_model=SubmissionExamResponse, status_code=status.HTTP_201_CREATED)
 def begin_submission(
     payload: SubmissionBeginRequest,
     current: AuthenticatedUser = Depends(require_role("student")),
     db: Session = Depends(get_db)
-) -> SubmissionBeginResponse:
+) -> SubmissionExamResponse:
     try:
         prepared = begin_submission_for_student(
             db,
@@ -60,7 +122,7 @@ def begin_submission(
         db.rollback()
         raise
 
-    return SubmissionBeginResponse(
+    return SubmissionExamResponse(
         submission_id=prepared.submission_id,
         exam_type=prepared.exam_type,
         started_at=prepared.started_at,
@@ -124,8 +186,8 @@ def autosave_submission_draft(
         server_saved_at=saved.server_saved_at
     )
 
-def _task_response(task: PreparedSubmissionTask) -> SubmissionTaskResponse:
-    return SubmissionTaskResponse(
+def _task_response(task: PreparedSubmissionTask) -> SubmissionTaskDraftResponse:
+    return SubmissionTaskDraftResponse(
         task_id=task.task_id,
         task_type_id=task.task_type_id,
         task_type_name=task.task_type_name,
@@ -133,5 +195,7 @@ def _task_response(task: PreparedSubmissionTask) -> SubmissionTaskResponse:
         instruction=task.instruction,
         image_url=task.image_url,
         min_words=task.min_words,
+        draft_text=task.draft_text,
+        word_count=task.word_count,
         server_saved_at=task.server_saved_at
     )

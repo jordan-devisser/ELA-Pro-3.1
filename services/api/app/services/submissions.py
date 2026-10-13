@@ -66,6 +66,9 @@ class SubmissionDraftConflictError(Exception):
         self.current_word_count = current_word_count
         super().__init__("Rejected stale autosave")
 
+class OpenSubmissionNotFoundError(Exception):
+    pass
+
 # INTERNAL DATA CLASSES
 
 @dataclass(frozen=True)
@@ -77,12 +80,14 @@ class PreparedSubmissionTask:
     instruction: str
     image_url: str | None
     min_words: int
+    draft_text: str
+    word_count: int
     server_saved_at: datetime
 
 @dataclass(frozen=True)
 class PreparedSubmission:
     submission_id: int
-    exam_type: ExamType
+    exam_type: ExamType | None
     started_at: datetime
     duration_seconds: int
     ends_at: datetime
@@ -161,8 +166,8 @@ def begin_submission_for_student(
         started_at=started_at,
         duration_seconds=duration_seconds,
         ends_at=ends_at,
-        task_1=_to_prepared_task(task_1, draft_1.server_saved_at),
-        task_2=_to_prepared_task(task_2, draft_2.server_saved_at)
+        task_1=_to_prepared_task(task_1, draft_1),
+        task_2=_to_prepared_task(task_2, draft_2)
     )
 
 def _lock_student_submission_start(db: Session, student_id: int) -> None:
@@ -192,7 +197,19 @@ def _total_duration_seconds(task_1: Tasks, task_2: Tasks) -> int:
         + task_2.task_type.time_limit_mins
     ) * 60
 
-def _to_prepared_task(task: Tasks, server_saved_at: datetime) -> PreparedSubmissionTask:
+def _infer_exam_type(task_1: Tasks, task_2: Tasks) -> ExamType | None:
+    # TODO: Remove this function after exam_type is added to the DB schema
+    task_type_ids = {task_1.task_type_id, task_2.task_type_id}
+
+    if task_type_ids == set(TASK_TYPE_IDS_BY_EXAM_TYPE[ExamType.academic]):
+        return ExamType.academic
+
+    if task_type_ids == set(TASK_TYPE_IDS_BY_EXAM_TYPE[ExamType.general]):
+        return ExamType.general
+
+    return None
+
+def _to_prepared_task(task: Tasks, draft: SubmissionDrafts) -> PreparedSubmissionTask:
     return PreparedSubmissionTask(
         task_id=task.id,
         task_type_id=task.task_type_id,
@@ -201,8 +218,82 @@ def _to_prepared_task(task: Tasks, server_saved_at: datetime) -> PreparedSubmiss
         instruction=task.instruction,
         image_url=task.image_url,
         min_words=task.task_type.min_words,
-        server_saved_at=server_saved_at
+        draft_text=draft.draft_text,
+        word_count=draft.word_count,
+        server_saved_at=draft.server_saved_at
     )
+
+# GET ACTIVE EXAM DATA PROCEDURE & HELPERS
+def get_current_submission_for_student(
+        db: Session,
+        *,
+        student_id: int
+) -> PreparedSubmission:
+    submission = db.scalar(
+        select(Submissions)
+        .where(
+            Submissions.user_id == student_id,
+            Submissions.submitted_at.is_(None)
+        )
+        .order_by(Submissions.started_at.desc())
+        .limit(1)
+    )
+
+    if submission is None:
+        raise OpenSubmissionNotFoundError()
+
+    rows = db.execute(
+        select(SubmissionDrafts, Tasks)
+        .join(Tasks, SubmissionDrafts.task_id == Tasks.id)
+        .options(joinedload(Tasks.task_type))
+        .where(SubmissionDrafts.submission_id == submission.id)
+        .order_by(Tasks.task_type_id)
+    ).all()
+
+    if len(rows) != 2:
+        raise SubmissionPreparationUnavailableError("Open submission does not have exactly two task drafts")
+
+    draft_1, task_1 = rows[0]
+    draft_2, task_2 = rows[1]
+
+    duration_seconds = _total_duration_seconds(task_1, task_2)
+    ends_at = submission.started_at + timedelta(seconds=duration_seconds)
+
+    return PreparedSubmission(
+        submission_id=submission.id,
+        exam_type=_infer_exam_type(task_1, task_2),
+        started_at=submission.started_at,
+        duration_seconds=duration_seconds,
+        ends_at=ends_at,
+        task_1=_to_prepared_task(task_1, draft_1),
+        task_2=_to_prepared_task(task_2, draft_2)
+    )
+
+def get_submission_task_draft_for_student(
+        db: Session,
+        *,
+        student_id: int,
+        submission_id: int,
+        task_id: int
+) -> PreparedSubmissionTask:
+    row = db.execute(
+        select(SubmissionDrafts, Tasks)
+        .join(Submissions, SubmissionDrafts.submission_id == Submissions.id)
+        .join(Tasks, SubmissionDrafts.task_id == Tasks.id)
+        .options(joinedload(Tasks.task_type))
+        .where(
+            SubmissionDrafts.submission_id == submission_id,
+            SubmissionDrafts.task_id == task_id,
+            Submissions.user_id == student_id,
+            Submissions.submitted_at.is_(None)
+        )
+    ).one_or_none()
+
+    if row is None:
+        raise SubmissionDraftNotFoundError()
+
+    draft, task = row
+    return _to_prepared_task(task, draft)
 
 # AUTOSAVE DRAFT PROCEDURE & HELPERS
 
