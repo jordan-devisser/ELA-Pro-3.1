@@ -220,10 +220,58 @@ def autosave_submission_draft_for_student(
 
     row = db.execute(
         update(SubmissionDrafts)
-        .where( This is all wrong......
+        .where(
             SubmissionDrafts.submission_id == submission_id,
+            SubmissionDrafts.submission_id == Submissions.id,
             SubmissionDrafts.task_id == task_id,
             SubmissionDrafts.server_saved_at == base_server_saved_at,
-            SubmissionDrafts.submission_id 
+            SubmissionDrafts.submission_id == Submissions.id,
+            Submissions.user_id == student_id,
+            Submissions.submitted_at.is_(None)
+        )
+        .values(
+            draft_text=draft_text,
+            word_count=word_count,
+            client_saved_at=saved_at, # TODO: Remove this after DB change
+            server_saved_at=saved_at
+        )
+        .returning(
+            SubmissionDrafts.submission_id,
+            SubmissionDrafts.task_id,
+            SubmissionDrafts.word_count,
+            SubmissionDrafts.server_saved_at
         )
     ).one_or_none()
+
+    if row is not None:
+        return SavedSubmissionDraft(
+            submission_id=row.submission_id,
+            task_id=row.task_id,
+            word_count=row.word_count,
+            server_saved_at=row.server_saved_at
+        )
+
+    current = db.execute(
+        select(
+            SubmissionDrafts.server_saved_at,
+            SubmissionDrafts.word_count
+        )
+        .join(Submissions, SubmissionDrafts.submission_id == Submissions.id)
+        .where(
+            SubmissionDrafts.submission_id == submission_id,
+            SubmissionDrafts.task_id == task_id,
+            Submissions.user_id == student_id,
+            Submissions.submitted_at.is_(None)
+        )
+    ).one_or_none()
+
+    if current is None:
+        raise SubmissionDraftNotFoundError()
+
+    raise SubmissionDraftConflictError(
+        current_server_saved_at=current.server_saved_at,
+        current_word_count=current.word_count
+    )
+
+def _count_words(text: str) -> int:
+    return len(WORD_COUNT_REGEX.findall(text))

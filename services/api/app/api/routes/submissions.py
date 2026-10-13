@@ -10,13 +10,18 @@ from app.db.session import get_db
 from app.schemas.submission import (
     SubmissionTaskResponse,
     SubmissionBeginRequest,
-    SubmissionBeginResponse
+    SubmissionBeginResponse,
+    SubmissionDraftAutosaveRequest,
+    SubmissionDraftAutosaveResponse
 )
 from app.services.submissions import (
     PreparedSubmissionTask,
     SubmissionAlreadyInProgressError,
     SubmissionPreparationUnavailableError,
-    begin_submission_for_student
+    SubmissionDraftConflictError,
+    SubmissionDraftNotFoundError,
+    begin_submission_for_student,
+    autosave_submission_draft_for_student
 )
 
 router = APIRouter(prefix="/student/me/submissions", tags=["student"])
@@ -63,6 +68,60 @@ def begin_submission(
         ends_at=prepared.ends_at,
         task_1=_task_response(prepared.task_1),
         task_2=_task_response(prepared.task_2)
+    )
+
+@router.patch(
+        "/{submission_id}/drafts/{task_id}",
+        response_model=SubmissionDraftAutosaveResponse
+)
+def autosave_submission_draft(
+    submission_id: int,
+    task_id: int,
+    payload: SubmissionDraftAutosaveRequest,
+    current: AuthenticatedUser = Depends(require_role("student")),
+    db: Session = Depends(get_db)
+) -> SubmissionDraftAutosaveResponse:
+    try:
+        saved = autosave_submission_draft_for_student(
+            db,
+            student_id=current.user.id,
+            submission_id=submission_id,
+            task_id=task_id,
+            draft_text=payload.draft_text,
+            base_server_saved_at=payload.base_server_saved_at
+        )
+        db.commit()
+
+    except SubmissionDraftConflictError as exc:
+        # TODO: Log this autosave conflict for investigation
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "draft_conflict",
+                "message": "This draft has already been saved more recently.",
+                "current_server_saved_at": exc.current_server_saved_at.isoformat(),
+                "current_word_count": exc.current_word_count
+            }
+        ) from exc
+
+    except SubmissionDraftNotFoundError as exc:
+        # TODO: Log attempts to publish autosaves for unknown drafts
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Unable to autosave, draft not found"
+        ) from exc
+
+    except Exception:
+        db.rollback()
+        raise
+
+    return SubmissionDraftAutosaveResponse(
+        submission_id=saved.submission_id,
+        task_id=saved.task_id,
+        word_count=saved.word_count,
+        server_saved_at=saved.server_saved_at
     )
 
 def _task_response(task: PreparedSubmissionTask) -> SubmissionTaskResponse:
