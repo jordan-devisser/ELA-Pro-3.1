@@ -20,13 +20,17 @@ not erased by older, more latent requests.
 from datetime import datetime, timezone
 from enum import Enum
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 ESSAY_MAX_CHARS = 40000
 
 class ExamType(str, Enum):
     academic = "academic"
     general = "general"
+
+class SubmissionFinalizationReason(str, Enum):
+    student_submitted = "student_submitted"
+    timed_out = "timed_out"
 
 class SubmissionBeginRequest(BaseModel):
     exam_type: ExamType
@@ -77,3 +81,29 @@ class SubmissionDraftAutosaveResponse(BaseModel):
     task_id: int
     word_count: int = Field(ge=0)
     server_saved_at: datetime
+
+class SubmissionFinalDraftRequest(BaseModel):
+    task_id: int
+    draft_text: str = Field(default="", max_length=ESSAY_MAX_CHARS)
+
+class SubmissionSubmitRequest(BaseModel):
+    drafts: list[SubmissionFinalDraftRequest] = Field(min_length=2, max_length=2)
+
+    @model_validator(mode="after")
+    def validate_unique_task_ids(self):
+        task_ids = [draft.task_id for draft in self.drafts]
+        if len(task_ids) != len(set(task_ids)):
+            raise ValueError("Each submitted draft must have a unique task_id")
+        return self
+
+class SubmissionFinalizedTaskResponse(BaseModel):
+    task_id: int
+    response_id: int
+    grading_job_id: int
+    word_count: int = Field(ge=0)
+
+class SubmissionFinalizeResponse(BaseModel):
+    submission_id: int
+    submitted_at: datetime
+    finalization_reason: SubmissionFinalizationReason
+    responses: list[SubmissionFinalizedTaskResponse]

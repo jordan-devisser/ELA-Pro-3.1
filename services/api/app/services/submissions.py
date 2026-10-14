@@ -39,8 +39,8 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import func, select, text, update
 from sqlalchemy.orm import Session, joinedload
 
-from app.models.tables import SubmissionDrafts, Submissions, Tasks
-from app.schemas.submission import ExamType
+from app.models.tables import GradingJobs, SubmissionDrafts, SubmissionResponses, Submissions, Tasks
+from app.schemas.submission import ExamType, SubmissionFinalizationReason
 
 TASK_TYPE_IDS_BY_EXAM_TYPE = {
     ExamType.academic: (1, 2),
@@ -68,6 +68,22 @@ class SubmissionDraftConflictError(Exception):
 
 class OpenSubmissionNotFoundError(Exception):
     pass
+
+class SubmissionFinalizationNotFoundError(Exception):
+    pass
+
+class SubmissionAlreadyFinalizedError(Exception):
+    def __init__(self, submitted_at: datetime):
+        self.submitted_at = submitted_at
+        super().__init__("Submission is already finalized")
+
+class SubmissionFinalizationUnavailableError(Exception):
+    pass
+
+class SubmissionNotExpiredError(Exception):
+    def __init__(self, ends_at: datetime):
+        self.ends_at = ends_at
+        super().__init__("Submission has not reached its ends_at time")
 
 # INTERNAL DATA CLASSES
 
@@ -100,6 +116,20 @@ class SavedSubmissionDraft:
     task_id: int
     word_count: int
     server_saved_at: datetime
+
+@dataclass(frozen=True)
+class FinalizedSubmissionTask:
+    task_id: int
+    response_id: int
+    grading_job_id: int
+    word_count: int
+
+@dataclass(frozen=True)
+class FinalizedSubmission:
+    submission_id: int
+    submitted_at: datetime
+    finalization_reason: SubmissionFinalizationReason
+    responses: tuple[FinalizedSubmissionTask, ...]
 
 # BEGIN EXAM PROCEDURE & HELPERS
 
@@ -198,7 +228,6 @@ def _total_duration_seconds(task_1: Tasks, task_2: Tasks) -> int:
     ) * 60
 
 def _infer_exam_type(task_1: Tasks, task_2: Tasks) -> ExamType | None:
-    # TODO: Remove this function after exam_type is added to the DB schema
     task_type_ids = {task_1.task_type_id, task_2.task_type_id}
 
     if task_type_ids == set(TASK_TYPE_IDS_BY_EXAM_TYPE[ExamType.academic]):
@@ -224,6 +253,7 @@ def _to_prepared_task(task: Tasks, draft: SubmissionDrafts) -> PreparedSubmissio
     )
 
 # GET ACTIVE EXAM DATA PROCEDURE & HELPERS
+
 def get_current_submission_for_student(
         db: Session,
         *,
@@ -366,3 +396,151 @@ def autosave_submission_draft_for_student(
 
 def _count_words(text: str) -> int:
     return len(WORD_COUNT_REGEX.findall(text))
+
+# FINALIZE & SUBMIT AN EXAM PROCEDURE & HELPERS
+
+def submit_submission_for_student(
+        db: Session,
+        *,
+        student_id: int,
+        submission_id: int,
+        final_drafts_by_task_id: dict[int, str],
+        now: datetime | None = None
+) -> FinalizedSubmission:
+    return _finalize_submission(
+        db,
+        submission_id=submission_id,
+        student_id=student_id,
+        final_drafts_by_task_id=final_drafts_by_task_id,
+        requested_reason=SubmissionFinalizationReason.student_submitted,
+        require_expired=False,
+        now=now or datetime.now(timezone.utc)
+    )
+
+def finalize_timed_out_submission(
+        db: Session,
+        *,
+        submission_id: int,
+        now: datetime | None = None
+) -> FinalizedSubmission:
+    return _finalize_submission(
+        db,
+        submission_id=submission_id,
+        student_id=None,
+        final_drafts_by_task_id=None,
+        requested_reason=SubmissionFinalizationReason.timed_out,
+        require_expired=True,
+        now=now or datetime.now(timezone.utc)
+    )
+
+def _finalize_submission(
+        db: Session,
+        *,
+        submission_id: int,
+        student_id: int | None,
+        final_drafts_by_task_id: dict[int, str] | None,
+        requested_reason: SubmissionFinalizationReason,
+        require_expired: bool,
+        now: datetime
+) -> FinalizedSubmission:
+    submission_query = select(Submissions).where(Submissions.id == submission_id)
+
+    if student_id is not None:
+        submission_query = submission_query.where(Submissions.user_id == student_id)
+
+    submission = db.scalar(submission_query.with_for_update())
+
+    if submission is None:
+        raise SubmissionFinalizationNotFoundError()
+
+    if submission.submitted_at is not None:
+        raise SubmissionAlreadyFinalizedError(submission.submitted_at)
+
+    rows = db.execute(
+        select(SubmissionDrafts, Tasks)
+        .join(Tasks, SubmissionDrafts.task_id == Tasks.id)
+        .options(joinedload(Tasks.task_type))
+        .where(SubmissionDrafts.submission_id == submission.id)
+        .order_by(Tasks.task_type_id)
+        .with_for_update()
+    ).all()
+
+    if len(rows) != 2:
+        raise SubmissionFinalizationUnavailableError("Submission does not contain exactly two drafts")
+
+    task_1 = rows[0][1]
+    task_2 = rows[1][1]
+    ends_at = submission.started_at + timedelta(seconds=_total_duration_seconds(task_1, task_2))
+
+    is_timed_out = now >= ends_at
+
+    if require_expired and not is_timed_out:
+        # TODO: Log this behaviour: the submission is being queued for grading by a timeout procedure despite having time on the clock
+        raise SubmissionNotExpiredError(ends_at)
+
+    # In the case of non-timed-out Submit actions, push a final autosave before submission
+    if final_drafts_by_task_id is not None and not is_timed_out:
+        actual_task_ids = {draft.task_id for draft, _task in rows}
+        submitted_task_ids = set(final_drafts_by_task_id)
+
+        if submitted_task_ids != actual_task_ids:
+            raise SubmissionFinalizationUnavailableError("Submitted final drafts do not match this exam's tasks")
+
+        for draft, _task in rows:
+            draft_text = final_drafts_by_task_id[draft.task_id]
+            draft.draft_text = draft_text
+            draft.word_count = _count_words(draft_text)
+            draft.client_saved_at = now
+            draft.server_saved_at = now
+
+        db.flush()
+
+    if is_timed_out:
+        submitted_at = ends_at
+        finalization_reason = SubmissionFinalizationReason.timed_out
+    else:
+        submitted_at = now
+        finalization_reason = requested_reason
+
+    responses: list[SubmissionResponses] = []
+
+    for draft, _task in rows:
+        response = SubmissionResponses(
+            submission_id=submission.id,
+            task_id=draft.task_id,
+            response_text=draft.draft_text,
+            word_count=draft.word_count,
+            duration_sec=None # TODO: What should go here?
+        )
+        db.add(response)
+        responses.append(response)
+
+    db.flush()
+
+    jobs: list[GradingJobs] = []
+    for response in responses:
+        job = GradingJobs(
+            response_id=response.id,
+            status="pending", # TODO: Need a cleaner Enum somewhere for these status values
+            next_attempt_at=submitted_at
+        )
+        db.add(job)
+        jobs.append(job)
+
+    submission.submitted_at = submitted_at
+    db.flush()
+
+    return FinalizedSubmission(
+        submission_id=submission.id,
+        submitted_at=submitted_at,
+        finalization_reason=finalization_reason,
+        response=tuple(
+            FinalizedSubmissionTask(
+                task_id=response.task_id,
+                response_id=response.id,
+                grading_job_id=job.id,
+                word_count=response.word_count
+            )
+            for response, job in zip(responses, jobs)
+        )
+    )

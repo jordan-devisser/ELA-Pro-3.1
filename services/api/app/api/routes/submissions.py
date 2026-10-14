@@ -12,7 +12,10 @@ from app.schemas.submission import (
     SubmissionBeginRequest,
     SubmissionExamResponse,
     SubmissionDraftAutosaveRequest,
-    SubmissionDraftAutosaveResponse
+    SubmissionDraftAutosaveResponse,
+    SubmissionSubmitRequest,
+    SubmissionFinalizeResponse,
+    SubmissionFinalizedTaskResponse
 )
 from app.services.submissions import (
     PreparedSubmissionTask,
@@ -21,10 +24,14 @@ from app.services.submissions import (
     SubmissionPreparationUnavailableError,
     SubmissionDraftConflictError,
     SubmissionDraftNotFoundError,
+    SubmissionFinalizationNotFoundError,
+    SubmissionFinalizationUnavailableError,
+    SubmissionAlreadyFinalizedError,
     begin_submission_for_student,
     get_current_submission_for_student,
     get_submission_task_draft_for_student,
-    autosave_submission_draft_for_student
+    autosave_submission_draft_for_student,
+    submit_submission_for_student
 )
 
 router = APIRouter(prefix="/student/me/submissions", tags=["student"])
@@ -184,6 +191,76 @@ def autosave_submission_draft(
         task_id=saved.task_id,
         word_count=saved.word_count,
         server_saved_at=saved.server_saved_at
+    )
+
+@router.post(
+        "/{submission_id}/submit",
+        response_model=SubmissionFinalizeResponse,
+        status_code=status.HTTP_200_OK
+)
+def submit_submission(
+    submission_id: int,
+    payload: SubmissionSubmitRequest,
+    current: AuthenticatedUser = Depends(require_role("student")),
+    db: Session = Depends(get_db)
+) -> SubmissionFinalizeResponse:
+    try:
+        finalized = submit_submission_for_student(
+            db,
+            student_id=current.user.id,
+            submission_id=submission_id,
+            final_drafts_by_task_id={
+                draft.task_id: draft.draft_text
+                for draft in payload.drafts
+            }
+        )
+        db.commit()
+
+    except SubmissionFinalizationNotFoundError as exc:
+        db.rollback()
+        # TODO: Log event, client submitted an exam that wasn't found
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Open submission not found"
+        ) from exc
+
+    except SubmissionAlreadyFinalizedError as exc:
+        db.rollback()
+        # TODO: Log event, client submitted an exam that is already finalized
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "submission_already_finalized",
+                "message": "This submission has already been finalized",
+                "submitted_at": exc.submitted_at.isoformat()
+            }
+        ) from exc
+
+    except SubmissionFinalizationUnavailableError as exc:
+        db.rollback()
+        # TODO: Log this event, most likely a non-2 number of draft responses were found
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc)
+        ) from exc
+
+    except Exception:
+        db.rollback()
+        raise
+
+    return SubmissionFinalizeResponse(
+        submission_id=finalized.submission_id,
+        submitted_at=finalized.submitted_at,
+        finalization_reason=finalized.finalization_reason,
+        responses=[
+            SubmissionFinalizedTaskResponse(
+                task_id=response.task_id,
+                response_id=response.response_id,
+                grading_job_id=response.grading_job_id,
+                word_count=response.word_count
+            )
+            for response in finalized.responses
+        ]
     )
 
 def _task_response(task: PreparedSubmissionTask) -> SubmissionTaskDraftResponse:
