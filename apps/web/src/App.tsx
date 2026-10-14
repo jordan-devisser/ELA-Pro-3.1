@@ -212,7 +212,10 @@ function AppRoutes() {
             element={
               <>
                 <TopBanner homePath="/__preview/student" />
-
+                <ExamScreen
+                  userID={currentUser?.id ?? 1}
+                  onReturnToDashboard={() => navigate('/__preview/student')}
+                />
               </>
             }
           />

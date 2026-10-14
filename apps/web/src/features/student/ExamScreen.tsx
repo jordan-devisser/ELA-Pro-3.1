@@ -16,6 +16,7 @@ function ExamPage({ userID, onReturnToDashboard }: ExamPageProps) {
   const [activeTask, setActiveTask] = useState<TaskType>('task1')
   const [examType, setExamType] = useState<'general' | 'academic' | null>(null)
   const [showSubmitConfirmation, setShowSubmitConfirmation] = useState(false)
+  const [isSubmitted, setIsSubmitted] = useState(false)
 
   const [task1Response, setTask1Response] = useState('')
 
@@ -37,7 +38,7 @@ function ExamPage({ userID, onReturnToDashboard }: ExamPageProps) {
       : 'The graph below shows radio and television audiences throughout the day in 1992.\nSummarise the information by selecting and reporting the main features, and make comparisons where relevant.'
   }
 
-  const task1ImageUrl = 'https://res.cloudinary.com/dtz0urit6/image/upload/q_auto:best,f_jpg/cloudinary-tools-uploads/xsymqbru5jnecwlzrwn0'
+  const task1ImageUrl = 'https://i.postimg.cc/xTDFVrFC/Screenshot-2026-10-12-213916.png'
 
   const task2Question = {
     title: 'Task 2',
@@ -46,7 +47,7 @@ function ExamPage({ userID, onReturnToDashboard }: ExamPageProps) {
   }
 
   useEffect(() => {
-    if (!examType) {
+    if (!examType || isSubmitted) {
       return
     }
 
@@ -61,7 +62,14 @@ function ExamPage({ userID, onReturnToDashboard }: ExamPageProps) {
     }, 1000)
 
     return () => clearInterval(timer)
-  }, [examType])
+  }, [examType, isSubmitted])
+
+  useEffect(() => {
+    if (examType && timeRemaining === 0) {
+      setShowSubmitConfirmation(false)
+      setIsSubmitted(true)
+    }
+  }, [examType, timeRemaining])
 
   useEffect(() => {
     localStorage.removeItem(`task1-${userID}`)
@@ -153,7 +161,8 @@ function ExamPage({ userID, onReturnToDashboard }: ExamPageProps) {
       userID
     })
 
-    onReturnToDashboard()
+    setShowSubmitConfirmation(false)
+    setIsSubmitted(true)
   }
 
   if (!examType) {
@@ -338,9 +347,7 @@ function ExamPage({ userID, onReturnToDashboard }: ExamPageProps) {
             aria-modal="true"
             aria-labelledby="submit-confirm-title"
           >
-            <h2 id="submit-confirm-title">Submit Exam?</h2>
-            <p>Task 1: {task1Words} words</p>
-            <p>Task 2: {task2Words} words</p>
+            <h2 id="submit-confirm-title">Submit Essays?</h2>
             <p>You will not be able to edit your responses after submission.</p>
             <div className="submit-confirm-actions">
               <button
@@ -356,7 +363,32 @@ function ExamPage({ userID, onReturnToDashboard }: ExamPageProps) {
                 style={{ background: accent }}
                 onClick={confirmSubmitExam}
               >
-                Submit Exam
+                Submit Essays
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
+
+      {isSubmitted && (
+        <div className="submit-confirm-backdrop">
+          <section
+            className="submit-confirm-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="submission-success-title"
+          >
+            <h2 id="submission-success-title">The essays have been submitted!</h2>
+            <p>Task 1: {task1Words} words</p>
+            <p>Task 2: {task2Words} words</p>
+            <div className="submit-confirm-actions">
+              <button
+                type="button"
+                className="submit-button"
+                style={{ background: accent }}
+                onClick={onReturnToDashboard}
+              >
+                Return to Dashboard
               </button>
             </div>
           </section>
