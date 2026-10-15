@@ -27,6 +27,7 @@ from app.services.submissions import (
     SubmissionFinalizationNotFoundError,
     SubmissionFinalizationUnavailableError,
     SubmissionAlreadyFinalizedError,
+    SubmissionExpiredError,
     begin_submission_for_student,
     get_current_submission_for_student,
     get_submission_task_draft_for_student,
@@ -161,6 +162,18 @@ def autosave_submission_draft(
         )
         db.commit()
 
+    except SubmissionExpiredError as exc:
+        # TODO: Log this autosave attempt for a closed submission
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "submission_expired",
+                "message": "This exam has reached its time limit",
+                "ends_at": exc.ends_at.isoformat()
+            }
+        ) from exc
+
     except SubmissionDraftConflictError as exc:
         # TODO: Log this autosave conflict for investigation
         db.rollback()
@@ -180,6 +193,14 @@ def autosave_submission_draft(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Unable to autosave, draft not found"
+        ) from exc
+
+    except SubmissionPreparationUnavailableError as exc:
+        # TODO: Log misc service issue with autosave
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc)
         ) from exc
 
     except Exception:
