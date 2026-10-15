@@ -200,7 +200,6 @@ function ExamPage({ userID, onReturnToDashboard }: ExamPageProps) {
           <h1>
             IELTS Writing - {examType === 'general' ? 'General' : 'Academic'}
           </h1>
-          {/*<p>User ID: {userID}</p> */}
         </div>
       </header>
 
@@ -234,6 +233,10 @@ function ExamPage({ userID, onReturnToDashboard }: ExamPageProps) {
         </div>
 
         <div className="exam-meta">
+          <div className="exam-user-id">
+            User ID: {userID}
+          </div>
+
           <div
             className="exam-timer"
             style={{ color: timerColour }}
