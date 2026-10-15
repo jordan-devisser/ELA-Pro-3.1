@@ -117,7 +117,7 @@ def _forbidden(message: str = "Forbidden") -> HTTPException:
 def require_role(required_role: str) -> Callable[..., AuthenticatedUser]:
     def dependency(current: AuthenticatedUser = Depends(get_current_user)) -> AuthenticatedUser:
         if current.to_response().role != required_role:
-            raise _forbidden("Role mismatch, requires role: " + str(current.to_response().role) + ".")
+            raise _forbidden("Role mismatch, requires role: " + required_role + ".")
         return current
 
     return dependency
