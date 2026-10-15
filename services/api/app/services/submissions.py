@@ -29,6 +29,11 @@ a field we will be removing.
 7) Return a PreparedSubmission object containing 2x PreparedSubmissionTasks. This gets returned to the caller, and it is the caller (the API route handler) who will
 finally commit this whole transaction, or roll it back if there are any errors in the process. The caller will then convert the PreparedSubmission object into a
 SubmissionBeginResponse object and pass it back to the requester.
+
+---
+
+TODO: EXPAND DOCS
+
 """
 
 import re
@@ -36,7 +41,7 @@ import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import func, select, text, update
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session, joinedload
 
 from app.models.tables import GradingJobs, SubmissionDrafts, SubmissionResponses, Submissions, Tasks
@@ -84,6 +89,11 @@ class SubmissionNotExpiredError(Exception):
     def __init__(self, ends_at: datetime):
         self.ends_at = ends_at
         super().__init__("Submission has not reached its ends_at time")
+
+class SubmissionExpiredError(Exception):
+    def __init__(self, ends_at: datetime):
+        self.ends_at = ends_at
+        super().__init__("Submission deadline has passed")
 
 # INTERNAL DATA CLASSES
 
@@ -336,62 +346,64 @@ def autosave_submission_draft_for_student(
         draft_text: str,
         base_server_saved_at: datetime
 ) -> SavedSubmissionDraft:
-    word_count = _count_words(draft_text)
-    saved_at = datetime.now(timezone.utc)
-
-    row = db.execute(
-        update(SubmissionDrafts)
+    submission = db.scalar(
+        select(Submissions)
         .where(
-            SubmissionDrafts.submission_id == submission_id,
-            SubmissionDrafts.submission_id == Submissions.id,
-            SubmissionDrafts.task_id == task_id,
-            SubmissionDrafts.server_saved_at == base_server_saved_at,
-            SubmissionDrafts.submission_id == Submissions.id,
-            Submissions.user_id == student_id,
-            Submissions.submitted_at.is_(None)
+            Submissions.id == submission_id,
+            Submissions.user_id == student_id
         )
-        .values(
-            draft_text=draft_text,
-            word_count=word_count,
-            client_saved_at=saved_at, # TODO: Remove this after DB change
-            server_saved_at=saved_at
-        )
-        .returning(
-            SubmissionDrafts.submission_id,
-            SubmissionDrafts.task_id,
-            SubmissionDrafts.word_count,
-            SubmissionDrafts.server_saved_at
-        )
-    ).one_or_none()
+        .with_for_update()
+    )
 
-    if row is not None:
-        return SavedSubmissionDraft(
-            submission_id=row.submission_id,
-            task_id=row.task_id,
-            word_count=row.word_count,
-            server_saved_at=row.server_saved_at
-        )
-
-    current = db.execute(
-        select(
-            SubmissionDrafts.server_saved_at,
-            SubmissionDrafts.word_count
-        )
-        .join(Submissions, SubmissionDrafts.submission_id == Submissions.id)
-        .where(
-            SubmissionDrafts.submission_id == submission_id,
-            SubmissionDrafts.task_id == task_id,
-            Submissions.user_id == student_id,
-            Submissions.submitted_at.is_(None)
-        )
-    ).one_or_none()
-
-    if current is None:
+    if submission is None or submission.submitted_at is not None:
         raise SubmissionDraftNotFoundError()
 
-    raise SubmissionDraftConflictError(
-        current_server_saved_at=current.server_saved_at,
-        current_word_count=current.word_count
+    rows = db.execute(
+        select(SubmissionDrafts, Tasks)
+        .join(Tasks, SubmissionDrafts.task_id == Tasks.id)
+        .options(joinedload(Tasks.task_type))
+        .where(SubmissionDrafts.submission_id == submission.id)
+        .order_by(Tasks.task_type_id)
+        .with_for_update(of=SubmissionDrafts)
+    ).all()
+
+    if len(rows) != 2:
+        raise SubmissionPreparationUnavailableError("Submission does not contain exactly two task drafts")
+
+    draft = next(
+        (draft for draft, _task in rows if draft.task_id == task_id),
+        None
+    )
+
+    if draft is None:
+        raise SubmissionDraftNotFoundError()
+
+    task_1 = rows[0][1]
+    task_2 = rows[1][1]
+    ends_at = submission.started_at + timedelta(seconds=_total_duration_seconds(task_1, task_2))
+
+    saved_at = datetime.now(timezone.utc)
+
+    if saved_at >= ends_at:
+        raise SubmissionExpiredError(ends_at)
+
+    if draft.server_saved_at != base_server_saved_at:
+        raise SubmissionDraftConflictError(
+            current_server_saved_at=draft.server_saved_at,
+            current_word_count=draft.word_count
+        )
+
+    draft.draft_text = draft_text
+    draft.word_count = _count_words(draft_text)
+    draft.client_saved_at = saved_at
+    draft.server_saved_at = saved_at
+    db.flush()
+
+    return SavedSubmissionDraft(
+        submission_id=submission.id,
+        task_id=draft.task_id,
+        word_count=draft.word_count,
+        server_saved_at=draft.server_saved_at
     )
 
 def _count_words(text: str) -> int:
@@ -414,7 +426,7 @@ def submit_submission_for_student(
         final_drafts_by_task_id=final_drafts_by_task_id,
         requested_reason=SubmissionFinalizationReason.student_submitted,
         require_expired=False,
-        now=now or datetime.now(timezone.utc)
+        now=now
     )
 
 def finalize_timed_out_submission(
@@ -430,7 +442,7 @@ def finalize_timed_out_submission(
         final_drafts_by_task_id=None,
         requested_reason=SubmissionFinalizationReason.timed_out,
         require_expired=True,
-        now=now or datetime.now(timezone.utc)
+        now=now
     )
 
 def _finalize_submission(
@@ -441,7 +453,7 @@ def _finalize_submission(
         final_drafts_by_task_id: dict[int, str] | None,
         requested_reason: SubmissionFinalizationReason,
         require_expired: bool,
-        now: datetime
+        now: datetime | None
 ) -> FinalizedSubmission:
     submission_query = select(Submissions).where(Submissions.id == submission_id)
 
@@ -462,7 +474,7 @@ def _finalize_submission(
         .options(joinedload(Tasks.task_type))
         .where(SubmissionDrafts.submission_id == submission.id)
         .order_by(Tasks.task_type_id)
-        .with_for_update()
+        .with_for_update(of=SubmissionDrafts)
     ).all()
 
     if len(rows) != 2:
@@ -472,6 +484,7 @@ def _finalize_submission(
     task_2 = rows[1][1]
     ends_at = submission.started_at + timedelta(seconds=_total_duration_seconds(task_1, task_2))
 
+    now = now or datetime.now(timezone.utc)
     is_timed_out = now >= ends_at
 
     if require_expired and not is_timed_out:
@@ -534,7 +547,7 @@ def _finalize_submission(
         submission_id=submission.id,
         submitted_at=submitted_at,
         finalization_reason=finalization_reason,
-        response=tuple(
+        responses=tuple(
             FinalizedSubmissionTask(
                 task_id=response.task_id,
                 response_id=response.id,
