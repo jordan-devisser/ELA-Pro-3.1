@@ -144,6 +144,12 @@ h1 {
   color: #6b7280;
   white-space: nowrap;
 }
+.exam-attempt-table .attempt-empty-state {
+  padding: 28px 16px;
+  color: #94a3b8;
+  text-align: center;
+  white-space: normal;
+}
 .exam-attempt-table .attempt-row {
   border-bottom: 1px solid #f9fafb;
   cursor: pointer;

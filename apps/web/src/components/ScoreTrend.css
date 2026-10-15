@@ -130,7 +130,7 @@
 
 .score-trend-empty {
   display: flex;
-  min-height: 240px;
+  min-height: 280px;
   align-items: center;
   justify-content: center;
   margin-top: 12px;
@@ -139,6 +139,24 @@
   background: #f8fafc;
   color: #64748b;
   font-size: 14px;
+  text-align: center;
+}
+
+.score-trend-empty > div {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 20px;
+}
+
+.score-trend-empty strong {
+  color: #475569;
+  font-size: 15px;
+}
+
+.score-trend-empty span {
+  color: #94a3b8;
+  font-size: 13px;
 }
 
 .score-trend-summary {

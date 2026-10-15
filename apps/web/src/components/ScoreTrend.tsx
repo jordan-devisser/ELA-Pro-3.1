@@ -210,7 +210,18 @@ export default function ScoreTrend({ points }: ScoreTrendProps) {
 
       {trendPoints.length === 0 ? (
         <div className="score-trend-empty" role="status">
-          No exam attempts match these filters.
+          <div>
+            <strong>
+              {points.length === 0
+                ? 'No Historic Submissions Available'
+                : 'No exam attempts match these filters'}
+            </strong>
+            <span>
+              {points.length === 0
+                ? 'Submit an exam to see your score trends here.'
+                : 'Try adjusting the exam type or timeframe.'}
+            </span>
+          </div>
         </div>
       ) : (
         <ScoreTrendChart points={trendPoints} series={series} />

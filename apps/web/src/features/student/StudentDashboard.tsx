@@ -25,7 +25,8 @@ function StudentDashboard({ firstName, userID }: StudentDashboardProps) {
     setExpandedRow(current => current === rowId ? null : rowId)
   }
 
-  {/* ALL THIS FROM 29-140 will likely get deleted once add API/backend*/}
+  const trendPoints: TrendAttempt[] = []
+  /*
   const trendPoints: TrendAttempt[] = [
     {
       id: 'attempt-1',
@@ -33,21 +34,11 @@ function StudentDashboard({ firstName, userID }: StudentDashboardProps) {
       examType: 'Academic',
       task1: {
         score: 6.0,
-        criteria: {
-          taskResponse: 6.0,
-          coherenceCohesion: 6.5,
-          lexicalResource: 6.0,
-          grammaticalRange: 6.0,
-        },
+        criteria: { taskResponse: 6.0, coherenceCohesion: 6.5, lexicalResource: 6.0, grammaticalRange: 6.0 },
       },
       task2: {
         score: 6.5,
-        criteria: {
-          taskResponse: 6.5,
-          coherenceCohesion: 6.5,
-          lexicalResource: 6.0,
-          grammaticalRange: 6.5,
-        },
+        criteria: { taskResponse: 6.5, coherenceCohesion: 6.5, lexicalResource: 6.0, grammaticalRange: 6.5 },
       },
     },
     {
@@ -56,21 +47,11 @@ function StudentDashboard({ firstName, userID }: StudentDashboardProps) {
       examType: 'General',
       task1: {
         score: 6.5,
-        criteria: {
-          taskResponse: 6.5,
-          coherenceCohesion: 6.5,
-          lexicalResource: 6.5,
-          grammaticalRange: 6.0,
-        },
+        criteria: { taskResponse: 6.5, coherenceCohesion: 6.5, lexicalResource: 6.5, grammaticalRange: 6.0 },
       },
       task2: {
         score: 7.0,
-        criteria: {
-          taskResponse: 7.0,
-          coherenceCohesion: 7.0,
-          lexicalResource: 6.5,
-          grammaticalRange: 7.0,
-        },
+        criteria: { taskResponse: 7.0, coherenceCohesion: 7.0, lexicalResource: 6.5, grammaticalRange: 7.0 },
       },
     },
     {
@@ -79,21 +60,11 @@ function StudentDashboard({ firstName, userID }: StudentDashboardProps) {
       examType: 'Academic',
       task1: {
         score: 7.0,
-        criteria: {
-          taskResponse: 7.0,
-          coherenceCohesion: 7.0,
-          lexicalResource: 7.0,
-          grammaticalRange: 6.5,
-        },
+        criteria: { taskResponse: 7.0, coherenceCohesion: 7.0, lexicalResource: 7.0, grammaticalRange: 6.5 },
       },
       task2: {
         score: 7.5,
-        criteria: {
-          taskResponse: 7.5,
-          coherenceCohesion: 7.5,
-          lexicalResource: 7.0,
-          grammaticalRange: 7.5,
-        },
+        criteria: { taskResponse: 7.5, coherenceCohesion: 7.5, lexicalResource: 7.0, grammaticalRange: 7.5 },
       },
     },
     {
@@ -102,24 +73,15 @@ function StudentDashboard({ firstName, userID }: StudentDashboardProps) {
       examType: 'General',
       task1: {
         score: 6.5,
-        criteria: {
-          taskResponse: 6.5,
-          coherenceCohesion: 6.0,
-          lexicalResource: 6.5,
-          grammaticalRange: 6.5,
-        },
+        criteria: { taskResponse: 6.5, coherenceCohesion: 6.0, lexicalResource: 6.5, grammaticalRange: 6.5 },
       },
       task2: {
         score: 7.0,
-        criteria: {
-          taskResponse: 7.0,
-          coherenceCohesion: 7.0,
-          lexicalResource: 7.0,
-          grammaticalRange: 6.5,
-        },
+        criteria: { taskResponse: 7.0, coherenceCohesion: 7.0, lexicalResource: 7.0, grammaticalRange: 6.5 },
       },
     },
   ]
+  */
   const sortedAttempts = [...trendPoints].sort((a, b) =>
     b.date.localeCompare(a.date),
   )
@@ -141,7 +103,11 @@ function StudentDashboard({ firstName, userID }: StudentDashboardProps) {
   return (
     <main className="student-dashboard">
       {/* Call welcome banner component for student*/}
-      <WelcomeBanner firstName={firstName} role="student" userID={userID} />
+      <WelcomeBanner
+        firstName={firstName}
+        role="student"
+        userID={userID}
+      />
 
       {/* Past Submissions + Start Exam button */}
       <div className="student-dashboard-header">
@@ -170,6 +136,13 @@ function StudentDashboard({ firstName, userID }: StudentDashboardProps) {
                   </tr>
                 </thead>
                 <tbody>
+                  {sortedAttempts.length === 0 && (
+                    <tr>
+                      <td className="attempt-empty-state" colSpan={8}>
+                        No historic submissions available.
+                      </td>
+                    </tr>
+                  )}
                   {sortedAttempts.map((attempt, index) => {
                     const isExpanded = expandedRow === attempt.id
                     const detailsId = `${attempt.id}-details`

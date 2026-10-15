@@ -22,7 +22,13 @@ function TopBanner({ homePath }: { homePath: string }) {
   const accountDetails = () => {
     const isPreviewRoute =
       import.meta.env.DEV && location.pathname.startsWith('/__preview/')
+    setIsMenuOpen(false)
     navigate(isPreviewRoute ? '/__preview/account' : '/account')
+  }
+
+  const handleMenuLogout = () => {
+    setIsMenuOpen(false)
+    handleLogout()
   }
 
   return (
@@ -66,7 +72,7 @@ function TopBanner({ homePath }: { homePath: string }) {
             <button
               type="button"
               className="logout-button"
-              onClick={handleLogout}
+              onClick={handleMenuLogout}
             >
               Logout
             </button>
