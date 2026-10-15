@@ -1,21 +1,19 @@
 
 interface TeacherDashboardProps {
   firstName: string
-  lastName: string
-  role: string
+  userID: number
 }
 
 function TeacherDashboard({
   firstName,
-  lastName,
-  role,
+  userID,
 }: TeacherDashboardProps) {
   return (
     <main>
       <h1>Teacher Dashboard</h1>
 
       <p>
-        Logged in as {firstName} {lastName} - {role}
+        Logged in as {firstName} (ID: {userID})
       </p>
     </main>
   )
