@@ -148,12 +148,6 @@ function ExamPage({ userID, onReturnToDashboard }: ExamPageProps) {
       ? task1Question
       : task2Question
 
-  const saveDraft = () => {
-    localStorage.setItem(`task1-${userID}`, task1Response)
-    localStorage.setItem(`task2-${userID}`, task2Response)
-    setSaveStatus('Draft Saved')
-  }
-
   const confirmSubmitExam = () => {
     console.log({
       task1Response,
@@ -206,7 +200,37 @@ function ExamPage({ userID, onReturnToDashboard }: ExamPageProps) {
           <h1>
             IELTS Writing - {examType === 'general' ? 'General' : 'Academic'}
           </h1>
-          <p>User ID: {userID}</p>
+          {/*<p>User ID: {userID}</p> */}
+        </div>
+      </header>
+
+      <nav className="task-tabs">
+        <div className="task-tab-buttons">
+          <button
+            className={activeTask === 'task1' ? 'active' : ''}
+            onClick={() => setActiveTask('task1')}
+            style={{
+              background:
+                activeTask === 'task1'
+                  ? accent
+                  : 'white'
+            }}
+          >
+            Task 1
+          </button>
+
+          <button
+            className={activeTask === 'task2' ? 'active' : ''}
+            onClick={() => setActiveTask('task2')}
+            style={{
+              background:
+                activeTask === 'task2'
+                  ? accent
+                  : 'white'
+            }}
+          >
+            Task 2
+          </button>
         </div>
 
         <div className="exam-meta">
@@ -217,38 +241,7 @@ function ExamPage({ userID, onReturnToDashboard }: ExamPageProps) {
             ⏱ {formatTime(timeRemaining)}
           </div>
 
-          <div className="save-status">
-            ✓ {saveStatus}
-          </div>
         </div>
-      </header>
-
-      <nav className="task-tabs">
-        <button
-          className={activeTask === 'task1' ? 'active' : ''}
-          onClick={() => setActiveTask('task1')}
-          style={{
-            background:
-              activeTask === 'task1'
-                ? accent
-                : 'white'
-          }}
-        >
-          Task 1
-        </button>
-
-        <button
-          className={activeTask === 'task2' ? 'active' : ''}
-          onClick={() => setActiveTask('task2')}
-          style={{
-            background:
-              activeTask === 'task2'
-                ? accent
-                : 'white'
-          }}
-        >
-          Task 2
-        </button>
       </nav>
 
       <section className="exam-content">
@@ -322,12 +315,9 @@ function ExamPage({ userID, onReturnToDashboard }: ExamPageProps) {
         </div>
 
         <div className="footer-actions">
-          <button
-            onClick={saveDraft}
-            className="save-button"
-          >
-            Save Draft
-          </button>
+          <div className="save-status">
+            ✓ {saveStatus}
+          </div>
 
           <button
             onClick={() => setShowSubmitConfirmation(true)}

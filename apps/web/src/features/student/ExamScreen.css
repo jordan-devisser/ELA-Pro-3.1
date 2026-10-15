@@ -22,7 +22,7 @@
 .question-panel {
   width: 40%;
   background: white;
-  padding: 20px;
+  padding: 16px 20px 20px;
   border-radius: 12px;
   overflow-y: auto;
 }
@@ -30,10 +30,15 @@
 .editor-panel {
   width: 60%;
   background: white;
-  padding: 20px;
+  padding: 16px 20px 20px;
   border-radius: 12px;
   display: flex;
   flex-direction: column;
+}
+
+.question-panel h2,
+.editor-header h2 {
+  margin-top: 0;
 }
 
 .essay-editor {
@@ -53,8 +58,17 @@
 
 .task-tabs {
   display: flex;
+  justify-content: space-between;
+  align-items: center;
   gap: 12px;
-  margin-bottom: 20px;
+  margin-bottom: 12px;
+}
+
+.task-tab-buttons,
+.exam-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 
 .task-tabs button {
@@ -74,7 +88,7 @@
 .exam-footer {
   display: flex;
   justify-content: space-between;
-  margin-top: 20px;
+  margin-top: 12px;
 }
 
 .word-summary {
@@ -85,7 +99,13 @@
 
 .footer-actions {
   display: flex;
+  align-items: center;
   gap: 12px;
+}
+
+.save-status {
+  margin-left: 4px;
+  font-size: 0.9rem;
 }
 
 .save-button,
