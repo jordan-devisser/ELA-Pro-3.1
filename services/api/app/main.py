@@ -1,16 +1,40 @@
+import asyncio
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import auth, me, health
+from app.api.routes import auth, me, health, submissions
 from app.core.settings import get_settings
+from app.workers.submission_timeouts import run_timeout_loop
+
+PREFIX = "/api/v1"
 
 # The first call to get_settings() will create the Settings object and read in all env variables
 # Subsequent calls from across the backend will get the cached version to avoid repeating this work.
 settings = get_settings()
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    if settings.environment == "test":
+        yield
+        return
+
+    stop_event = asyncio.Event()
+    worker_task = asyncio.create_task(
+        run_timeout_loop(stop_event)
+    )
+
+    try:
+        yield
+    finally:
+        stop_event.set()
+        await worker_task
+
 app = FastAPI(
     title="ELA Pro API",
-    version="0.1.0"
+    version="0.1.0",
+    lifespan=lifespan
 )
 
 app.add_middleware(
@@ -21,6 +45,7 @@ app.add_middleware(
     allow_headers=["*"]
 )
 
-app.include_router(auth.router, prefix="/api/v1")
-app.include_router(me.router, prefix="/api/v1")
-app.include_router(health.router, prefix="/api/v1")
+app.include_router(auth.router, prefix=PREFIX)
+app.include_router(me.router, prefix=PREFIX)
+app.include_router(health.router, prefix=PREFIX)
+app.include_router(submissions.router, prefix=PREFIX)
