@@ -172,6 +172,7 @@ def test_lifespan_starts_worker_and_waits_for_shutdown(
             finished.set()
 
         monkeypatch.setattr(main, "run_timeout_loop", run)
+        monkeypatch.setattr(main, "run_grading_loop", run)
 
         async def use_app():
             async with main.lifespan(main.app):
@@ -192,3 +193,19 @@ def test_lifespan_starts_worker_and_waits_for_shutdown(
         assert finished.is_set()
 
     asyncio.run(exercise())
+
+def test_lifespan_skips_worker_in_test_environment(monkeypatch):
+    run = AsyncMock()
+    run_grading = AsyncMock()
+    monkeypatch.setattr(main.settings, "environment", "test")
+    monkeypatch.setattr(main, "run_timeout_loop", run)
+    monkeypatch.setattr(main, "run_grading_loop", run_grading)
+
+    async def exercise():
+        async with main.lifespan(main.app):
+            pass
+
+    asyncio.run(exercise())
+
+    run.assert_not_called()
+    run_grading.assert_not_called()
