@@ -1,28 +1,28 @@
 id,overall_id,criteria_id,band,comment
-1,1,1,5.5,"An overview is attempted, but it does not clearly capture the main trends. Key features are covered, though some are described in more detail than needed while others are missed."
-2,1,2,5.5,"Ideas are generally organised and there is a clear overall progression, but linking within and between sentences is sometimes mechanical or faulty."
+1,1,1,5.0,"An overview is attempted, but it does not clearly capture the main trends. Key features are covered, though some are described in more detail than needed while others are missed."
+2,1,2,6.0,"Ideas are generally organised and there is a clear overall progression, but linking within and between sentences is sometimes mechanical or faulty."
 3,1,3,5.0,"Vocabulary is limited and repetitive, and errors in word choice and spelling sometimes make the meaning unclear."
 4,1,4,6.0,"A mix of simple and complex sentences is used, but errors are frequent in complex structures. Punctuation is generally controlled."
 5,2,1,7.0,A well-developed response with a clear position. Occasionally ideas become over-general; keep examples specific to the argument.
 6,2,2,7.0,"Information is logically organised, with clear progression throughout. Linking devices are used appropriately, though some are overused."
 7,2,3,7.0,Less common vocabulary is used with some awareness of style and collocation. A few inaccuracies in word choice and spelling.
 8,2,4,7.0,"A variety of complex structures is used, with frequent error-free sentences. Some errors in grammar and punctuation remain."
-9,3,1,5.5,"The main features are reported, but comparisons between categories are limited. Support each point with the relevant figures and make the overview stand out."
-10,3,2,5.5,"Ideas are generally organised and there is a clear overall progression, but linking within and between sentences is sometimes mechanical or faulty."
+9,3,1,5.0,"The main features are reported, but comparisons between categories are limited. Support each point with the relevant figures and make the overview stand out."
+10,3,2,6.0,"Ideas are generally organised and there is a clear overall progression, but linking within and between sentences is sometimes mechanical or faulty."
 11,3,3,5.0,"A basic range of vocabulary is used. Work on spelling and word formation, and avoid repeating the same key words."
 12,3,4,6.0,"Grammar errors appear regularly (tense, articles, agreement) but rarely stop the reader understanding. Aim for accuracy in longer sentences."
-13,4,1,5.5,"The main features are reported, but comparisons between categories are limited. Support each point with the relevant figures and make the overview stand out."
-14,4,2,5.5,"Ideas are generally organised and there is a clear overall progression, but linking within and between sentences is sometimes mechanical or faulty."
+13,4,1,6.0,"The main features are reported, but comparisons between categories are limited. Support each point with the relevant figures and make the overview stand out."
+14,4,2,5.0,"Ideas are generally organised and there is a clear overall progression, but linking within and between sentences is sometimes mechanical or faulty."
 15,4,3,5.0,"Vocabulary is limited and repetitive, and errors in word choice and spelling sometimes make the meaning unclear."
 16,4,4,6.0,"Grammar errors appear regularly (tense, articles, agreement) but rarely stop the reader understanding. Aim for accuracy in longer sentences."
 17,5,1,6.0,"The main features are reported, but comparisons between categories are limited. Support each point with the relevant figures and make the overview stand out."
 18,5,2,5.0,"Information is not arranged logically, and paragraphing is missing or inconsistent. Linking words are limited and sometimes used incorrectly."
 19,5,3,5.0,"Vocabulary is limited and repetitive, and errors in word choice and spelling sometimes make the meaning unclear."
 20,5,4,6.0,"A mix of simple and complex sentences is used, but errors are frequent in complex structures. Punctuation is generally controlled."
-21,6,1,5.5,"All parts of the question are addressed, but some more fully than others. Your position is present but not always clear, and some supporting ideas lack development."
+21,6,1,5.0,"All parts of the question are addressed, but some more fully than others. Your position is present but not always clear, and some supporting ideas lack development."
 22,6,2,6.0,"Ideas are generally organised and there is a clear overall progression, but linking within and between sentences is sometimes mechanical or faulty."
 23,6,3,5.0,"A basic range of vocabulary is used. Work on spelling and word formation, and avoid repeating the same key words."
-24,6,4,5.5,"Grammar errors appear regularly (tense, articles, agreement) but rarely stop the reader understanding. Aim for accuracy in longer sentences."
+24,6,4,5.0,"Grammar errors appear regularly (tense, articles, agreement) but rarely stop the reader understanding. Aim for accuracy in longer sentences."
 25,7,1,6.0,"The main features are reported, but comparisons between categories are limited. Support each point with the relevant figures and make the overview stand out."
 26,7,2,5.0,"Information is not arranged logically, and paragraphing is missing or inconsistent. Linking words are limited and sometimes used incorrectly."
 27,7,3,6.0,"Range is adequate, but some word choices are imprecise. Errors in spelling and word formation are noticeable but don't block meaning."
@@ -43,13 +43,13 @@ id,overall_id,criteria_id,band,comment
 42,11,2,5.0,"Information is not arranged logically, and paragraphing is missing or inconsistent. Linking words are limited and sometimes used incorrectly."
 43,11,3,6.0,"Vocabulary is adequate for the task. There are attempts at less common words, but some are inaccurate, with errors in word choice and collocation."
 44,11,4,5.0,Mostly simple sentences. Complex sentences are attempted but often contain errors; check verb forms and sentence boundaries.
-45,12,1,8.5,"The response fully satisfies the task: a precise overview, well-chosen comparisons and accurate figures throughout."
-46,12,2,7.5,Cohesion is handled so smoothly it attracts no attention. Paragraphing is skilful and ideas flow naturally from one to the next.
-47,12,3,8.5,Sophisticated vocabulary is used accurately and naturally. Errors are rare and minor.
-48,12,4,7.5,Excellent grammatical range and control; errors are rare and non-systematic.
-49,13,1,8.5,"All key features are clearly presented and well supported, and the overview is concise and accurate. Data is selected and compared skilfully."
-50,13,2,7.5,"Ideas are sequenced logically and linked with a wide range of cohesive devices, used flexibly and accurately."
-51,13,3,8.5,"A wide range of vocabulary is used fluently and precisely, with natural collocations and very few slips."
+45,12,1,8.0,"The response fully satisfies the task: a precise overview, well-chosen comparisons and accurate figures throughout."
+46,12,2,7.0,Cohesion is handled so smoothly it attracts no attention. Paragraphing is skilful and ideas flow naturally from one to the next.
+47,12,3,8.0,Sophisticated vocabulary is used accurately and naturally. Errors are rare and minor.
+48,12,4,8.0,Excellent grammatical range and control; errors are rare and non-systematic.
+49,13,1,9.0,"All key features are clearly presented and well supported, and the overview is concise and accurate. Data is selected and compared skilfully."
+50,13,2,7.0,"Ideas are sequenced logically and linked with a wide range of cohesive devices, used flexibly and accurately."
+51,13,3,8.0,"A wide range of vocabulary is used fluently and precisely, with natural collocations and very few slips."
 52,13,4,7.0,"Good control of grammar and punctuation, with a range of complex structures. Occasional errors don't reduce clarity."
 53,14,1,7.0,"All parts of the task are addressed and your position is clear throughout. Main ideas are extended and supported, though some could be sharper."
 54,14,2,7.0,"Information is logically organised, with clear progression throughout. Linking devices are used appropriately, though some are overused."
@@ -58,59 +58,59 @@ id,overall_id,criteria_id,band,comment
 57,15,1,7.0,"All parts of the task are addressed and your position is clear throughout. Main ideas are extended and supported, though some could be sharper."
 58,15,2,7.0,"Information is logically organised, with clear progression throughout. Linking devices are used appropriately, though some are overused."
 59,15,3,7.0,"A good range of vocabulary is used flexibly, including some less common items and collocations. Occasional errors in word choice remain."
-60,15,4,6.5,"Good control of grammar and punctuation, with a range of complex structures. Occasional errors don't reduce clarity."
+60,15,4,7.0,"Good control of grammar and punctuation, with a range of complex structures. Occasional errors don't reduce clarity."
 61,16,1,5.0,Much of the response describes data point by point without identifying the main trends. Add a clear overview sentence and compare the most significant figures.
-62,16,2,5.5,"Ideas are generally organised and there is a clear overall progression, but linking within and between sentences is sometimes mechanical or faulty."
-63,16,3,5.5,"Range is adequate, but some word choices are imprecise. Errors in spelling and word formation are noticeable but don't block meaning."
+62,16,2,5.0,"Ideas are generally organised and there is a clear overall progression, but linking within and between sentences is sometimes mechanical or faulty."
+63,16,3,5.0,"Range is adequate, but some word choices are imprecise. Errors in spelling and word formation are noticeable but don't block meaning."
 64,16,4,6.0,"Grammar errors appear regularly (tense, articles, agreement) but rarely stop the reader understanding. Aim for accuracy in longer sentences."
 65,17,1,6.0,"The main features are reported, but comparisons between categories are limited. Support each point with the relevant figures and make the overview stand out."
 66,17,2,5.0,"Information is not arranged logically, and paragraphing is missing or inconsistent. Linking words are limited and sometimes used incorrectly."
-67,17,3,5.5,"Vocabulary is adequate for the task. There are attempts at less common words, but some are inaccurate, with errors in word choice and collocation."
-68,17,4,5.5,"Grammar errors appear regularly (tense, articles, agreement) but rarely stop the reader understanding. Aim for accuracy in longer sentences."
-69,18,1,6.5,"All parts of the task are addressed and your position is clear throughout. Main ideas are extended and supported, though some could be sharper."
-70,18,2,6.5,"Information is logically organised, with clear progression throughout. Linking devices are used appropriately, though some are overused."
-71,18,3,7.5,Sophisticated vocabulary is used accurately and naturally. Errors are rare and minor.
-72,18,4,7.5,"A wide range of structures is used flexibly, and the majority of sentences are error-free. Only occasional slips."
+67,17,3,5.0,"Vocabulary is adequate for the task. There are attempts at less common words, but some are inaccurate, with errors in word choice and collocation."
+68,17,4,5.0,"Grammar errors appear regularly (tense, articles, agreement) but rarely stop the reader understanding. Aim for accuracy in longer sentences."
+69,18,1,6.0,"All parts of the task are addressed and your position is clear throughout. Main ideas are extended and supported, though some could be sharper."
+70,18,2,7.0,"Information is logically organised, with clear progression throughout. Linking devices are used appropriately, though some are overused."
+71,18,3,7.0,Sophisticated vocabulary is used accurately and naturally. Errors are rare and minor.
+72,18,4,7.0,"A wide range of structures is used flexibly, and the majority of sentences are error-free. Only occasional slips."
 73,19,1,7.0,"Key features are covered and highlighted appropriately, with relevant data to support them. A few minor details could be dropped in favour of stronger comparisons."
-74,19,2,6.5,"Information is logically organised, with clear progression throughout. Linking devices are used appropriately, though some are overused."
+74,19,2,6.0,"Information is logically organised, with clear progression throughout. Linking devices are used appropriately, though some are overused."
 75,19,3,7.0,Less common vocabulary is used with some awareness of style and collocation. A few inaccuracies in word choice and spelling.
-76,19,4,7.5,Excellent grammatical range and control; errors are rare and non-systematic.
+76,19,4,7.0,Excellent grammatical range and control; errors are rare and non-systematic.
 77,20,1,6.0,"Main ideas are relevant, but some are general or not fully supported. Extend each point with a specific explanation or example."
-78,20,2,5.5,"Ideas are generally organised and there is a clear overall progression, but linking within and between sentences is sometimes mechanical or faulty."
-79,20,3,6.5,"A good range of vocabulary is used flexibly, including some less common items and collocations. Occasional errors in word choice remain."
+78,20,2,5.0,"Ideas are generally organised and there is a clear overall progression, but linking within and between sentences is sometimes mechanical or faulty."
+79,20,3,6.0,"A good range of vocabulary is used flexibly, including some less common items and collocations. Occasional errors in word choice remain."
 80,20,4,6.0,"Grammar errors appear regularly (tense, articles, agreement) but rarely stop the reader understanding. Aim for accuracy in longer sentences."
-81,21,1,4.5,Some ideas are relevant but are not developed. Make sure you answer every part of the question and give reasons for each point.
-82,21,2,5.5,"Ideas are generally organised and there is a clear overall progression, but linking within and between sentences is sometimes mechanical or faulty."
-83,21,3,5.5,"Range is adequate, but some word choices are imprecise. Errors in spelling and word formation are noticeable but don't block meaning."
-84,21,4,4.5,Mostly simple sentences. Complex sentences are attempted but often contain errors; check verb forms and sentence boundaries.
-85,22,1,4.5,"The response only partly addresses the question, and your position is unclear. Main ideas are hard to identify and are not supported with explanation or examples."
+81,21,1,4.0,Some ideas are relevant but are not developed. Make sure you answer every part of the question and give reasons for each point.
+82,21,2,6.0,"Ideas are generally organised and there is a clear overall progression, but linking within and between sentences is sometimes mechanical or faulty."
+83,21,3,5.0,"Range is adequate, but some word choices are imprecise. Errors in spelling and word formation are noticeable but don't block meaning."
+84,21,4,4.0,Mostly simple sentences. Complex sentences are attempted but often contain errors; check verb forms and sentence boundaries.
+85,22,1,5.0,"The response only partly addresses the question, and your position is unclear. Main ideas are hard to identify and are not supported with explanation or examples."
 86,22,2,6.0,"Ideas are generally organised and there is a clear overall progression, but linking within and between sentences is sometimes mechanical or faulty."
-87,22,3,5.5,"Vocabulary is adequate for the task. There are attempts at less common words, but some are inaccurate, with errors in word choice and collocation."
-88,22,4,4.5,Mostly simple sentences. Complex sentences are attempted but often contain errors; check verb forms and sentence boundaries.
-89,23,1,6.5,"A clear overview identifies the main trends, and key features are well selected. Some points could be developed further with more precise comparisons."
-90,23,2,5.5,"Ideas are generally organised and there is a clear overall progression, but linking within and between sentences is sometimes mechanical or faulty."
-91,23,3,5.5,"Vocabulary is adequate for the task. There are attempts at less common words, but some are inaccurate, with errors in word choice and collocation."
-92,23,4,6.5,"Good control of grammar and punctuation, with a range of complex structures. Occasional errors don't reduce clarity."
+87,22,3,5.0,"Vocabulary is adequate for the task. There are attempts at less common words, but some are inaccurate, with errors in word choice and collocation."
+88,22,4,4.0,Mostly simple sentences. Complex sentences are attempted but often contain errors; check verb forms and sentence boundaries.
+89,23,1,6.0,"A clear overview identifies the main trends, and key features are well selected. Some points could be developed further with more precise comparisons."
+90,23,2,6.0,"Ideas are generally organised and there is a clear overall progression, but linking within and between sentences is sometimes mechanical or faulty."
+91,23,3,5.0,"Vocabulary is adequate for the task. There are attempts at less common words, but some are inaccurate, with errors in word choice and collocation."
+92,23,4,6.0,"Good control of grammar and punctuation, with a range of complex structures. Occasional errors don't reduce clarity."
 93,24,1,6.0,"Main ideas are relevant, but some are general or not fully supported. Extend each point with a specific explanation or example."
 94,24,2,6.0,"Ideas are generally organised and there is a clear overall progression, but linking within and between sentences is sometimes mechanical or faulty."
 95,24,3,6.0,"Vocabulary is adequate for the task. There are attempts at less common words, but some are inaccurate, with errors in word choice and collocation."
 96,24,4,6.0,"Grammar errors appear regularly (tense, articles, agreement) but rarely stop the reader understanding. Aim for accuracy in longer sentences."
 97,25,1,7.0,"A clear overview identifies the main trends, and key features are well selected. Some points could be developed further with more precise comparisons."
-98,25,2,6.5,Each paragraph has a clear central topic. Cohesion is good; vary your linking devices to avoid repeating the same connectors.
-99,25,3,6.5,Less common vocabulary is used with some awareness of style and collocation. A few inaccuracies in word choice and spelling.
+98,25,2,6.0,Each paragraph has a clear central topic. Cohesion is good; vary your linking devices to avoid repeating the same connectors.
+99,25,3,6.0,Less common vocabulary is used with some awareness of style and collocation. A few inaccuracies in word choice and spelling.
 100,25,4,6.0,"A mix of simple and complex sentences is used, but errors are frequent in complex structures. Punctuation is generally controlled."
 101,26,1,7.0,"A clear overview identifies the main trends, and key features are well selected. Some points could be developed further with more precise comparisons."
-102,26,2,6.5,"Information is logically organised, with clear progression throughout. Linking devices are used appropriately, though some are overused."
-103,26,3,6.5,Less common vocabulary is used with some awareness of style and collocation. A few inaccuracies in word choice and spelling.
+102,26,2,6.0,"Information is logically organised, with clear progression throughout. Linking devices are used appropriately, though some are overused."
+103,26,3,6.0,Less common vocabulary is used with some awareness of style and collocation. A few inaccuracies in word choice and spelling.
 104,26,4,6.0,"A mix of simple and complex sentences is used, but errors are frequent in complex structures. Punctuation is generally controlled."
-105,27,1,6.5,A well-developed response with a clear position. Occasionally ideas become over-general; keep examples specific to the argument.
+105,27,1,6.0,A well-developed response with a clear position. Occasionally ideas become over-general; keep examples specific to the argument.
 106,27,2,7.0,Each paragraph has a clear central topic. Cohesion is good; vary your linking devices to avoid repeating the same connectors.
 107,27,3,7.0,"A good range of vocabulary is used flexibly, including some less common items and collocations. Occasional errors in word choice remain."
-108,27,4,7.5,"A wide range of structures is used flexibly, and the majority of sentences are error-free. Only occasional slips."
-109,28,1,6.5,A well-developed response with a clear position. Occasionally ideas become over-general; keep examples specific to the argument.
+108,27,4,7.0,"A wide range of structures is used flexibly, and the majority of sentences are error-free. Only occasional slips."
+109,28,1,6.0,A well-developed response with a clear position. Occasionally ideas become over-general; keep examples specific to the argument.
 110,28,2,7.0,Each paragraph has a clear central topic. Cohesion is good; vary your linking devices to avoid repeating the same connectors.
 111,28,3,7.0,"A good range of vocabulary is used flexibly, including some less common items and collocations. Occasional errors in word choice remain."
-112,28,4,7.5,Excellent grammatical range and control; errors are rare and non-systematic.
+112,28,4,7.0,Excellent grammatical range and control; errors are rare and non-systematic.
 113,29,1,8.0,"All key features are clearly presented and well supported, and the overview is concise and accurate. Data is selected and compared skilfully."
 114,29,2,8.0,Cohesion is handled so smoothly it attracts no attention. Paragraphing is skilful and ideas flow naturally from one to the next.
 115,29,3,8.0,Sophisticated vocabulary is used accurately and naturally. Errors are rare and minor.
@@ -119,94 +119,94 @@ id,overall_id,criteria_id,band,comment
 118,30,2,6.0,"Ideas are generally organised and there is a clear overall progression, but linking within and between sentences is sometimes mechanical or faulty."
 119,30,3,6.0,"Range is adequate, but some word choices are imprecise. Errors in spelling and word formation are noticeable but don't block meaning."
 120,30,4,6.0,"A mix of simple and complex sentences is used, but errors are frequent in complex structures. Punctuation is generally controlled."
-121,31,1,6.5,"All parts of the task are addressed and your position is clear throughout. Main ideas are extended and supported, though some could be sharper."
-122,31,2,6.5,"Information is logically organised, with clear progression throughout. Linking devices are used appropriately, though some are overused."
-123,31,3,6.5,"A good range of vocabulary is used flexibly, including some less common items and collocations. Occasional errors in word choice remain."
-124,31,4,6.5,"Good control of grammar and punctuation, with a range of complex structures. Occasional errors don't reduce clarity."
+121,31,1,6.0,"All parts of the task are addressed and your position is clear throughout. Main ideas are extended and supported, though some could be sharper."
+122,31,2,6.0,"Information is logically organised, with clear progression throughout. Linking devices are used appropriately, though some are overused."
+123,31,3,6.0,"A good range of vocabulary is used flexibly, including some less common items and collocations. Occasional errors in word choice remain."
+124,31,4,7.0,"Good control of grammar and punctuation, with a range of complex structures. Occasional errors don't reduce clarity."
 125,32,1,5.0,"The overview is missing or unclear, and key features are not picked out. Several figures are listed without comparison, and some details are inaccurate."
-126,32,2,4.5,"Information is not arranged logically, and paragraphing is missing or inconsistent. Linking words are limited and sometimes used incorrectly."
-127,32,3,5.5,"Vocabulary is adequate for the task. There are attempts at less common words, but some are inaccurate, with errors in word choice and collocation."
+126,32,2,4.0,"Information is not arranged logically, and paragraphing is missing or inconsistent. Linking words are limited and sometimes used incorrectly."
+127,32,3,6.0,"Vocabulary is adequate for the task. There are attempts at less common words, but some are inaccurate, with errors in word choice and collocation."
 128,32,4,5.0,"A limited range of structures is used, with frequent grammatical errors and faulty punctuation that sometimes affect meaning."
 129,33,1,6.0,"Main ideas are relevant, but some are general or not fully supported. Extend each point with a specific explanation or example."
 130,33,2,5.0,It is difficult to follow the progression of ideas. Group related points into paragraphs and use basic linking words to connect them.
 131,33,3,6.0,"Range is adequate, but some word choices are imprecise. Errors in spelling and word formation are noticeable but don't block meaning."
 132,33,4,5.0,Mostly simple sentences. Complex sentences are attempted but often contain errors; check verb forms and sentence boundaries.
-133,34,1,6.5,A well-developed response with a clear position. Occasionally ideas become over-general; keep examples specific to the argument.
-134,34,2,5.5,"Paragraphing is used, but not always logically. Referencing (this, these, it) is occasionally unclear; make sure each reference points to one idea."
+133,34,1,6.0,A well-developed response with a clear position. Occasionally ideas become over-general; keep examples specific to the argument.
+134,34,2,6.0,"Paragraphing is used, but not always logically. Referencing (this, these, it) is occasionally unclear; make sure each reference points to one idea."
 135,34,3,6.0,"Range is adequate, but some word choices are imprecise. Errors in spelling and word formation are noticeable but don't block meaning."
 136,34,4,6.0,"Grammar errors appear regularly (tense, articles, agreement) but rarely stop the reader understanding. Aim for accuracy in longer sentences."
-137,35,1,6.5,"All parts of the task are addressed and your position is clear throughout. Main ideas are extended and supported, though some could be sharper."
+137,35,1,7.0,"All parts of the task are addressed and your position is clear throughout. Main ideas are extended and supported, though some could be sharper."
 138,35,2,6.0,"Ideas are generally organised and there is a clear overall progression, but linking within and between sentences is sometimes mechanical or faulty."
 139,35,3,6.0,"Vocabulary is adequate for the task. There are attempts at less common words, but some are inaccurate, with errors in word choice and collocation."
-140,35,4,5.5,"A mix of simple and complex sentences is used, but errors are frequent in complex structures. Punctuation is generally controlled."
+140,35,4,5.0,"A mix of simple and complex sentences is used, but errors are frequent in complex structures. Punctuation is generally controlled."
 141,36,1,6.0,"An overview is attempted, but it does not clearly capture the main trends. Key features are covered, though some are described in more detail than needed while others are missed."
 142,36,2,6.0,"Paragraphing is used, but not always logically. Referencing (this, these, it) is occasionally unclear; make sure each reference points to one idea."
 143,36,3,7.0,"A good range of vocabulary is used flexibly, including some less common items and collocations. Occasional errors in word choice remain."
 144,36,4,7.0,"Good control of grammar and punctuation, with a range of complex structures. Occasional errors don't reduce clarity."
 145,37,1,6.0,"Main ideas are relevant, but some are general or not fully supported. Extend each point with a specific explanation or example."
-146,37,2,5.5,"Ideas are generally organised and there is a clear overall progression, but linking within and between sentences is sometimes mechanical or faulty."
-147,37,3,6.5,"A good range of vocabulary is used flexibly, including some less common items and collocations. Occasional errors in word choice remain."
+146,37,2,5.0,"Ideas are generally organised and there is a clear overall progression, but linking within and between sentences is sometimes mechanical or faulty."
+147,37,3,7.0,"A good range of vocabulary is used flexibly, including some less common items and collocations. Occasional errors in word choice remain."
 148,37,4,6.0,"Grammar errors appear regularly (tense, articles, agreement) but rarely stop the reader understanding. Aim for accuracy in longer sentences."
-149,38,1,6.5,"All parts of the task are addressed and your position is clear throughout. Main ideas are extended and supported, though some could be sharper."
-150,38,2,5.5,"Paragraphing is used, but not always logically. Referencing (this, these, it) is occasionally unclear; make sure each reference points to one idea."
-151,38,3,5.5,"Range is adequate, but some word choices are imprecise. Errors in spelling and word formation are noticeable but don't block meaning."
-152,38,4,6.5,"Good control of grammar and punctuation, with a range of complex structures. Occasional errors don't reduce clarity."
-153,39,1,6.5,A well-developed response with a clear position. Occasionally ideas become over-general; keep examples specific to the argument.
-154,39,2,5.5,"Ideas are generally organised and there is a clear overall progression, but linking within and between sentences is sometimes mechanical or faulty."
-155,39,3,5.5,"Range is adequate, but some word choices are imprecise. Errors in spelling and word formation are noticeable but don't block meaning."
+149,38,1,7.0,"All parts of the task are addressed and your position is clear throughout. Main ideas are extended and supported, though some could be sharper."
+150,38,2,5.0,"Paragraphing is used, but not always logically. Referencing (this, these, it) is occasionally unclear; make sure each reference points to one idea."
+151,38,3,5.0,"Range is adequate, but some word choices are imprecise. Errors in spelling and word formation are noticeable but don't block meaning."
+152,38,4,6.0,"Good control of grammar and punctuation, with a range of complex structures. Occasional errors don't reduce clarity."
+153,39,1,6.0,A well-developed response with a clear position. Occasionally ideas become over-general; keep examples specific to the argument.
+154,39,2,6.0,"Ideas are generally organised and there is a clear overall progression, but linking within and between sentences is sometimes mechanical or faulty."
+155,39,3,5.0,"Range is adequate, but some word choices are imprecise. Errors in spelling and word formation are noticeable but don't block meaning."
 156,39,4,7.0,"Good control of grammar and punctuation, with a range of complex structures. Occasional errors don't reduce clarity."
-157,40,1,6.5,"Key features are covered and highlighted appropriately, with relevant data to support them. A few minor details could be dropped in favour of stronger comparisons."
-158,40,2,7.5,Cohesion is handled so smoothly it attracts no attention. Paragraphing is skilful and ideas flow naturally from one to the next.
+157,40,1,7.0,"Key features are covered and highlighted appropriately, with relevant data to support them. A few minor details could be dropped in favour of stronger comparisons."
+158,40,2,7.0,Cohesion is handled so smoothly it attracts no attention. Paragraphing is skilful and ideas flow naturally from one to the next.
 159,40,3,7.0,Less common vocabulary is used with some awareness of style and collocation. A few inaccuracies in word choice and spelling.
 160,40,4,7.0,"A variety of complex structures is used, with frequent error-free sentences. Some errors in grammar and punctuation remain."
-161,41,1,7.5,"A fully developed response to every part of the question, with a clear, consistent position and well-extended, relevant ideas."
-162,41,2,6.5,"Information is logically organised, with clear progression throughout. Linking devices are used appropriately, though some are overused."
-163,41,3,7.5,Sophisticated vocabulary is used accurately and naturally. Errors are rare and minor.
-164,41,4,6.5,"A variety of complex structures is used, with frequent error-free sentences. Some errors in grammar and punctuation remain."
+161,41,1,8.0,"A fully developed response to every part of the question, with a clear, consistent position and well-extended, relevant ideas."
+162,41,2,6.0,"Information is logically organised, with clear progression throughout. Linking devices are used appropriately, though some are overused."
+163,41,3,8.0,Sophisticated vocabulary is used accurately and naturally. Errors are rare and minor.
+164,41,4,6.0,"A variety of complex structures is used, with frequent error-free sentences. Some errors in grammar and punctuation remain."
 165,42,1,7.0,"All parts of the task are addressed and your position is clear throughout. Main ideas are extended and supported, though some could be sharper."
 166,42,2,6.0,"Ideas are generally organised and there is a clear overall progression, but linking within and between sentences is sometimes mechanical or faulty."
 167,42,3,6.0,"Vocabulary is adequate for the task. There are attempts at less common words, but some are inaccurate, with errors in word choice and collocation."
 168,42,4,7.0,"A variety of complex structures is used, with frequent error-free sentences. Some errors in grammar and punctuation remain."
-169,43,1,5.5,"The main features are reported, but comparisons between categories are limited. Support each point with the relevant figures and make the overview stand out."
-170,43,2,6.5,Each paragraph has a clear central topic. Cohesion is good; vary your linking devices to avoid repeating the same connectors.
-171,43,3,6.5,Less common vocabulary is used with some awareness of style and collocation. A few inaccuracies in word choice and spelling.
-172,43,4,5.5,"Grammar errors appear regularly (tense, articles, agreement) but rarely stop the reader understanding. Aim for accuracy in longer sentences."
+169,43,1,6.0,"The main features are reported, but comparisons between categories are limited. Support each point with the relevant figures and make the overview stand out."
+170,43,2,7.0,Each paragraph has a clear central topic. Cohesion is good; vary your linking devices to avoid repeating the same connectors.
+171,43,3,6.0,Less common vocabulary is used with some awareness of style and collocation. A few inaccuracies in word choice and spelling.
+172,43,4,5.0,"Grammar errors appear regularly (tense, articles, agreement) but rarely stop the reader understanding. Aim for accuracy in longer sentences."
 173,44,1,8.0,"Ideas are relevant, extended and well supported throughout, and the position is presented convincingly."
 174,44,2,8.0,Cohesion is handled so smoothly it attracts no attention. Paragraphing is skilful and ideas flow naturally from one to the next.
 175,44,3,8.0,Sophisticated vocabulary is used accurately and naturally. Errors are rare and minor.
 176,44,4,8.0,"A wide range of structures is used flexibly, and the majority of sentences are error-free. Only occasional slips."
-177,45,1,7.5,"A fully developed response to every part of the question, with a clear, consistent position and well-extended, relevant ideas."
+177,45,1,7.0,"A fully developed response to every part of the question, with a clear, consistent position and well-extended, relevant ideas."
 178,45,2,8.0,Cohesion is handled so smoothly it attracts no attention. Paragraphing is skilful and ideas flow naturally from one to the next.
 179,45,3,8.0,"A wide range of vocabulary is used fluently and precisely, with natural collocations and very few slips."
-180,45,4,8.5,"A wide range of structures is used flexibly, and the majority of sentences are error-free. Only occasional slips."
-181,46,1,7.5,"All key features are clearly presented and well supported, and the overview is concise and accurate. Data is selected and compared skilfully."
-182,46,2,6.5,Each paragraph has a clear central topic. Cohesion is good; vary your linking devices to avoid repeating the same connectors.
-183,46,3,7.5,"A wide range of vocabulary is used fluently and precisely, with natural collocations and very few slips."
-184,46,4,6.5,"Good control of grammar and punctuation, with a range of complex structures. Occasional errors don't reduce clarity."
-185,47,1,7.5,"All key features are clearly presented and well supported, and the overview is concise and accurate. Data is selected and compared skilfully."
+180,45,4,8.0,"A wide range of structures is used flexibly, and the majority of sentences are error-free. Only occasional slips."
+181,46,1,7.0,"All key features are clearly presented and well supported, and the overview is concise and accurate. Data is selected and compared skilfully."
+182,46,2,6.0,Each paragraph has a clear central topic. Cohesion is good; vary your linking devices to avoid repeating the same connectors.
+183,46,3,7.0,"A wide range of vocabulary is used fluently and precisely, with natural collocations and very few slips."
+184,46,4,7.0,"Good control of grammar and punctuation, with a range of complex structures. Occasional errors don't reduce clarity."
+185,47,1,8.0,"All key features are clearly presented and well supported, and the overview is concise and accurate. Data is selected and compared skilfully."
 186,47,2,8.0,"Ideas are sequenced logically and linked with a wide range of cohesive devices, used flexibly and accurately."
 187,47,3,8.0,Sophisticated vocabulary is used accurately and naturally. Errors are rare and minor.
-188,47,4,8.5,"A wide range of structures is used flexibly, and the majority of sentences are error-free. Only occasional slips."
-189,48,1,6.5,A well-developed response with a clear position. Occasionally ideas become over-general; keep examples specific to the argument.
+188,47,4,8.0,"A wide range of structures is used flexibly, and the majority of sentences are error-free. Only occasional slips."
+189,48,1,6.0,A well-developed response with a clear position. Occasionally ideas become over-general; keep examples specific to the argument.
 190,48,2,7.0,"Information is logically organised, with clear progression throughout. Linking devices are used appropriately, though some are overused."
 191,48,3,6.0,"Vocabulary is adequate for the task. There are attempts at less common words, but some are inaccurate, with errors in word choice and collocation."
-192,48,4,6.5,"Good control of grammar and punctuation, with a range of complex structures. Occasional errors don't reduce clarity."
+192,48,4,7.0,"Good control of grammar and punctuation, with a range of complex structures. Occasional errors don't reduce clarity."
 193,49,1,6.0,"The main features are reported, but comparisons between categories are limited. Support each point with the relevant figures and make the overview stand out."
 194,49,2,6.0,"Ideas are generally organised and there is a clear overall progression, but linking within and between sentences is sometimes mechanical or faulty."
 195,49,3,6.0,"Range is adequate, but some word choices are imprecise. Errors in spelling and word formation are noticeable but don't block meaning."
 196,49,4,6.0,"A mix of simple and complex sentences is used, but errors are frequent in complex structures. Punctuation is generally controlled."
 197,50,1,6.0,"All parts of the question are addressed, but some more fully than others. Your position is present but not always clear, and some supporting ideas lack development."
-198,50,2,6.5,"Information is logically organised, with clear progression throughout. Linking devices are used appropriately, though some are overused."
-199,50,3,6.5,Less common vocabulary is used with some awareness of style and collocation. A few inaccuracies in word choice and spelling.
+198,50,2,6.0,"Information is logically organised, with clear progression throughout. Linking devices are used appropriately, though some are overused."
+199,50,3,7.0,Less common vocabulary is used with some awareness of style and collocation. A few inaccuracies in word choice and spelling.
 200,50,4,7.0,"A variety of complex structures is used, with frequent error-free sentences. Some errors in grammar and punctuation remain."
-201,51,1,6.5,"All parts of the task are addressed and your position is clear throughout. Main ideas are extended and supported, though some could be sharper."
+201,51,1,6.0,"All parts of the task are addressed and your position is clear throughout. Main ideas are extended and supported, though some could be sharper."
 202,51,2,6.0,"Paragraphing is used, but not always logically. Referencing (this, these, it) is occasionally unclear; make sure each reference points to one idea."
 203,51,3,7.0,"A good range of vocabulary is used flexibly, including some less common items and collocations. Occasional errors in word choice remain."
-204,51,4,6.5,"Good control of grammar and punctuation, with a range of complex structures. Occasional errors don't reduce clarity."
-205,52,1,5.5,"The main features are reported, but comparisons between categories are limited. Support each point with the relevant figures and make the overview stand out."
-206,52,2,5.5,"Ideas are generally organised and there is a clear overall progression, but linking within and between sentences is sometimes mechanical or faulty."
-207,52,3,5.5,"Vocabulary is adequate for the task. There are attempts at less common words, but some are inaccurate, with errors in word choice and collocation."
-208,52,4,5.5,"Grammar errors appear regularly (tense, articles, agreement) but rarely stop the reader understanding. Aim for accuracy in longer sentences."
+204,51,4,7.0,"Good control of grammar and punctuation, with a range of complex structures. Occasional errors don't reduce clarity."
+205,52,1,5.0,"The main features are reported, but comparisons between categories are limited. Support each point with the relevant figures and make the overview stand out."
+206,52,2,5.0,"Ideas are generally organised and there is a clear overall progression, but linking within and between sentences is sometimes mechanical or faulty."
+207,52,3,6.0,"Vocabulary is adequate for the task. There are attempts at less common words, but some are inaccurate, with errors in word choice and collocation."
+208,52,4,6.0,"Grammar errors appear regularly (tense, articles, agreement) but rarely stop the reader understanding. Aim for accuracy in longer sentences."
 209,53,1,7.0,"All parts of the task are addressed and your position is clear throughout. Main ideas are extended and supported, though some could be sharper."
 210,53,2,6.0,"Paragraphing is used, but not always logically. Referencing (this, these, it) is occasionally unclear; make sure each reference points to one idea."
 211,53,3,7.0,Less common vocabulary is used with some awareness of style and collocation. A few inaccuracies in word choice and spelling.
@@ -216,17 +216,17 @@ id,overall_id,criteria_id,band,comment
 215,54,3,6.0,"Vocabulary is adequate for the task. There are attempts at less common words, but some are inaccurate, with errors in word choice and collocation."
 216,54,4,6.0,"A mix of simple and complex sentences is used, but errors are frequent in complex structures. Punctuation is generally controlled."
 217,55,1,6.0,"Main ideas are relevant, but some are general or not fully supported. Extend each point with a specific explanation or example."
-218,55,2,5.5,"Paragraphing is used, but not always logically. Referencing (this, these, it) is occasionally unclear; make sure each reference points to one idea."
+218,55,2,6.0,"Paragraphing is used, but not always logically. Referencing (this, these, it) is occasionally unclear; make sure each reference points to one idea."
 219,55,3,6.0,"Range is adequate, but some word choices are imprecise. Errors in spelling and word formation are noticeable but don't block meaning."
-220,55,4,6.5,"A variety of complex structures is used, with frequent error-free sentences. Some errors in grammar and punctuation remain."
-221,56,1,7.5,"A fully developed response to every part of the question, with a clear, consistent position and well-extended, relevant ideas."
-222,56,2,7.5,Cohesion is handled so smoothly it attracts no attention. Paragraphing is skilful and ideas flow naturally from one to the next.
-223,56,3,6.5,Less common vocabulary is used with some awareness of style and collocation. A few inaccuracies in word choice and spelling.
-224,56,4,6.5,"A variety of complex structures is used, with frequent error-free sentences. Some errors in grammar and punctuation remain."
-225,57,1,7.5,"A fully developed response to every part of the question, with a clear, consistent position and well-extended, relevant ideas."
-226,57,2,7.5,"Ideas are sequenced logically and linked with a wide range of cohesive devices, used flexibly and accurately."
+220,55,4,6.0,"A variety of complex structures is used, with frequent error-free sentences. Some errors in grammar and punctuation remain."
+221,56,1,7.0,"A fully developed response to every part of the question, with a clear, consistent position and well-extended, relevant ideas."
+222,56,2,8.0,Cohesion is handled so smoothly it attracts no attention. Paragraphing is skilful and ideas flow naturally from one to the next.
+223,56,3,7.0,Less common vocabulary is used with some awareness of style and collocation. A few inaccuracies in word choice and spelling.
+224,56,4,6.0,"A variety of complex structures is used, with frequent error-free sentences. Some errors in grammar and punctuation remain."
+225,57,1,7.0,"A fully developed response to every part of the question, with a clear, consistent position and well-extended, relevant ideas."
+226,57,2,8.0,"Ideas are sequenced logically and linked with a wide range of cohesive devices, used flexibly and accurately."
 227,57,3,6.0,"Range is adequate, but some word choices are imprecise. Errors in spelling and word formation are noticeable but don't block meaning."
-228,57,4,6.5,"A variety of complex structures is used, with frequent error-free sentences. Some errors in grammar and punctuation remain."
+228,57,4,7.0,"A variety of complex structures is used, with frequent error-free sentences. Some errors in grammar and punctuation remain."
 229,58,1,6.0,"An overview is attempted, but it does not clearly capture the main trends. Key features are covered, though some are described in more detail than needed while others are missed."
 230,58,2,5.0,"Information is not arranged logically, and paragraphing is missing or inconsistent. Linking words are limited and sometimes used incorrectly."
 231,58,3,6.0,"Vocabulary is adequate for the task. There are attempts at less common words, but some are inaccurate, with errors in word choice and collocation."
@@ -239,85 +239,85 @@ id,overall_id,criteria_id,band,comment
 238,60,2,5.0,It is difficult to follow the progression of ideas. Group related points into paragraphs and use basic linking words to connect them.
 239,60,3,5.0,"Vocabulary is limited and repetitive, and errors in word choice and spelling sometimes make the meaning unclear."
 240,60,4,5.0,"A limited range of structures is used, with frequent grammatical errors and faulty punctuation that sometimes affect meaning."
-241,61,1,5.5,"All parts of the question are addressed, but some more fully than others. Your position is present but not always clear, and some supporting ideas lack development."
-242,61,2,5.5,"Paragraphing is used, but not always logically. Referencing (this, these, it) is occasionally unclear; make sure each reference points to one idea."
-243,61,3,5.5,"Range is adequate, but some word choices are imprecise. Errors in spelling and word formation are noticeable but don't block meaning."
-244,61,4,5.5,"Grammar errors appear regularly (tense, articles, agreement) but rarely stop the reader understanding. Aim for accuracy in longer sentences."
+241,61,1,6.0,"All parts of the question are addressed, but some more fully than others. Your position is present but not always clear, and some supporting ideas lack development."
+242,61,2,5.0,"Paragraphing is used, but not always logically. Referencing (this, these, it) is occasionally unclear; make sure each reference points to one idea."
+243,61,3,5.0,"Range is adequate, but some word choices are imprecise. Errors in spelling and word formation are noticeable but don't block meaning."
+244,61,4,6.0,"Grammar errors appear regularly (tense, articles, agreement) but rarely stop the reader understanding. Aim for accuracy in longer sentences."
 245,62,1,7.0,"A clear overview identifies the main trends, and key features are well selected. Some points could be developed further with more precise comparisons."
 246,62,2,7.0,"Information is logically organised, with clear progression throughout. Linking devices are used appropriately, though some are overused."
 247,62,3,7.0,Less common vocabulary is used with some awareness of style and collocation. A few inaccuracies in word choice and spelling.
 248,62,4,7.0,"Good control of grammar and punctuation, with a range of complex structures. Occasional errors don't reduce clarity."
 249,63,1,7.0,"Key features are covered and highlighted appropriately, with relevant data to support them. A few minor details could be dropped in favour of stronger comparisons."
 250,63,2,7.0,Each paragraph has a clear central topic. Cohesion is good; vary your linking devices to avoid repeating the same connectors.
-251,63,3,6.5,Less common vocabulary is used with some awareness of style and collocation. A few inaccuracies in word choice and spelling.
+251,63,3,6.0,Less common vocabulary is used with some awareness of style and collocation. A few inaccuracies in word choice and spelling.
 252,63,4,7.0,"A variety of complex structures is used, with frequent error-free sentences. Some errors in grammar and punctuation remain."
 253,64,1,6.0,"Main ideas are relevant, but some are general or not fully supported. Extend each point with a specific explanation or example."
 254,64,2,6.0,"Paragraphing is used, but not always logically. Referencing (this, these, it) is occasionally unclear; make sure each reference points to one idea."
-255,64,3,5.5,"Vocabulary is adequate for the task. There are attempts at less common words, but some are inaccurate, with errors in word choice and collocation."
-256,64,4,6.5,"Good control of grammar and punctuation, with a range of complex structures. Occasional errors don't reduce clarity."
+255,64,3,6.0,"Vocabulary is adequate for the task. There are attempts at less common words, but some are inaccurate, with errors in word choice and collocation."
+256,64,4,6.0,"Good control of grammar and punctuation, with a range of complex structures. Occasional errors don't reduce clarity."
 257,65,1,6.0,"Main ideas are relevant, but some are general or not fully supported. Extend each point with a specific explanation or example."
 258,65,2,6.0,"Ideas are generally organised and there is a clear overall progression, but linking within and between sentences is sometimes mechanical or faulty."
-259,65,3,5.5,"Vocabulary is adequate for the task. There are attempts at less common words, but some are inaccurate, with errors in word choice and collocation."
+259,65,3,5.0,"Vocabulary is adequate for the task. There are attempts at less common words, but some are inaccurate, with errors in word choice and collocation."
 260,65,4,6.0,"A mix of simple and complex sentences is used, but errors are frequent in complex structures. Punctuation is generally controlled."
-261,66,1,6.5,"Key features are covered and highlighted appropriately, with relevant data to support them. A few minor details could be dropped in favour of stronger comparisons."
-262,66,2,5.5,"Paragraphing is used, but not always logically. Referencing (this, these, it) is occasionally unclear; make sure each reference points to one idea."
-263,66,3,6.5,Less common vocabulary is used with some awareness of style and collocation. A few inaccuracies in word choice and spelling.
-264,66,4,5.5,"Grammar errors appear regularly (tense, articles, agreement) but rarely stop the reader understanding. Aim for accuracy in longer sentences."
-265,67,1,6.5,"Key features are covered and highlighted appropriately, with relevant data to support them. A few minor details could be dropped in favour of stronger comparisons."
-266,67,2,5.5,"Ideas are generally organised and there is a clear overall progression, but linking within and between sentences is sometimes mechanical or faulty."
+261,66,1,6.0,"Key features are covered and highlighted appropriately, with relevant data to support them. A few minor details could be dropped in favour of stronger comparisons."
+262,66,2,6.0,"Paragraphing is used, but not always logically. Referencing (this, these, it) is occasionally unclear; make sure each reference points to one idea."
+263,66,3,6.0,Less common vocabulary is used with some awareness of style and collocation. A few inaccuracies in word choice and spelling.
+264,66,4,6.0,"Grammar errors appear regularly (tense, articles, agreement) but rarely stop the reader understanding. Aim for accuracy in longer sentences."
+265,67,1,6.0,"Key features are covered and highlighted appropriately, with relevant data to support them. A few minor details could be dropped in favour of stronger comparisons."
+266,67,2,6.0,"Ideas are generally organised and there is a clear overall progression, but linking within and between sentences is sometimes mechanical or faulty."
 267,67,3,6.0,"Vocabulary is adequate for the task. There are attempts at less common words, but some are inaccurate, with errors in word choice and collocation."
-268,67,4,5.5,"Grammar errors appear regularly (tense, articles, agreement) but rarely stop the reader understanding. Aim for accuracy in longer sentences."
-269,68,1,6.5,"All parts of the task are addressed and your position is clear throughout. Main ideas are extended and supported, though some could be sharper."
+268,67,4,6.0,"Grammar errors appear regularly (tense, articles, agreement) but rarely stop the reader understanding. Aim for accuracy in longer sentences."
+269,68,1,6.0,"All parts of the task are addressed and your position is clear throughout. Main ideas are extended and supported, though some could be sharper."
 270,68,2,7.0,"Information is logically organised, with clear progression throughout. Linking devices are used appropriately, though some are overused."
-271,68,3,6.5,Less common vocabulary is used with some awareness of style and collocation. A few inaccuracies in word choice and spelling.
+271,68,3,6.0,Less common vocabulary is used with some awareness of style and collocation. A few inaccuracies in word choice and spelling.
 272,68,4,6.0,"Grammar errors appear regularly (tense, articles, agreement) but rarely stop the reader understanding. Aim for accuracy in longer sentences."
-273,69,1,6.5,"All parts of the task are addressed and your position is clear throughout. Main ideas are extended and supported, though some could be sharper."
-274,69,2,6.5,"Information is logically organised, with clear progression throughout. Linking devices are used appropriately, though some are overused."
-275,69,3,6.5,"A good range of vocabulary is used flexibly, including some less common items and collocations. Occasional errors in word choice remain."
+273,69,1,7.0,"All parts of the task are addressed and your position is clear throughout. Main ideas are extended and supported, though some could be sharper."
+274,69,2,7.0,"Information is logically organised, with clear progression throughout. Linking devices are used appropriately, though some are overused."
+275,69,3,6.0,"A good range of vocabulary is used flexibly, including some less common items and collocations. Occasional errors in word choice remain."
 276,69,4,6.0,"Grammar errors appear regularly (tense, articles, agreement) but rarely stop the reader understanding. Aim for accuracy in longer sentences."
-277,70,1,5.5,"An overview is attempted, but it does not clearly capture the main trends. Key features are covered, though some are described in more detail than needed while others are missed."
-278,70,2,5.5,"Paragraphing is used, but not always logically. Referencing (this, these, it) is occasionally unclear; make sure each reference points to one idea."
-279,70,3,5.5,"Range is adequate, but some word choices are imprecise. Errors in spelling and word formation are noticeable but don't block meaning."
-280,70,4,5.5,"Grammar errors appear regularly (tense, articles, agreement) but rarely stop the reader understanding. Aim for accuracy in longer sentences."
-281,71,1,6.5,"All parts of the task are addressed and your position is clear throughout. Main ideas are extended and supported, though some could be sharper."
-282,71,2,6.5,"Information is logically organised, with clear progression throughout. Linking devices are used appropriately, though some are overused."
-283,71,3,6.5,"A good range of vocabulary is used flexibly, including some less common items and collocations. Occasional errors in word choice remain."
-284,71,4,6.5,"A variety of complex structures is used, with frequent error-free sentences. Some errors in grammar and punctuation remain."
+277,70,1,5.0,"An overview is attempted, but it does not clearly capture the main trends. Key features are covered, though some are described in more detail than needed while others are missed."
+278,70,2,6.0,"Paragraphing is used, but not always logically. Referencing (this, these, it) is occasionally unclear; make sure each reference points to one idea."
+279,70,3,6.0,"Range is adequate, but some word choices are imprecise. Errors in spelling and word formation are noticeable but don't block meaning."
+280,70,4,5.0,"Grammar errors appear regularly (tense, articles, agreement) but rarely stop the reader understanding. Aim for accuracy in longer sentences."
+281,71,1,7.0,"All parts of the task are addressed and your position is clear throughout. Main ideas are extended and supported, though some could be sharper."
+282,71,2,6.0,"Information is logically organised, with clear progression throughout. Linking devices are used appropriately, though some are overused."
+283,71,3,6.0,"A good range of vocabulary is used flexibly, including some less common items and collocations. Occasional errors in word choice remain."
+284,71,4,6.0,"A variety of complex structures is used, with frequent error-free sentences. Some errors in grammar and punctuation remain."
 285,72,1,6.0,"The main features are reported, but comparisons between categories are limited. Support each point with the relevant figures and make the overview stand out."
 286,72,2,7.0,Each paragraph has a clear central topic. Cohesion is good; vary your linking devices to avoid repeating the same connectors.
 287,72,3,6.0,"Vocabulary is adequate for the task. There are attempts at less common words, but some are inaccurate, with errors in word choice and collocation."
 288,72,4,7.0,"Good control of grammar and punctuation, with a range of complex structures. Occasional errors don't reduce clarity."
-289,73,1,5.5,"Main ideas are relevant, but some are general or not fully supported. Extend each point with a specific explanation or example."
-290,73,2,6.5,Each paragraph has a clear central topic. Cohesion is good; vary your linking devices to avoid repeating the same connectors.
-291,73,3,5.5,"Range is adequate, but some word choices are imprecise. Errors in spelling and word formation are noticeable but don't block meaning."
-292,73,4,6.5,"A variety of complex structures is used, with frequent error-free sentences. Some errors in grammar and punctuation remain."
-293,74,1,5.5,"The main features are reported, but comparisons between categories are limited. Support each point with the relevant figures and make the overview stand out."
-294,74,2,4.5,"Information is not arranged logically, and paragraphing is missing or inconsistent. Linking words are limited and sometimes used incorrectly."
-295,74,3,4.5,"A basic range of vocabulary is used. Work on spelling and word formation, and avoid repeating the same key words."
-296,74,4,5.5,"A mix of simple and complex sentences is used, but errors are frequent in complex structures. Punctuation is generally controlled."
+289,73,1,5.0,"Main ideas are relevant, but some are general or not fully supported. Extend each point with a specific explanation or example."
+290,73,2,7.0,Each paragraph has a clear central topic. Cohesion is good; vary your linking devices to avoid repeating the same connectors.
+291,73,3,5.0,"Range is adequate, but some word choices are imprecise. Errors in spelling and word formation are noticeable but don't block meaning."
+292,73,4,6.0,"A variety of complex structures is used, with frequent error-free sentences. Some errors in grammar and punctuation remain."
+293,74,1,6.0,"The main features are reported, but comparisons between categories are limited. Support each point with the relevant figures and make the overview stand out."
+294,74,2,4.0,"Information is not arranged logically, and paragraphing is missing or inconsistent. Linking words are limited and sometimes used incorrectly."
+295,74,3,4.0,"A basic range of vocabulary is used. Work on spelling and word formation, and avoid repeating the same key words."
+296,74,4,6.0,"A mix of simple and complex sentences is used, but errors are frequent in complex structures. Punctuation is generally controlled."
 297,75,1,6.0,"Main ideas are relevant, but some are general or not fully supported. Extend each point with a specific explanation or example."
 298,75,2,6.0,"Ideas are generally organised and there is a clear overall progression, but linking within and between sentences is sometimes mechanical or faulty."
-299,75,3,5.5,"Range is adequate, but some word choices are imprecise. Errors in spelling and word formation are noticeable but don't block meaning."
-300,75,4,6.5,"Good control of grammar and punctuation, with a range of complex structures. Occasional errors don't reduce clarity."
+299,75,3,5.0,"Range is adequate, but some word choices are imprecise. Errors in spelling and word formation are noticeable but don't block meaning."
+300,75,4,6.0,"Good control of grammar and punctuation, with a range of complex structures. Occasional errors don't reduce clarity."
 301,76,1,7.0,"Key features are covered and highlighted appropriately, with relevant data to support them. A few minor details could be dropped in favour of stronger comparisons."
 302,76,2,7.0,Each paragraph has a clear central topic. Cohesion is good; vary your linking devices to avoid repeating the same connectors.
 303,76,3,7.0,"A good range of vocabulary is used flexibly, including some less common items and collocations. Occasional errors in word choice remain."
 304,76,4,7.0,"A variety of complex structures is used, with frequent error-free sentences. Some errors in grammar and punctuation remain."
-305,77,1,7.5,"A fully developed response to every part of the question, with a clear, consistent position and well-extended, relevant ideas."
-306,77,2,7.5,"Ideas are sequenced logically and linked with a wide range of cohesive devices, used flexibly and accurately."
-307,77,3,6.5,Less common vocabulary is used with some awareness of style and collocation. A few inaccuracies in word choice and spelling.
-308,77,4,6.5,"A variety of complex structures is used, with frequent error-free sentences. Some errors in grammar and punctuation remain."
+305,77,1,8.0,"A fully developed response to every part of the question, with a clear, consistent position and well-extended, relevant ideas."
+306,77,2,8.0,"Ideas are sequenced logically and linked with a wide range of cohesive devices, used flexibly and accurately."
+307,77,3,6.0,Less common vocabulary is used with some awareness of style and collocation. A few inaccuracies in word choice and spelling.
+308,77,4,6.0,"A variety of complex structures is used, with frequent error-free sentences. Some errors in grammar and punctuation remain."
 309,78,1,6.0,"All parts of the question are addressed, but some more fully than others. Your position is present but not always clear, and some supporting ideas lack development."
 310,78,2,6.0,"Ideas are generally organised and there is a clear overall progression, but linking within and between sentences is sometimes mechanical or faulty."
 311,78,3,6.0,"Range is adequate, but some word choices are imprecise. Errors in spelling and word formation are noticeable but don't block meaning."
 312,78,4,6.0,"A mix of simple and complex sentences is used, but errors are frequent in complex structures. Punctuation is generally controlled."
-313,79,1,5.5,"An overview is attempted, but it does not clearly capture the main trends. Key features are covered, though some are described in more detail than needed while others are missed."
-314,79,2,4.5,"Information is not arranged logically, and paragraphing is missing or inconsistent. Linking words are limited and sometimes used incorrectly."
-315,79,3,4.5,"A basic range of vocabulary is used. Work on spelling and word formation, and avoid repeating the same key words."
-316,79,4,5.5,"A mix of simple and complex sentences is used, but errors are frequent in complex structures. Punctuation is generally controlled."
-317,80,1,5.5,"The main features are reported, but comparisons between categories are limited. Support each point with the relevant figures and make the overview stand out."
-318,80,2,4.5,"Information is not arranged logically, and paragraphing is missing or inconsistent. Linking words are limited and sometimes used incorrectly."
-319,80,3,4.5,"Vocabulary is limited and repetitive, and errors in word choice and spelling sometimes make the meaning unclear."
+313,79,1,5.0,"An overview is attempted, but it does not clearly capture the main trends. Key features are covered, though some are described in more detail than needed while others are missed."
+314,79,2,5.0,"Information is not arranged logically, and paragraphing is missing or inconsistent. Linking words are limited and sometimes used incorrectly."
+315,79,3,4.0,"A basic range of vocabulary is used. Work on spelling and word formation, and avoid repeating the same key words."
+316,79,4,6.0,"A mix of simple and complex sentences is used, but errors are frequent in complex structures. Punctuation is generally controlled."
+317,80,1,5.0,"The main features are reported, but comparisons between categories are limited. Support each point with the relevant figures and make the overview stand out."
+318,80,2,4.0,"Information is not arranged logically, and paragraphing is missing or inconsistent. Linking words are limited and sometimes used incorrectly."
+319,80,3,5.0,"Vocabulary is limited and repetitive, and errors in word choice and spelling sometimes make the meaning unclear."
 320,80,4,6.0,"Grammar errors appear regularly (tense, articles, agreement) but rarely stop the reader understanding. Aim for accuracy in longer sentences."
 321,81,1,7.0,A well-developed response with a clear position. Occasionally ideas become over-general; keep examples specific to the argument.
 322,81,2,7.0,Each paragraph has a clear central topic. Cohesion is good; vary your linking devices to avoid repeating the same connectors.
@@ -332,42 +332,130 @@ id,overall_id,criteria_id,band,comment
 331,83,3,6.0,"Range is adequate, but some word choices are imprecise. Errors in spelling and word formation are noticeable but don't block meaning."
 332,83,4,6.0,"A mix of simple and complex sentences is used, but errors are frequent in complex structures. Punctuation is generally controlled."
 333,84,1,7.0,A well-developed response with a clear position. Occasionally ideas become over-general; keep examples specific to the argument.
-334,84,2,6.5,"Information is logically organised, with clear progression throughout. Linking devices are used appropriately, though some are overused."
-335,84,3,6.5,"A good range of vocabulary is used flexibly, including some less common items and collocations. Occasional errors in word choice remain."
+334,84,2,6.0,"Information is logically organised, with clear progression throughout. Linking devices are used appropriately, though some are overused."
+335,84,3,6.0,"A good range of vocabulary is used flexibly, including some less common items and collocations. Occasional errors in word choice remain."
 336,84,4,6.0,"A mix of simple and complex sentences is used, but errors are frequent in complex structures. Punctuation is generally controlled."
-337,85,1,6.5,"A clear overview identifies the main trends, and key features are well selected. Some points could be developed further with more precise comparisons."
+337,85,1,6.0,"A clear overview identifies the main trends, and key features are well selected. Some points could be developed further with more precise comparisons."
 338,85,2,7.0,"Information is logically organised, with clear progression throughout. Linking devices are used appropriately, though some are overused."
 339,85,3,6.0,"Vocabulary is adequate for the task. There are attempts at less common words, but some are inaccurate, with errors in word choice and collocation."
-340,85,4,6.5,"Good control of grammar and punctuation, with a range of complex structures. Occasional errors don't reduce clarity."
+340,85,4,7.0,"Good control of grammar and punctuation, with a range of complex structures. Occasional errors don't reduce clarity."
 341,86,1,7.0,A well-developed response with a clear position. Occasionally ideas become over-general; keep examples specific to the argument.
 342,86,2,6.0,"Ideas are generally organised and there is a clear overall progression, but linking within and between sentences is sometimes mechanical or faulty."
-343,86,3,6.5,"A good range of vocabulary is used flexibly, including some less common items and collocations. Occasional errors in word choice remain."
-344,86,4,6.5,"Good control of grammar and punctuation, with a range of complex structures. Occasional errors don't reduce clarity."
-345,87,1,6.5,A well-developed response with a clear position. Occasionally ideas become over-general; keep examples specific to the argument.
-346,87,2,6.5,"Information is logically organised, with clear progression throughout. Linking devices are used appropriately, though some are overused."
-347,87,3,6.5,Less common vocabulary is used with some awareness of style and collocation. A few inaccuracies in word choice and spelling.
-348,87,4,6.5,"Good control of grammar and punctuation, with a range of complex structures. Occasional errors don't reduce clarity."
+343,86,3,6.0,"A good range of vocabulary is used flexibly, including some less common items and collocations. Occasional errors in word choice remain."
+344,86,4,6.0,"Good control of grammar and punctuation, with a range of complex structures. Occasional errors don't reduce clarity."
+345,87,1,7.0,A well-developed response with a clear position. Occasionally ideas become over-general; keep examples specific to the argument.
+346,87,2,7.0,"Information is logically organised, with clear progression throughout. Linking devices are used appropriately, though some are overused."
+347,87,3,6.0,Less common vocabulary is used with some awareness of style and collocation. A few inaccuracies in word choice and spelling.
+348,87,4,6.0,"Good control of grammar and punctuation, with a range of complex structures. Occasional errors don't reduce clarity."
 349,88,1,4.0,Some ideas are relevant but are not developed. Make sure you answer every part of the question and give reasons for each point.
 350,88,2,5.0,It is difficult to follow the progression of ideas. Group related points into paragraphs and use basic linking words to connect them.
-351,88,3,4.5,"A basic range of vocabulary is used. Work on spelling and word formation, and avoid repeating the same key words."
-352,88,4,4.5,Mostly simple sentences. Complex sentences are attempted but often contain errors; check verb forms and sentence boundaries.
+351,88,3,5.0,"A basic range of vocabulary is used. Work on spelling and word formation, and avoid repeating the same key words."
+352,88,4,4.0,Mostly simple sentences. Complex sentences are attempted but often contain errors; check verb forms and sentence boundaries.
 353,89,1,5.0,"The response only partly addresses the question, and your position is unclear. Main ideas are hard to identify and are not supported with explanation or examples."
 354,89,2,6.0,"Ideas are generally organised and there is a clear overall progression, but linking within and between sentences is sometimes mechanical or faulty."
 355,89,3,6.0,"Vocabulary is adequate for the task. There are attempts at less common words, but some are inaccurate, with errors in word choice and collocation."
 356,89,4,5.0,"A limited range of structures is used, with frequent grammatical errors and faulty punctuation that sometimes affect meaning."
 357,90,1,8.0,"All key features are clearly presented and well supported, and the overview is concise and accurate. Data is selected and compared skilfully."
-358,90,2,8.5,Cohesion is handled so smoothly it attracts no attention. Paragraphing is skilful and ideas flow naturally from one to the next.
+358,90,2,9.0,Cohesion is handled so smoothly it attracts no attention. Paragraphing is skilful and ideas flow naturally from one to the next.
 359,90,3,8.0,"A wide range of vocabulary is used fluently and precisely, with natural collocations and very few slips."
-360,90,4,7.5,"A wide range of structures is used flexibly, and the majority of sentences are error-free. Only occasional slips."
-361,91,1,6.5,"All parts of the task are addressed and your position is clear throughout. Main ideas are extended and supported, though some could be sharper."
+360,90,4,7.0,"A wide range of structures is used flexibly, and the majority of sentences are error-free. Only occasional slips."
+361,91,1,7.0,"All parts of the task are addressed and your position is clear throughout. Main ideas are extended and supported, though some could be sharper."
 362,91,2,7.0,Each paragraph has a clear central topic. Cohesion is good; vary your linking devices to avoid repeating the same connectors.
 363,91,3,7.0,"A good range of vocabulary is used flexibly, including some less common items and collocations. Occasional errors in word choice remain."
-364,91,4,7.5,"A wide range of structures is used flexibly, and the majority of sentences are error-free. Only occasional slips."
-365,92,1,5.5,"The main features are reported, but comparisons between categories are limited. Support each point with the relevant figures and make the overview stand out."
-366,92,2,5.5,"Ideas are generally organised and there is a clear overall progression, but linking within and between sentences is sometimes mechanical or faulty."
+364,91,4,7.0,"A wide range of structures is used flexibly, and the majority of sentences are error-free. Only occasional slips."
+365,92,1,5.0,"The main features are reported, but comparisons between categories are limited. Support each point with the relevant figures and make the overview stand out."
+366,92,2,6.0,"Ideas are generally organised and there is a clear overall progression, but linking within and between sentences is sometimes mechanical or faulty."
 367,92,3,5.0,"Vocabulary is limited and repetitive, and errors in word choice and spelling sometimes make the meaning unclear."
 368,92,4,6.0,"Grammar errors appear regularly (tense, articles, agreement) but rarely stop the reader understanding. Aim for accuracy in longer sentences."
-369,93,1,6.5,A well-developed response with a clear position. Occasionally ideas become over-general; keep examples specific to the argument.
+369,93,1,6.0,A well-developed response with a clear position. Occasionally ideas become over-general; keep examples specific to the argument.
 370,93,2,7.0,"Information is logically organised, with clear progression throughout. Linking devices are used appropriately, though some are overused."
 371,93,3,7.0,Less common vocabulary is used with some awareness of style and collocation. A few inaccuracies in word choice and spelling.
-372,93,4,7.5,"A wide range of structures is used flexibly, and the majority of sentences are error-free. Only occasional slips."
+372,93,4,7.0,"A wide range of structures is used flexibly, and the majority of sentences are error-free. Only occasional slips."
+373,94,1,6.0,"Main ideas are relevant, but some are general or not fully supported. Extend each point with a specific explanation or example."
+374,94,2,6.0,"Paragraphing is used, but not always logically. Referencing (this, these, it) is occasionally unclear; make sure each reference points to one idea."
+375,94,3,6.0,"Vocabulary is adequate for the task. There are attempts at less common words, but some are inaccurate, with errors in word choice and collocation."
+376,94,4,6.0,"A mix of simple and complex sentences is used, but errors are frequent in complex structures. Punctuation is generally controlled."
+377,95,1,7.0,A well-developed response with a clear position. Occasionally ideas become over-general; keep examples specific to the argument.
+378,95,2,7.0,"Information is logically organised, with clear progression throughout. Linking devices are used appropriately, though some are overused."
+379,95,3,6.0,"Vocabulary is adequate for the task. There are attempts at less common words, but some are inaccurate, with errors in word choice and collocation."
+380,95,4,6.0,"Grammar errors appear regularly (tense, articles, agreement) but rarely stop the reader understanding. Aim for accuracy in longer sentences."
+381,96,1,5.0,"The response only partly addresses the question, and your position is unclear. Main ideas are hard to identify and are not supported with explanation or examples."
+382,96,2,5.0,It is difficult to follow the progression of ideas. Group related points into paragraphs and use basic linking words to connect them.
+383,96,3,5.0,"A basic range of vocabulary is used. Work on spelling and word formation, and avoid repeating the same key words."
+384,96,4,5.0,"A limited range of structures is used, with frequent grammatical errors and faulty punctuation that sometimes affect meaning."
+385,97,1,5.0,Much of the response describes data point by point without identifying the main trends. Add a clear overview sentence and compare the most significant figures.
+386,97,2,5.0,It is difficult to follow the progression of ideas. Group related points into paragraphs and use basic linking words to connect them.
+387,97,3,6.0,"Range is adequate, but some word choices are imprecise. Errors in spelling and word formation are noticeable but don't block meaning."
+388,97,4,6.0,"A mix of simple and complex sentences is used, but errors are frequent in complex structures. Punctuation is generally controlled."
+389,98,1,5.0,"You cover some of the bullet points, but at least one is only mentioned briefly, and the purpose of the letter is not always clear."
+390,98,2,5.0,It is difficult to follow the progression of ideas. Group related points into paragraphs and use basic linking words to connect them.
+391,98,3,5.0,"Vocabulary is limited and repetitive, and errors in word choice and spelling sometimes make the meaning unclear."
+392,98,4,5.0,"A limited range of structures is used, with frequent grammatical errors and faulty punctuation that sometimes affect meaning."
+393,99,1,6.0,"You address all three bullet points and the purpose is clear, but some points need more detail and the tone is not always consistent."
+394,99,2,6.0,"Ideas are generally organised and there is a clear overall progression, but linking within and between sentences is sometimes mechanical or faulty."
+395,99,3,7.0,Less common vocabulary is used with some awareness of style and collocation. A few inaccuracies in word choice and spelling.
+396,99,4,6.0,"A mix of simple and complex sentences is used, but errors are frequent in complex structures. Punctuation is generally controlled."
+397,100,1,7.0,"You cover all of the bullet points with relevant detail, and the tone suits the reader throughout."
+398,100,2,7.0,Each paragraph has a clear central topic. Cohesion is good; vary your linking devices to avoid repeating the same connectors.
+399,100,3,6.0,"Range is adequate, but some word choices are imprecise. Errors in spelling and word formation are noticeable but don't block meaning."
+400,100,4,7.0,"A variety of complex structures is used, with frequent error-free sentences. Some errors in grammar and punctuation remain."
+401,101,1,4.0,"The overview is missing or unclear, and key features are not picked out. Several figures are listed without comparison, and some details are inaccurate."
+402,101,2,4.0,"Information is not arranged logically, and paragraphing is missing or inconsistent. Linking words are limited and sometimes used incorrectly."
+403,101,3,5.0,"Vocabulary is limited and repetitive, and errors in word choice and spelling sometimes make the meaning unclear."
+404,101,4,5.0,Mostly simple sentences. Complex sentences are attempted but often contain errors; check verb forms and sentence boundaries.
+405,102,1,6.0,"The main features are reported, but comparisons between categories are limited. Support each point with the relevant figures and make the overview stand out."
+406,102,2,7.0,"Information is logically organised, with clear progression throughout. Linking devices are used appropriately, though some are overused."
+407,102,3,7.0,"A good range of vocabulary is used flexibly, including some less common items and collocations. Occasional errors in word choice remain."
+408,102,4,6.0,"A mix of simple and complex sentences is used, but errors are frequent in complex structures. Punctuation is generally controlled."
+409,103,1,8.0,"All key features are clearly presented and well supported, and the overview is concise and accurate. Data is selected and compared skilfully."
+410,103,2,8.0,"Ideas are sequenced logically and linked with a wide range of cohesive devices, used flexibly and accurately."
+411,103,3,7.0,Less common vocabulary is used with some awareness of style and collocation. A few inaccuracies in word choice and spelling.
+412,103,4,7.0,"A variety of complex structures is used, with frequent error-free sentences. Some errors in grammar and punctuation remain."
+413,104,1,6.0,"The main features are reported, but comparisons between categories are limited. Support each point with the relevant figures and make the overview stand out."
+414,104,2,6.0,"Paragraphing is used, but not always logically. Referencing (this, these, it) is occasionally unclear; make sure each reference points to one idea."
+415,104,3,6.0,"Vocabulary is adequate for the task. There are attempts at less common words, but some are inaccurate, with errors in word choice and collocation."
+416,104,4,6.0,"A mix of simple and complex sentences is used, but errors are frequent in complex structures. Punctuation is generally controlled."
+417,105,1,5.0,"You cover some of the bullet points, but at least one is only mentioned briefly, and the purpose of the letter is not always clear."
+418,105,2,5.0,"Information is not arranged logically, and paragraphing is missing or inconsistent. Linking words are limited and sometimes used incorrectly."
+419,105,3,4.0,"Vocabulary is limited and repetitive, and errors in word choice and spelling sometimes make the meaning unclear."
+420,105,4,4.0,Mostly simple sentences. Complex sentences are attempted but often contain errors; check verb forms and sentence boundaries.
+421,106,1,7.0,A well-developed response with a clear position. Occasionally ideas become over-general; keep examples specific to the argument.
+422,106,2,7.0,"Information is logically organised, with clear progression throughout. Linking devices are used appropriately, though some are overused."
+423,106,3,7.0,Less common vocabulary is used with some awareness of style and collocation. A few inaccuracies in word choice and spelling.
+424,106,4,7.0,"Good control of grammar and punctuation, with a range of complex structures. Occasional errors don't reduce clarity."
+425,107,1,5.0,"The overview is missing or unclear, and key features are not picked out. Several figures are listed without comparison, and some details are inaccurate."
+426,107,2,5.0,It is difficult to follow the progression of ideas. Group related points into paragraphs and use basic linking words to connect them.
+427,107,3,5.0,"Vocabulary is limited and repetitive, and errors in word choice and spelling sometimes make the meaning unclear."
+428,107,4,5.0,Mostly simple sentences. Complex sentences are attempted but often contain errors; check verb forms and sentence boundaries.
+429,108,1,7.0,"A clear overview identifies the main trends, and key features are well selected. Some points could be developed further with more precise comparisons."
+430,108,2,8.0,"Ideas are sequenced logically and linked with a wide range of cohesive devices, used flexibly and accurately."
+431,108,3,7.0,Less common vocabulary is used with some awareness of style and collocation. A few inaccuracies in word choice and spelling.
+432,108,4,8.0,Excellent grammatical range and control; errors are rare and non-systematic.
+433,109,1,6.0,"The main features are reported, but comparisons between categories are limited. Support each point with the relevant figures and make the overview stand out."
+434,109,2,6.0,"Paragraphing is used, but not always logically. Referencing (this, these, it) is occasionally unclear; make sure each reference points to one idea."
+435,109,3,6.0,"Vocabulary is adequate for the task. There are attempts at less common words, but some are inaccurate, with errors in word choice and collocation."
+436,109,4,6.0,"Grammar errors appear regularly (tense, articles, agreement) but rarely stop the reader understanding. Aim for accuracy in longer sentences."
+437,110,1,6.0,"The main features are reported, but comparisons between categories are limited. Support each point with the relevant figures and make the overview stand out."
+438,110,2,6.0,"Ideas are generally organised and there is a clear overall progression, but linking within and between sentences is sometimes mechanical or faulty."
+439,110,3,6.0,"Range is adequate, but some word choices are imprecise. Errors in spelling and word formation are noticeable but don't block meaning."
+440,110,4,6.0,"A mix of simple and complex sentences is used, but errors are frequent in complex structures. Punctuation is generally controlled."
+441,111,1,7.0,"You cover all of the bullet points with relevant detail, and the tone suits the reader throughout."
+442,111,2,7.0,Each paragraph has a clear central topic. Cohesion is good; vary your linking devices to avoid repeating the same connectors.
+443,111,3,8.0,"A wide range of vocabulary is used fluently and precisely, with natural collocations and very few slips."
+444,111,4,7.0,"Good control of grammar and punctuation, with a range of complex structures. Occasional errors don't reduce clarity."
+445,112,1,6.0,"The main features are reported, but comparisons between categories are limited. Support each point with the relevant figures and make the overview stand out."
+446,112,2,6.0,"Ideas are generally organised and there is a clear overall progression, but linking within and between sentences is sometimes mechanical or faulty."
+447,112,3,6.0,"Vocabulary is adequate for the task. There are attempts at less common words, but some are inaccurate, with errors in word choice and collocation."
+448,112,4,6.0,"Grammar errors appear regularly (tense, articles, agreement) but rarely stop the reader understanding. Aim for accuracy in longer sentences."
+449,113,1,6.0,"You address all three bullet points and the purpose is clear, but some points need more detail and the tone is not always consistent."
+450,113,2,7.0,"Information is logically organised, with clear progression throughout. Linking devices are used appropriately, though some are overused."
+451,113,3,6.0,"Vocabulary is adequate for the task. There are attempts at less common words, but some are inaccurate, with errors in word choice and collocation."
+452,113,4,6.0,"Grammar errors appear regularly (tense, articles, agreement) but rarely stop the reader understanding. Aim for accuracy in longer sentences."
+453,114,1,5.0,Much of the response describes data point by point without identifying the main trends. Add a clear overview sentence and compare the most significant figures.
+454,114,2,5.0,"Information is not arranged logically, and paragraphing is missing or inconsistent. Linking words are limited and sometimes used incorrectly."
+455,114,3,5.0,"Vocabulary is limited and repetitive, and errors in word choice and spelling sometimes make the meaning unclear."
+456,114,4,5.0,"A limited range of structures is used, with frequent grammatical errors and faulty punctuation that sometimes affect meaning."
+457,115,1,7.0,"Key features are covered and highlighted appropriately, with relevant data to support them. A few minor details could be dropped in favour of stronger comparisons."
+458,115,2,7.0,Each paragraph has a clear central topic. Cohesion is good; vary your linking devices to avoid repeating the same connectors.
+459,115,3,6.0,"Vocabulary is adequate for the task. There are attempts at less common words, but some are inaccurate, with errors in word choice and collocation."
+460,115,4,6.0,"Grammar errors appear regularly (tense, articles, agreement) but rarely stop the reader understanding. Aim for accuracy in longer sentences."
