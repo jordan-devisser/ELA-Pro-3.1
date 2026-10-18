@@ -15,8 +15,8 @@ A job is due when it is 'pending' and its next_attempt_at has passed, or when it
 STALE_LOCK_MINUTES. The second case recovers jobs whose worker stopped part-way through, e.g. because the container restarted
 during a deploy.
 
-Only jobs for task numbers that have band descriptors (see DESCRIPTOR_FILES in app/core/prompts.py) are claimed. Task 1 jobs
-therefore stay 'pending' until Task 1 descriptors are added, and are then graded automatically.
+Only jobs for task types that have prompts set up (see TASK_TYPE_PROMPT_FILES in app/core/prompts.py) are claimed. Jobs for
+any other task type stay 'pending', and are graded automatically once prompts are added for it.
 
 2) request_grade() in app/core/gemini.py [no transaction]
 
@@ -42,15 +42,14 @@ from decimal import ROUND_HALF_UP, Decimal
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session, joinedload
 
-from app.core.prompts import DESCRIPTOR_FILES, build_student_prompt, build_system_prompt
+from app.core.prompts import build_student_prompt, build_system_prompt, gradable_task_type_ids
 from app.models.tables import (
     GradingJobs,
     ResultsAnnotations,
     ResultsDetail,
     ResultsOverall,
     SubmissionResponses,
-    Tasks,
-    TaskTypes
+    Tasks
 )
 from app.schemas.grading import CRITERIA_IDS, GeminiCriteria, GeminiCriterionGrade, GeminiGrade
 
@@ -111,9 +110,8 @@ def claim_next_grading_job(
             select(GradingJobs)
             .join(SubmissionResponses, GradingJobs.response_id == SubmissionResponses.id)
             .join(Tasks, SubmissionResponses.task_id == Tasks.id)
-            .join(TaskTypes, Tasks.task_type_id == TaskTypes.id)
             .where(
-                TaskTypes.task_number.in_(gradable_task_numbers()),
+                Tasks.task_type_id.in_(gradable_task_type_ids()),
                 or_(
                     and_(GradingJobs.status == "pending", GradingJobs.next_attempt_at <= now),
                     and_(GradingJobs.status == "running", GradingJobs.locked_at < stale_before)
@@ -145,9 +143,6 @@ def claim_next_grading_job(
             attempt_count=job.attempt_count
         )
 
-def gradable_task_numbers() -> list[int]:
-    return sorted(DESCRIPTOR_FILES)
-
 def build_grading_request(db: Session, claimed: ClaimedGradingJob) -> GradingRequest:
     response = db.scalar(
         select(SubmissionResponses)
@@ -160,7 +155,7 @@ def build_grading_request(db: Session, claimed: ClaimedGradingJob) -> GradingReq
         response_id=response.id,
         response_text=response.response_text,
         word_count=response.word_count,
-        system_prompt=build_system_prompt(response.task.task_type.task_number),
+        system_prompt=build_system_prompt(response.task.task_type_id),
         student_prompt=build_student_prompt(response)
     )
 
@@ -260,10 +255,14 @@ def save_grading_result(
     )
 
 def calculate_overall_band(bands: list[float]) -> Decimal:
-    # The average of the criteria bands, rounded to the nearest half band, with quarters rounding up (e.g. 6.25 -> 6.5,
-    # 6.75 -> 7.0). TODO: Confirm this rounding rule with the client.
+    # The average of the criteria bands, rounded to the nearest half band
     total = sum(Decimal(str(band)) for band in bands)
-    half_bands = (total * 2 / len(bands)).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
+    return round_to_half_band(total / len(bands))
+
+def round_to_half_band(value: Decimal) -> Decimal:
+    # Rounds to the nearest half band, with quarters rounding up (e.g. 6.25 -> 6.5, 6.75 -> 7.0).
+    # TODO: Confirm this rounding rule with the client.
+    half_bands = (value * 2).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
     return (half_bands / 2).quantize(Decimal("0.1"))
 
 def locate_quotes(text: str, quotes: list[str]) -> list[tuple[int, int] | None]:
