@@ -12,10 +12,7 @@ type Timeframe = 'last10' | 'last20' | 'all' | 'custom'
 
 interface TaskScores {
   score: number
-  prompt: string
-  response: string
   criteria: Record<CriterionKey, number>
-  criteriaFeedback: Record<CriterionKey, string>
 }
 
 export interface TrendAttempt {
@@ -23,7 +20,6 @@ export interface TrendAttempt {
   date: string
   examType: ExamType
   overallScore: number
-  overallFeedback: string
   task1: TaskScores
   task2: TaskScores
 }
