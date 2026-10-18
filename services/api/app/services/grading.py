@@ -255,10 +255,14 @@ def save_grading_result(
     )
 
 def calculate_overall_band(bands: list[float]) -> Decimal:
-    # The average of the criteria bands, rounded to the nearest half band, with quarters rounding up (e.g. 6.25 -> 6.5,
-    # 6.75 -> 7.0). TODO: Confirm this rounding rule with the client.
+    # The average of the criteria bands, rounded to the nearest half band
     total = sum(Decimal(str(band)) for band in bands)
-    half_bands = (total * 2 / len(bands)).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
+    return round_to_half_band(total / len(bands))
+
+def round_to_half_band(value: Decimal) -> Decimal:
+    # Rounds to the nearest half band, with quarters rounding up (e.g. 6.25 -> 6.5, 6.75 -> 7.0).
+    # TODO: Confirm this rounding rule with the client.
+    half_bands = (value * 2).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
     return (half_bands / 2).quantize(Decimal("0.1"))
 
 def locate_quotes(text: str, quotes: list[str]) -> list[tuple[int, int] | None]:
