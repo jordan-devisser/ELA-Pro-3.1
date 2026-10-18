@@ -21,8 +21,9 @@ being written afterwards to justify a band.
 
 from pydantic import BaseModel, Field, field_validator
 
-# IELTS bands run from 0 to 9 in half steps. This matches the CHECK constraints on results_overall and results_detail.
-VALID_BANDS = [band / 2 for band in range(19)]
+# Each criterion is awarded a whole band from 0 to 9, as IELTS examiners do. (The overall band can still be a half band,
+# because it is the average of the four criteria. See calculate_overall_band() in app/services/grading.py.)
+VALID_BANDS = [float(band) for band in range(10)]
 
 # Maps each criterion field on GeminiCriteria to its pinned id in the results_criteria table.
 CRITERIA_IDS = {
@@ -52,7 +53,7 @@ class GeminiCriterionGrade(BaseModel):
     )
     comment: str = Field(description="Detailed feedback for this criterion, addressed to the student.")
     band: float = Field(
-        description="The IELTS band for this criterion, from 0 to 9 in half-band steps.",
+        description="The IELTS band for this criterion, as a whole band from 0 to 9.",
         json_schema_extra={"enum": VALID_BANDS}
     )
 
@@ -67,7 +68,7 @@ class GeminiCriterionGrade(BaseModel):
     @classmethod
     def must_be_valid_band(cls, value: float) -> float:
         if value not in VALID_BANDS:
-            raise ValueError("must be between 0 and 9 in half-band steps")
+            raise ValueError("must be a whole band from 0 to 9")
         return value
 
 class GeminiCriteria(BaseModel):
