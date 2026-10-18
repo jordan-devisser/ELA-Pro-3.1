@@ -42,7 +42,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session, joinedload
 
-from app.core.prompts import DESCRIPTOR_FILES, build_student_prompt, build_system_prompt
+from app.core.prompts import build_student_prompt, build_system_prompt, gradable_task_type_ids
 from app.models.tables import (
     GradingJobs,
     ResultsAnnotations,
