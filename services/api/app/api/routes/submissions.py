@@ -13,6 +13,13 @@ from app.schemas.submission import (
     SubmissionFinalizeResponse,
     SubmissionFinalizedTaskResponse
 )
+from app.schemas.submission_results import SubmissionDetailResponse, SubmissionSummaryResponse
+from app.services.submission_results import (
+    SubmissionResultsNotFoundError,
+    SubmissionResultsUnavailableError,
+    get_submission_detail_for_student,
+    list_submission_summaries_for_student
+)
 from app.services.submissions import (
     PreparedSubmissionTask,
     OpenSubmissionNotFoundError,
@@ -279,6 +286,46 @@ def submit_submission(
             for response in finalized.responses
         ]
     )
+
+@router.get("", response_model=list[SubmissionSummaryResponse])
+def list_submissions(
+    current: AuthenticatedUser = Depends(require_role("student")),
+    db: Session = Depends(get_db)
+) -> list[SubmissionSummaryResponse]:
+    summaries = list_submission_summaries_for_student(
+        db,
+        student_id=current.user.id
+    )
+
+    return [SubmissionSummaryResponse.model_validate(summary) for summary in summaries]
+
+@router.get("/{submission_id}", response_model=SubmissionDetailResponse)
+def get_submission(
+    submission_id: int,
+    current: AuthenticatedUser = Depends(require_role("student")),
+    db: Session = Depends(get_db)
+) -> SubmissionDetailResponse:
+    try:
+        detail = get_submission_detail_for_student(
+            db,
+            student_id=current.user.id,
+            submission_id=submission_id
+        )
+
+    except SubmissionResultsNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Submission not found"
+        ) from exc
+
+    except SubmissionResultsUnavailableError as exc:
+        # TODO: Log this error, the submission's responses are not in the expected shape
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc)
+        ) from exc
+
+    return SubmissionDetailResponse.model_validate(detail)
 
 def _task_response(task: PreparedSubmissionTask) -> SubmissionTaskDraftResponse:
     return SubmissionTaskDraftResponse(
