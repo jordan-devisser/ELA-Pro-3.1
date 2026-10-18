@@ -10,7 +10,7 @@ from app.schemas.grading import GeminiGrade
 
 CRITERIA_FIELDS = ["task_response", "coherence_cohesion", "lexical_resource", "grammatical_range_accuracy"]
 
-def build_grade(band=6.5, annotation_count=1, quote="Overall, it is") -> dict:
+def build_grade(band=6, annotation_count=1, quote="Overall, it is") -> dict:
     criterion = {
         "annotations": [{"quote": quote, "feedback": "Develop this point with an example."}] * annotation_count,
         "comment": "You organise your ideas clearly.",
@@ -46,7 +46,7 @@ def test_request_grade_returns_validated_grade(generate_content):
     result = gemini.request_grade("system prompt", "user prompt")
 
     assert isinstance(result, GeminiGrade)
-    assert result.criteria.task_response.band == 6.5
+    assert result.criteria.task_response.band == 6
     assert result.criteria.task_response.annotations[0].quote == "Overall, it is"
     assert result.feedback_summary == "You address all parts of the task."
 
@@ -60,7 +60,7 @@ def test_request_grade_sends_prompts_separately_and_requests_json(generate_conte
     assert kwargs["config"].response_mime_type == "application/json"
     assert kwargs["config"].response_json_schema == GeminiGrade.model_json_schema()
 
-@pytest.mark.parametrize("band", [0, 4.5, 7, 9])
+@pytest.mark.parametrize("band", [0, 4, 7, 9])
 def test_request_grade_accepts_valid_bands(generate_content, band):
     generate_content.return_value = build_response(json.dumps(build_grade(band=band)))
 
@@ -74,6 +74,7 @@ def test_request_grade_accepts_valid_bands(generate_content, band):
         "Sure! Here is the grade",
         json.dumps({"feedback_summary": "Missing the criteria."}),
         json.dumps(build_grade(band=6.3)),
+        json.dumps(build_grade(band=6.5)),
         json.dumps(build_grade(band=10)),
         json.dumps(build_grade(annotation_count=6)),
         json.dumps(build_grade(quote="   "))

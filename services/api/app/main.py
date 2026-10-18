@@ -6,7 +6,9 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes import auth, me, health, submissions
 from app.core.settings import get_settings
+from app.workers.grading_jobs import run_grading_loop
 from app.workers.submission_timeouts import run_timeout_loop
+
 
 PREFIX = "/api/v1"
 
@@ -21,15 +23,16 @@ async def lifespan(app: FastAPI):
         return
 
     stop_event = asyncio.Event()
-    worker_task = asyncio.create_task(
-        run_timeout_loop(stop_event)
-    )
+    worker_tasks = [
+        asyncio.create_task(run_timeout_loop(stop_event)),
+        asyncio.create_task(run_grading_loop(stop_event))
+    ]
 
     try:
         yield
     finally:
         stop_event.set()
-        await worker_task
+        await asyncio.gather(*worker_tasks)
 
 app = FastAPI(
     title="ELA Pro API",
