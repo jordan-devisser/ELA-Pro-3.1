@@ -11,7 +11,11 @@ interface StudentDashboardProps {
   userID: number
 }
 
-type ApiExamType = 'academic' | 'general' | null
+interface ApiErrorBody {
+  detail?: string | { message?: string }
+}
+
+type ExamType = 'academic' | 'general' | null
 type SubmissionGradingState =
   | 'pending'
   | 'failed'
@@ -24,6 +28,7 @@ type CriterionName =
   | 'lexical_resource'
   | 'grammatical_range_accuracy'
 
+// Summary response types used by the history table and score trend.
 interface SummaryTask {
   response_id: number
   task_id: number
@@ -38,7 +43,7 @@ interface SummaryTask {
 
 interface SubmissionSummary {
   submission_id: number
-  exam_type: ApiExamType
+  exam_type: ExamType
   started_at: string
   submitted_at: string | null
   grading_state: SubmissionGradingState
@@ -47,6 +52,7 @@ interface SubmissionSummary {
   task_2: SummaryTask
 }
 
+// Detail response types loaded when a submission is expanded.
 interface Annotation {
   start_offset: number
   end_offset: number
@@ -91,20 +97,18 @@ interface SubmissionDetail extends Omit<SubmissionSummary, 'task_1' | 'task_2'> 
   task_2: SubmissionTaskDetail
 }
 
+// Refined summary type for attempts with enough scores to chart.
 type ScoredSubmissionSummary = SubmissionSummary & {
-  exam_type: Exclude<ApiExamType, null>
+  exam_type: Exclude<ExamType, null>
   overall_band: number
   task_1: SummaryTask & { overall_band: number; criteria: Record<CriterionName, number> }
   task_2: SummaryTask & { overall_band: number; criteria: Record<CriterionName, number> }
 }
 
-interface ApiErrorBody {
-  detail?: string | { message?: string }
-}
-
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000'
 const SUBMISSIONS_PATH = '/api/v1/student/me/submissions'
 
+// Keep the dashboard's labels and colors aligned with the grading states returned by the API.
 const bandScoreClass = (score: number) =>
   score >= 7.5
     ? 'band-score--excellent'
@@ -144,6 +148,7 @@ const gradingStatus = (state: SubmissionGradingState) => {
   }
 }
 
+// The trend chart needs complete scores; pending submissions remain visible in the table only.
 const hasTrendBands = (attempt: SubmissionSummary): attempt is ScoredSubmissionSummary =>
   attempt.exam_type !== null &&
   typeof attempt.overall_band === 'number' &&
@@ -167,6 +172,7 @@ function StudentDashboard({ firstName, userID }: StudentDashboardProps) {
   const accent = '#2563EB'
   const [expandedRow, setExpandedRow] = useState<number | null>(null)
   const [submissions, setSubmissions] = useState<SubmissionSummary[]>([])
+  // Expanded results are cached by submission ID so reopening a row does not refetch its details.
   const [submissionDetails, setSubmissionDetails] = useState<Record<number, SubmissionDetail>>({})
   const [isLoadingSubmissions, setIsLoadingSubmissions] = useState(true)
   const [submissionError, setSubmissionError] = useState<string | null>(null)
@@ -177,6 +183,7 @@ function StudentDashboard({ firstName, userID }: StudentDashboardProps) {
 
   const requestApi = useCallback(
     async <T,>(path: string): Promise<T> => {
+      // Reuse the signed-in account and acquire an API token for each protected request.
       const account = instance.getActiveAccount() ?? accounts[0]
       if (!account) {
         throw new Error('Your signed-in account could not be found. Please sign in again.')
@@ -215,6 +222,7 @@ function StudentDashboard({ firstName, userID }: StudentDashboardProps) {
   useEffect(() => {
     if (inProgress !== 'none') return
 
+    // Load lightweight summaries once authentication is settled; detail data loads on row expansion.
     let cancelled = false
     const loadSubmissions = async () => {
       setIsLoadingSubmissions(true)
@@ -243,6 +251,7 @@ function StudentDashboard({ firstName, userID }: StudentDashboardProps) {
   useEffect(() => {
     if (expandedRow === null || submissionDetails[expandedRow]) return
 
+    // Cancel updates for collapsed/switched rows and fetch only the currently expanded submission.
     let cancelled = false
     const submissionId = expandedRow
     const loadSubmissionDetail = async () => {
@@ -282,6 +291,7 @@ function StudentDashboard({ firstName, userID }: StudentDashboardProps) {
         .filter(hasTrendBands)
         .map(attempt => ({
           id: String(attempt.submission_id),
+          // ScoreTrend expects a date-only value, while the API returns ISO timestamps.
           date: (attempt.submitted_at ?? attempt.started_at).slice(0, 10),
           examType: attempt.exam_type === 'academic' ? 'Academic' : 'General',
           overallScore: attempt.overall_band,
@@ -333,6 +343,7 @@ function StudentDashboard({ firstName, userID }: StudentDashboardProps) {
                 </tr>
               </thead>
               <tbody>
+                {/* Show loading, API errors, and empty history as distinct table states. */}
                 {isLoadingSubmissions && (
                   <tr>
                     <td className="attempt-empty-state" colSpan={8} role="status">
@@ -369,6 +380,7 @@ function StudentDashboard({ firstName, userID }: StudentDashboardProps) {
 
                   return (
                     <Fragment key={attempt.submission_id}>
+                      {/* Each summary row is keyboard-expandable; details are requested only when opened. */}
                       <tr
                         className={`attempt-row${isExpanded ? ' is-expanded' : ''}${isLast && !isExpanded ? ' is-last' : ''}`}
                         onClick={() => toggleAttemptRow(attempt.submission_id)}
@@ -407,6 +419,7 @@ function StudentDashboard({ firstName, userID }: StudentDashboardProps) {
                       {isExpanded && (
                         <tr id={detailsId} className="attempt-details-row">
                           <td colSpan={8}>
+                            {/* The detail response includes each task's writing and latest grading result. */}
                             {loadingDetailId === attempt.submission_id && (
                               <p role="status">Loading submission details...</p>
                             )}
