@@ -9,16 +9,38 @@ def build_response(word_count=261, response_text="First paragraph.\r\nSecond par
     task = SimpleNamespace(instruction="Discuss both these views and give your own opinion.", task_type=task_type)
     return SimpleNamespace(task=task, response_text=response_text, word_count=word_count)
 
-def test_build_system_prompt_joins_instructions_and_task_2_descriptors():
-    result = prompts.build_system_prompt(2)
+@pytest.mark.parametrize("task_type_id", [2, 4])
+def test_build_system_prompt_for_task_2_uses_task_2_descriptors_only(task_type_id):
+    result = prompts.build_system_prompt(task_type_id)
 
     assert result.startswith("# Your role")
     assert "# IELTS Writing Task 2 band descriptors" in result
     assert "(`grammatical_range_accuracy`)" in result
+    assert "Task 1 band descriptors" not in result
+    assert "# Task guidance" not in result
 
-def test_build_system_prompt_raises_for_task_without_descriptors():
+def test_build_system_prompt_for_academic_task_1_includes_academic_guidance():
+    result = prompts.build_system_prompt(1)
+
+    assert "# IELTS Writing Task 1 band descriptors" in result
+    assert "## Task Achievement (`task_response`)" in result
+    assert "# Task guidance: Academic Writing Task 1" in result
+    assert "The visual is not included" in result
+    assert "General Training Writing Task 1" not in result
+
+def test_build_system_prompt_for_general_task_1_includes_letter_guidance():
+    result = prompts.build_system_prompt(3)
+
+    assert "# IELTS Writing Task 1 band descriptors" in result
+    assert "# Task guidance: General Training Writing Task 1" in result
+    assert "Academic Writing Task 1" not in result
+
+def test_every_task_type_is_gradable():
+    assert prompts.gradable_task_type_ids() == [1, 2, 3, 4]
+
+def test_build_system_prompt_raises_for_task_type_without_prompts():
     with pytest.raises(prompts.PromptError):
-        prompts.build_system_prompt(1)
+        prompts.build_system_prompt(99)
 
 def test_build_student_prompt_includes_database_values():
     result = prompts.build_student_prompt(build_response())

@@ -131,7 +131,7 @@ def test_claim_marks_job_running_and_counts_the_attempt(db):
     assert_sql(
         db.scalar.call_args.args[0],
         "FOR UPDATE OF grading_jobs SKIP LOCKED",
-        "task_types.task_number IN (2)",
+        "tasks.task_type_id IN (1, 2, 3, 4)",
         "grading_jobs.status = 'pending'",
         "grading_jobs.status = 'running'",
         "ORDER BY grading_jobs.next_attempt_at, grading_jobs.id",
@@ -158,9 +158,9 @@ def test_claim_closes_stale_job_that_used_its_final_attempt(db):
 
 # BUILDING THE REQUEST
 
-def build_response(task_number=2, word_count=8):
-    task_type = NS(name="Academic Task 2", task_number=task_number, min_words=250)
-    task = NS(instruction="Discuss both views.", task_type=task_type)
+def build_response(task_type_id=2, word_count=8):
+    task_type = NS(name="Academic Task 2", task_number=2, min_words=250)
+    task = NS(instruction="Discuss both views.", task_type_id=task_type_id, task_type=task_type)
     return NS(id=70, task=task, response_text=ESSAY, word_count=word_count)
 
 
@@ -175,8 +175,8 @@ def test_build_grading_request_builds_prompts_from_the_response(db):
     assert "<student_writing>\n" + ESSAY in request.student_prompt
 
 
-def test_build_grading_request_raises_for_task_without_descriptors(db):
-    db.scalar.return_value = build_response(task_number=1)
+def test_build_grading_request_raises_for_task_type_without_prompts(db):
+    db.scalar.return_value = build_response(task_type_id=99)
 
     with pytest.raises(PromptError):
         svc.build_grading_request(db, svc.ClaimedGradingJob(7, 70, 1))
