@@ -15,8 +15,8 @@ A job is due when it is 'pending' and its next_attempt_at has passed, or when it
 STALE_LOCK_MINUTES. The second case recovers jobs whose worker stopped part-way through, e.g. because the container restarted
 during a deploy.
 
-Only jobs for task numbers that have band descriptors (see DESCRIPTOR_FILES in app/core/prompts.py) are claimed. Task 1 jobs
-therefore stay 'pending' until Task 1 descriptors are added, and are then graded automatically.
+Only jobs for task types that have prompts set up (see TASK_TYPE_PROMPT_FILES in app/core/prompts.py) are claimed. Jobs for
+any other task type stay 'pending', and are graded automatically once prompts are added for it.
 
 2) request_grade() in app/core/gemini.py [no transaction]
 
@@ -49,8 +49,7 @@ from app.models.tables import (
     ResultsDetail,
     ResultsOverall,
     SubmissionResponses,
-    Tasks,
-    TaskTypes
+    Tasks
 )
 from app.schemas.grading import CRITERIA_IDS, GeminiCriteria, GeminiCriterionGrade, GeminiGrade
 
@@ -111,9 +110,8 @@ def claim_next_grading_job(
             select(GradingJobs)
             .join(SubmissionResponses, GradingJobs.response_id == SubmissionResponses.id)
             .join(Tasks, SubmissionResponses.task_id == Tasks.id)
-            .join(TaskTypes, Tasks.task_type_id == TaskTypes.id)
             .where(
-                TaskTypes.task_number.in_(gradable_task_numbers()),
+                Tasks.task_type_id.in_(gradable_task_type_ids()),
                 or_(
                     and_(GradingJobs.status == "pending", GradingJobs.next_attempt_at <= now),
                     and_(GradingJobs.status == "running", GradingJobs.locked_at < stale_before)
@@ -145,9 +143,6 @@ def claim_next_grading_job(
             attempt_count=job.attempt_count
         )
 
-def gradable_task_numbers() -> list[int]:
-    return sorted(DESCRIPTOR_FILES)
-
 def build_grading_request(db: Session, claimed: ClaimedGradingJob) -> GradingRequest:
     response = db.scalar(
         select(SubmissionResponses)
@@ -160,7 +155,7 @@ def build_grading_request(db: Session, claimed: ClaimedGradingJob) -> GradingReq
         response_id=response.id,
         response_text=response.response_text,
         word_count=response.word_count,
-        system_prompt=build_system_prompt(response.task.task_type.task_number),
+        system_prompt=build_system_prompt(response.task.task_type_id),
         student_prompt=build_student_prompt(response)
     )
 
