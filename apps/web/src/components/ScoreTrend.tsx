@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import './ScoreTrend.css'
 
-type CriterionKey =
+export type CriterionKey =
   | 'taskResponse'
   | 'coherenceCohesion'
   | 'lexicalResource'
@@ -12,13 +12,18 @@ type Timeframe = 'last10' | 'last20' | 'all' | 'custom'
 
 interface TaskScores {
   score: number
+  prompt: string
+  response: string
   criteria: Record<CriterionKey, number>
+  criteriaFeedback: Record<CriterionKey, string>
 }
 
 export interface TrendAttempt {
   id: string
   date: string
   examType: ExamType
+  overallScore: number
+  overallFeedback: string
   task1: TaskScores
   task2: TaskScores
 }
@@ -46,15 +51,14 @@ const criteria: { key: CriterionKey; label: string; color: string }[] = [
   { key: 'grammaticalRange', label: 'Grammar', color: '#059669' },
 ]
 
-const roundBand = (value: number) => Math.round(value * 10) / 10
-const weightedOverall = (task1: number, task2: number) =>
-  roundBand(task1 * 0.33 + task2 * 0.67)
-
 const criterionForAttempt = (
   attempt: TrendAttempt,
   key: CriterionKey,
 ) => {
-  return weightedOverall(attempt.task1.criteria[key], attempt.task2.criteria[key])
+  return Math.round(
+    attempt.task1.criteria[key] * 0.33 +
+    attempt.task2.criteria[key] * 0.67,
+  )
 }
 
 const formatDate = (date: string, options: Intl.DateTimeFormatOptions) =>
@@ -106,10 +110,7 @@ export default function ScoreTrend({ points }: ScoreTrendProps) {
             task2: attempt.task2.score,
           }
         : {
-            overall: weightedOverall(
-              attempt.task1.score,
-              attempt.task2.score,
-            ),
+            overall: attempt.overallScore,
           }
     }
 
@@ -137,7 +138,7 @@ export default function ScoreTrend({ points }: ScoreTrendProps) {
     ? 'Task 1 and Task 2 scores side by side'
     : comparison === 'criteria'
       ? 'Four weighted criteria · Weighted overall exam'
-      : `Weighted overall band score · ${trendDirection}`
+      : `Overall band score · ${trendDirection}`
 
   return (
     <section className="score-trend" aria-label="Score trend">
