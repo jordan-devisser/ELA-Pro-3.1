@@ -6,6 +6,11 @@
   background: #f8fafc;
 }
 
+.exam-api-error {
+  margin: 0 0 12px;
+  color: #b91c1c;
+}
+
 .exam-header {
   display: flex;
   justify-content: space-between;
