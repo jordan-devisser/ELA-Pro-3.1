@@ -3,7 +3,7 @@ import ELAlogo from './assets/favicon.ico'
 
 import './App.css'
 
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useMsal } from '@azure/msal-react'
 import { InteractionRequiredAuthError, InteractionStatus } from '@azure/msal-browser'
 
@@ -11,9 +11,11 @@ import { tokenRequest } from './auth/msalConfig'
 
 // import each of the dashboards once setup properly
 import StudentDashboard from './features/student/StudentDashboard'
+import ExamScreen from './features/student/ExamScreen'
 import TeacherDashboard from './features/teacher/TeacherDashboard'
 import AdminDashboard from './features/admin/AdminDashboard'
-import TopBanner from './features/TopBanner'
+import AccountDetails from './components/AccountDetails'
+import TopBanner from './components/TopBanner'
 
 // Supported dashboard roles in the application.
 type DashboardRole = 'student' | 'teacher' | 'admin'
@@ -81,7 +83,7 @@ function ProtectedRoute({
   isLoadingUser,
   children,
 }: {
-  allowedRole: DashboardRole
+  allowedRole?: DashboardRole
   currentUser: CurrentUserResponse | null
   isLoadingUser: boolean
   children: React.ReactNode
@@ -102,7 +104,7 @@ function ProtectedRoute({
     return <Navigate to="/" replace />
   }
 
-  if (currentUser.role !== allowedRole) {
+  if (allowedRole && currentUser.role !== allowedRole) {
     return <Navigate to={`/${currentUser.role}`} replace />
   }
 
@@ -114,6 +116,7 @@ function AppRoutes() {
   const { instance, accounts, inProgress } = useMsal()
   const activeAccount = accounts[0]
   const location = useLocation()
+  const navigate = useNavigate()
   const [currentUser, setCurrentUser] = useState<CurrentUserResponse | null>(null)
   const [authError, setAuthError] = useState<string | null>(null)
   const [isLoadingUser, setIsLoadingUser] = useState(true)
@@ -189,6 +192,51 @@ function AppRoutes() {
   // Routes define which pages are public and which are role-protected dashboards.
   return (
     <Routes>
+      {/* Page specific to development, remove for production */}
+      {import.meta.env.DEV ? (
+        <>
+          <Route
+            path="/__preview/student"
+            element={
+              <>
+                <TopBanner homePath="/__preview/student" />
+                <StudentDashboard
+                  firstName={currentUser?.first_name ?? 'Student_Test'}
+                  userID={currentUser?.id ?? 1}
+                />
+              </>
+            }
+          />
+          <Route
+            path="/__preview/student/exam"
+            element={
+              <>
+                <TopBanner homePath="/__preview/student" />
+                <ExamScreen
+                  userID={currentUser?.id ?? 1}
+                  preview
+                  onReturnToDashboard={() => navigate('/__preview/student')}
+                />
+              </>
+            }
+          />
+          <Route
+            path="/__preview/account"
+            element={
+              <>
+                <TopBanner homePath="/__preview/student" />
+                <AccountDetails
+                  firstName="Student"
+                  lastName="Preview"
+                  email="student@example.com"
+                  role="student"
+                />
+              </>
+            }
+          />
+        </>
+      ) : null}
+
       {/* Public login page. Anyone can open it before authentication. */}
       <Route
         path="/"
@@ -217,7 +265,7 @@ function AppRoutes() {
                   className="LoginButton"
                   onClick={handleLogin}
                 >
-                  Login with Microsoft
+                  Login / Signup with Microsoft
                 </button>
 
                 <p className="login-info">
@@ -249,6 +297,27 @@ function AppRoutes() {
         }
       />
 
+      {/* Any recognized, signed-in role can view their account details. */}
+      <Route
+        path="/account"
+        element={
+          <ProtectedRoute
+            currentUser={currentUser}
+            isLoadingUser={isLoadingUser}
+          >
+            <>
+              <TopBanner homePath={getRolePath(currentUser?.role ?? '')} />
+              <AccountDetails
+                firstName={currentUser?.first_name ?? 'User'}
+                lastName={currentUser?.last_name ?? ''}
+                email={currentUser?.email ?? ''}
+                role={currentUser?.role ?? ''}
+              />
+            </>
+          </ProtectedRoute>
+        }
+      />
+
       {/* Student-only dashboard. */}
       <Route
         path="/student"
@@ -259,11 +328,27 @@ function AppRoutes() {
             isLoadingUser={isLoadingUser}
           >
             <>
-              <TopBanner />
+              <TopBanner homePath="/student" />
               <StudentDashboard
                 firstName={currentUser?.first_name ?? 'John'}
-                lastName={currentUser?.last_name ?? 'Doe'}
-                role="Student"
+                userID={currentUser?.id ?? 0}
+              />
+            </>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/student/exam"
+        element={
+          <ProtectedRoute 
+            allowedRole="student" 
+            currentUser={currentUser} 
+            isLoadingUser={isLoadingUser}>
+            <>
+              <TopBanner homePath="/student" />
+              <ExamScreen
+                userID={currentUser?.id ?? 0}
+                onReturnToDashboard={() => navigate('/student')}
               />
             </>
           </ProtectedRoute>
@@ -280,11 +365,10 @@ function AppRoutes() {
             isLoadingUser={isLoadingUser}
           >
             <>
-              <TopBanner />
+              <TopBanner homePath="/teacher" />
               <TeacherDashboard
                 firstName={currentUser?.first_name ?? 'Jane'}
-                lastName={currentUser?.last_name ?? 'Smith'}
-                role="Teacher"
+                userID={currentUser?.id ?? 0}
               />
             </>
           </ProtectedRoute>
@@ -301,11 +385,10 @@ function AppRoutes() {
             isLoadingUser={isLoadingUser}
           >
             <>
-              <TopBanner />
+              <TopBanner homePath="/admin" />
               <AdminDashboard
                 firstName={currentUser?.first_name ?? 'Someone'}
-                lastName={currentUser?.last_name ?? 'Else'}
-                role="Administrator"
+                userID={currentUser?.id ?? 0}
               />
             </>
           </ProtectedRoute>

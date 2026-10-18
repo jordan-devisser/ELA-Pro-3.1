@@ -1,0 +1,242 @@
+.exam-page {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  padding: 24px;
+  background: #f8fafc;
+}
+
+.exam-api-error {
+  margin: 0 0 12px;
+  color: #b91c1c;
+}
+
+.exam-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.exam-content {
+  flex: 1;
+  display: flex;
+  gap: 20px;
+}
+
+.question-panel {
+  width: 40%;
+  background: white;
+  padding: 16px 20px 20px;
+  border-radius: 12px;
+  overflow-y: auto;
+}
+
+.editor-panel {
+  width: 60%;
+  background: white;
+  padding: 16px 20px 20px;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+}
+
+.question-panel h2,
+.editor-header h2 {
+  margin-top: 0;
+}
+
+.essay-editor {
+  flex: 1;
+  resize: none;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  padding: 16px;
+  font-family: inherit;
+  font-size: 16px;
+  line-height: 1.7;
+}
+
+.essay-editor::placeholder {
+  font-family: inherit;
+}
+
+.task-tabs {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.task-tab-buttons,
+.exam-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.task-tabs button {
+  padding: 10px 18px;
+  border: 1px solid #d1d5db;
+  color: #1f2937;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.task-tabs button.active {
+  background: #3b82f6;
+  color: white;
+  border-color: #3b82f6;
+}
+
+.exam-footer {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 12px;
+}
+
+.word-summary {
+  display: flex;
+  gap: 24px;
+  align-items: center;
+}
+
+.footer-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.save-status {
+  margin-left: 4px;
+  font-size: 0.9rem;
+}
+
+.save-button,
+.submit-button {
+  padding: 10px 20px;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  color: white;
+}
+
+.save-button {
+  background: #64748b;
+}
+
+.submit-confirm-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgb(15 23 42 / 55%);
+}
+
+.submit-confirm-dialog {
+  width: min(100%, 440px);
+  padding: 28px;
+  border-radius: 12px;
+  background: white;
+  box-shadow: 0 20px 50px rgb(15 23 42 / 25%);
+}
+
+.submit-confirm-dialog h2 {
+  margin-top: 0;
+  color: #111827;
+}
+
+.submit-confirm-dialog p {
+  color: #4b5563;
+  font-size: 0.9rem;
+}
+
+.submit-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.question-image {
+  display: flex;
+  justify-content: center;
+}
+
+.question-image img {
+  max-width: 100%;
+  max-height: 320px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+}
+
+.exam-type-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgb(15 23 42 / 55%);
+}
+
+.exam-type-dialog {
+  width: min(100%, 440px);
+  padding: 32px;
+  border-radius: 12px;
+  background: white;
+  box-shadow: 0 20px 50px rgb(15 23 42 / 25%);
+}
+
+.exam-type-dialog h1 {
+  margin-top: 0;
+  color: #111827;
+  font-size: 24px;
+}
+
+.exam-type-dialog p {
+  color: #4b5563;
+}
+
+.exam-type-options {
+  display: flex;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.exam-type-button {
+  flex: 1;
+  min-height: 44px;
+  border: 1px solid #2563eb;
+  border-radius: 8px;
+  background: white;
+  color: #1d4ed8;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.exam-type-button:hover {
+  background: #2563eb;
+  color: white;
+}
+
+.exam-type-button:focus-visible {
+  outline: 3px solid #93c5fd;
+  outline-offset: 2px;
+}
+
+@media (max-width: 480px) {
+  .exam-type-dialog {
+    padding: 24px;
+  }
+
+  .exam-type-options {
+    flex-direction: column;
+  }
+}

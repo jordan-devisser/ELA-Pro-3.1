@@ -1,0 +1,269 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { InteractionRequiredAuthError } from '@azure/msal-browser'
+import { useMsal } from '@azure/msal-react'
+import type { CriterionKey, TrendAttempt } from '../../components/ScoreTrend'
+import { tokenRequest } from '../../auth/msalConfig'
+
+type ExamType = 'academic' | 'general' | null
+export type SubmissionGradingState =
+  | 'pending'
+  | 'failed'
+  | 'ai_graded'
+  | 'partially_reviewed'
+  | 'human_reviewed'
+type CriterionName =
+  | 'task_response'
+  | 'coherence_cohesion'
+  | 'lexical_resource'
+  | 'grammatical_range_accuracy'
+
+export interface SummaryTask {
+  response_id: number
+  task_id: number
+  task_type_id: number
+  task_type_name: string
+  task_number: number
+  word_count: number
+  grading_state: SubmissionGradingState
+  overall_band: number | null
+  criteria: Record<CriterionName, number> | null
+}
+
+export interface SubmissionSummary {
+  submission_id: number
+  exam_type: ExamType
+  started_at: string
+  submitted_at: string | null
+  grading_state: SubmissionGradingState
+  overall_band: number | null
+  task_1: SummaryTask
+  task_2: SummaryTask
+}
+
+export interface Annotation {
+  start_offset: number
+  end_offset: number
+  quoted_text: string
+  feedback: string
+}
+
+export interface CriterionResult {
+  criterion: string
+  name: string
+  band: number
+  comment: string | null
+  annotations: Annotation[]
+}
+
+export interface Reviewer {
+  user_id: number
+  first_name: string
+  last_name: string
+}
+
+export interface TaskResult {
+  revision: number
+  grader_type: string
+  reviewed_by: Reviewer | null
+  graded_at: string
+  overall_band: number
+  feedback_summary: string | null
+  criteria: CriterionResult[]
+}
+
+export interface SubmissionTaskDetail extends SummaryTask {
+  instruction: string
+  image_url: string | null
+  min_words: number
+  response_text: string
+  result: TaskResult | null
+}
+
+export interface SubmissionDetail extends Omit<SubmissionSummary, 'task_1' | 'task_2'> {
+  task_1: SubmissionTaskDetail
+  task_2: SubmissionTaskDetail
+}
+
+type ScoredSubmissionSummary = SubmissionSummary & {
+  exam_type: Exclude<ExamType, null>
+  overall_band: number
+  task_1: SummaryTask & { overall_band: number; criteria: Record<CriterionName, number> }
+  task_2: SummaryTask & { overall_band: number; criteria: Record<CriterionName, number> }
+}
+
+interface ApiErrorBody {
+  detail?: string | { message?: string }
+}
+
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000'
+const SUBMISSIONS_PATH = '/api/v1/student/me/submissions'
+
+const hasTrendBands = (attempt: SubmissionSummary): attempt is ScoredSubmissionSummary =>
+  attempt.exam_type !== null &&
+  typeof attempt.overall_band === 'number' &&
+  typeof attempt.task_1.overall_band === 'number' &&
+  typeof attempt.task_2.overall_band === 'number' &&
+  typeof attempt.task_1.criteria === 'object' &&
+  attempt.task_1.criteria !== null &&
+  typeof attempt.task_2.criteria === 'object' &&
+  attempt.task_2.criteria !== null
+
+const trendCriteria = (criteria: Record<CriterionName, number>): Record<CriterionKey, number> => ({
+  taskResponse: criteria.task_response,
+  coherenceCohesion: criteria.coherence_cohesion,
+  lexicalResource: criteria.lexical_resource,
+  grammaticalRange: criteria.grammatical_range_accuracy,
+})
+
+export function useSubmissionHistory() {
+  const { instance, accounts, inProgress } = useMsal()
+  const [expandedRow, setExpandedRow] = useState<number | null>(null)
+  const [submissions, setSubmissions] = useState<SubmissionSummary[]>([])
+  const [submissionDetails, setSubmissionDetails] = useState<Record<number, SubmissionDetail>>({})
+  const [isLoadingSubmissions, setIsLoadingSubmissions] = useState(true)
+  const [submissionError, setSubmissionError] = useState<string | null>(null)
+  const [loadingDetailId, setLoadingDetailId] = useState<number | null>(null)
+  const [detailError, setDetailError] = useState<{ id: number; message: string } | null>(null)
+  const [listRetry, setListRetry] = useState(0)
+  const [detailRetry, setDetailRetry] = useState(0)
+
+  const requestApi = useCallback(
+    async <T,>(path: string): Promise<T> => {
+      const account = instance.getActiveAccount() ?? accounts[0]
+      if (!account) {
+        throw new Error('Your signed-in account could not be found. Please sign in again.')
+      }
+
+      let accessToken: string
+      try {
+        const token = await instance.acquireTokenSilent({ ...tokenRequest, account })
+        accessToken = token.accessToken
+      } catch (tokenError) {
+        if (tokenError instanceof InteractionRequiredAuthError) {
+          void instance.acquireTokenRedirect({ ...tokenRequest, account })
+        }
+        throw new Error('Unable to get an access token for submissions. Please sign in again.', {
+          cause: tokenError,
+        })
+      }
+
+      const response = await fetch(`${API_BASE_URL}${path}`, {
+        headers: {
+          Accept: 'application/json',
+          Authorization: `Bearer ${accessToken}`,
+        },
+      })
+      if (!response.ok) {
+        const body = (await response.json().catch(() => null)) as ApiErrorBody | null
+        if (typeof body?.detail === 'string') throw new Error(body.detail)
+        if (typeof body?.detail?.message === 'string') throw new Error(body.detail.message)
+        throw new Error(`The request failed (${response.status}). Please try again.`)
+      }
+      return (await response.json()) as T
+    },
+    [accounts, instance],
+  )
+
+  useEffect(() => {
+    if (inProgress !== 'none') return
+
+    let cancelled = false
+    const loadSubmissions = async () => {
+      setIsLoadingSubmissions(true)
+      setSubmissionError(null)
+      try {
+        const result = await requestApi<SubmissionSummary[]>(SUBMISSIONS_PATH)
+        if (!Array.isArray(result)) {
+          throw new Error('The submissions API returned an unexpected response.')
+        }
+        if (!cancelled) setSubmissions(result)
+      } catch (error) {
+        if (!cancelled) {
+          setSubmissionError(error instanceof Error ? error.message : 'Unable to load submissions.')
+        }
+      } finally {
+        if (!cancelled) setIsLoadingSubmissions(false)
+      }
+    }
+
+    void loadSubmissions()
+    return () => {
+      cancelled = true
+    }
+  }, [inProgress, listRetry, requestApi])
+
+  useEffect(() => {
+    if (expandedRow === null || submissionDetails[expandedRow]) return
+
+    let cancelled = false
+    const submissionId = expandedRow
+    const loadSubmissionDetail = async () => {
+      setLoadingDetailId(submissionId)
+      setDetailError(null)
+      try {
+        const detail = await requestApi<SubmissionDetail>(`${SUBMISSIONS_PATH}/${submissionId}`)
+        if (!cancelled) {
+          setSubmissionDetails(current => ({ ...current, [submissionId]: detail }))
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setDetailError({
+            id: submissionId,
+            message: error instanceof Error ? error.message : 'Unable to load submission details.',
+          })
+        }
+      } finally {
+        if (!cancelled) setLoadingDetailId(null)
+      }
+    }
+
+    void loadSubmissionDetail()
+    return () => {
+      cancelled = true
+    }
+  }, [detailRetry, expandedRow, requestApi, submissionDetails])
+
+  const sortedAttempts = useMemo(
+    () => [...submissions].sort((a, b) => b.started_at.localeCompare(a.started_at)),
+    [submissions],
+  )
+
+  const trendPoints: TrendAttempt[] = useMemo(
+    () =>
+      sortedAttempts
+        .filter(hasTrendBands)
+        .map(attempt => ({
+          id: String(attempt.submission_id),
+          date: (attempt.submitted_at ?? attempt.started_at).slice(0, 10),
+          examType: attempt.exam_type === 'academic' ? 'Academic' : 'General',
+          overallScore: attempt.overall_band,
+          task1: {
+            score: attempt.task_1.overall_band,
+            criteria: trendCriteria(attempt.task_1.criteria),
+          },
+          task2: {
+            score: attempt.task_2.overall_band,
+            criteria: trendCriteria(attempt.task_2.criteria),
+          },
+        })),
+    [sortedAttempts],
+  )
+
+  const toggleAttemptRow = (rowId: number) => {
+    setExpandedRow(current => current === rowId ? null : rowId)
+  }
+
+  return {
+    detailError,
+    expandedRow,
+    isLoadingSubmissions,
+    loadingDetailId,
+    retrySubmissionDetail: () => setDetailRetry(value => value + 1),
+    retrySubmissions: () => setListRetry(value => value + 1),
+    sortedAttempts,
+    submissionDetails,
+    submissionError,
+    toggleAttemptRow,
+    trendPoints,
+  }
+}

@@ -1,20 +1,18 @@
 interface AdminDashboardProps {
   firstName: string
-  lastName: string
-  role: string
+  userID: number
 }
 
 function AdminDashboard({
   firstName,
-  lastName,
-  role,
+  userID,
 }: AdminDashboardProps) {
   return (
     <main>
       <h1>Admin Dashboard</h1>
 
       <p>
-        Logged in as {firstName} {lastName} - {role}
+        Logged in as {firstName} (ID: {userID})
       </p>
     </main>
   )
