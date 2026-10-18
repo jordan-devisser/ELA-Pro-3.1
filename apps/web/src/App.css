@@ -144,6 +144,18 @@ h1 {
   color: #6b7280;
   white-space: nowrap;
 }
+.exam-attempt-table td.band-score--excellent {
+  color: #059669;
+}
+.exam-attempt-table td.band-score--strong {
+  color: #2563eb;
+}
+.exam-attempt-table td.band-score--developing {
+  color: #d97706;
+}
+.exam-attempt-table td.band-score--needs-work {
+  color: #dc2626;
+}
 .exam-attempt-table .attempt-empty-state {
   padding: 28px 16px;
   color: #94a3b8;
