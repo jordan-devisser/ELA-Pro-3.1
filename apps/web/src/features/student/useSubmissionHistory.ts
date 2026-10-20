@@ -3,6 +3,7 @@ import { InteractionRequiredAuthError } from '@azure/msal-browser'
 import { useMsal } from '@azure/msal-react'
 import type { CriterionKey, TrendAttempt } from '../../components/ScoreTrend'
 import { tokenRequest } from '../../auth/msalConfig'
+import { MOCK_SUBMISSION_DETAILS, MOCK_SUBMISSION_SUMMARIES } from './submissionHistoryMock'
 
 type ExamType = 'academic' | 'general' | null
 export type SubmissionGradingState =
@@ -115,12 +116,17 @@ const trendCriteria = (criteria: Record<CriterionName, number>): Record<Criterio
   grammaticalRange: criteria.grammatical_range_accuracy,
 })
 
-export function useSubmissionHistory() {
+export function useSubmissionHistory({ mockData = false }: { mockData?: boolean } = {}) {
   const { instance, accounts, inProgress } = useMsal()
   const [expandedRow, setExpandedRow] = useState<number | null>(null)
-  const [submissions, setSubmissions] = useState<SubmissionSummary[]>([])
-  const [submissionDetails, setSubmissionDetails] = useState<Record<number, SubmissionDetail>>({})
-  const [isLoadingSubmissions, setIsLoadingSubmissions] = useState(true)
+  const useMockData = import.meta.env.DEV && mockData
+  const [submissions, setSubmissions] = useState<SubmissionSummary[]>(
+    useMockData ? MOCK_SUBMISSION_SUMMARIES : [],
+  )
+  const [submissionDetails, setSubmissionDetails] = useState<Record<number, SubmissionDetail>>(
+    useMockData ? MOCK_SUBMISSION_DETAILS : {},
+  )
+  const [isLoadingSubmissions, setIsLoadingSubmissions] = useState(!useMockData)
   const [submissionError, setSubmissionError] = useState<string | null>(null)
   const [loadingDetailId, setLoadingDetailId] = useState<number | null>(null)
   const [detailError, setDetailError] = useState<{ id: number; message: string } | null>(null)
@@ -165,7 +171,7 @@ export function useSubmissionHistory() {
   )
 
   useEffect(() => {
-    if (inProgress !== 'none') return
+    if (useMockData || inProgress !== 'none') return
 
     let cancelled = false
     const loadSubmissions = async () => {
@@ -190,10 +196,10 @@ export function useSubmissionHistory() {
     return () => {
       cancelled = true
     }
-  }, [inProgress, listRetry, requestApi])
+  }, [inProgress, listRetry, requestApi, useMockData])
 
   useEffect(() => {
-    if (expandedRow === null || submissionDetails[expandedRow]) return
+    if (useMockData || expandedRow === null || submissionDetails[expandedRow]) return
 
     let cancelled = false
     const submissionId = expandedRow
@@ -221,7 +227,7 @@ export function useSubmissionHistory() {
     return () => {
       cancelled = true
     }
-  }, [detailRetry, expandedRow, requestApi, submissionDetails])
+  }, [detailRetry, expandedRow, requestApi, submissionDetails, useMockData])
 
   const sortedAttempts = useMemo(
     () => [...submissions].sort((a, b) => b.started_at.localeCompare(a.started_at)),

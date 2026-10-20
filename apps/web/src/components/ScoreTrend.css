@@ -95,16 +95,16 @@
   border-radius: 50%;
 }
 
-.score-trend-chart-scroll {
+.score-trend-chart-container {
   width: 100%;
-  overflow-x: auto;
+  min-width: 0;
 }
 
 .score-trend-chart {
   display: block;
   width: 100%;
-  min-width: 620px;
-  height: auto;
+  max-width: 100%;
+  height: 310px;
 }
 
 .score-trend-axis-label {

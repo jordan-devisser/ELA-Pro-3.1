@@ -2,11 +2,16 @@ import { Fragment } from 'react'
 import { useNavigate } from 'react-router-dom'
 import WelcomeBanner from '../../components/WelcomeBanner'
 import ScoreTrend from '../../components/ScoreTrend'
-import { type SubmissionGradingState, useSubmissionHistory } from './useSubmissionHistory'
+import {
+  type SubmissionGradingState,
+  type TaskResult,
+  useSubmissionHistory,
+} from './useSubmissionHistory'
 
 interface StudentDashboardProps {
   firstName: string
   userID: number
+  mockSubmissionHistory?: boolean
 }
 
 // Keep the dashboard's labels and colors aligned with the grading states returned by the API.
@@ -34,6 +39,16 @@ const formatDate = (date: string | null) =>
 const formatLabel = (value: string) =>
   value.replaceAll('_', ' ').replace(/\b\w/g, character => character.toUpperCase())
 
+const formatTaskResultMeta = (result: TaskResult) => {
+  const gradedBy = result.grader_type === 'human'
+    ? result.reviewed_by
+      ? `Teacher Reviewed by ${result.reviewed_by.first_name} ${result.reviewed_by.last_name}`
+      : 'Teacher Reviewed'
+    : 'AI Graded'
+
+  return `${gradedBy} · ${formatDate(result.graded_at)}`
+}
+
 const gradingStatus = (state: SubmissionGradingState) => {
   switch (state) {
     case 'pending':
@@ -49,7 +64,11 @@ const gradingStatus = (state: SubmissionGradingState) => {
   }
 }
 
-function StudentDashboard({ firstName, userID }: StudentDashboardProps) {
+function StudentDashboard({
+  firstName,
+  userID,
+  mockSubmissionHistory = false,
+}: StudentDashboardProps) {
   const navigate = useNavigate()
   const accent = '#2563EB'
   const {
@@ -64,7 +83,7 @@ function StudentDashboard({ firstName, userID }: StudentDashboardProps) {
     submissionError,
     toggleAttemptRow,
     trendPoints,
-  } = useSubmissionHistory()
+  } = useSubmissionHistory({ mockData: mockSubmissionHistory })
   const requestReview = () => {
     window.alert('Requesting teacher review is not available yet.')
   }
@@ -75,6 +94,9 @@ function StudentDashboard({ firstName, userID }: StudentDashboardProps) {
 
       <div className="student-dashboard-header">
         <h2 className="past-submissions-heading">Past Submissions</h2>
+        {mockSubmissionHistory && import.meta.env.DEV && (
+          <span className="submission-preview-label">Sample data</span>
+        )}
         <button
           onClick={() => navigate('exam')}
           className="start-exam-button"
@@ -90,7 +112,7 @@ function StudentDashboard({ firstName, userID }: StudentDashboardProps) {
             <table className="exam-attempt-table">
               <thead>
                 <tr>
-                  {['Date', 'ID', 'Type', 'Task 1', 'Task 2', 'Overall', 'Status'].map(heading => (
+                  {['Date', 'Type', 'Task 1', 'Task 2', 'Overall', 'Status'].map(heading => (
                     <th key={heading} scope="col">{heading}</th>
                   ))}
                   <th scope="col" aria-label="Expand attempt" />
@@ -100,14 +122,14 @@ function StudentDashboard({ firstName, userID }: StudentDashboardProps) {
                 {/* Show loading, API errors, and empty history as distinct table states. */}
                 {isLoadingSubmissions && (
                   <tr>
-                    <td className="attempt-empty-state" colSpan={8} role="status">
+                    <td className="attempt-empty-state" colSpan={7} role="status">
                       Loading submissions...
                     </td>
                   </tr>
                 )}
                 {!isLoadingSubmissions && submissionError && (
                   <tr>
-                    <td className="attempt-empty-state" colSpan={8}>
+                    <td className="attempt-empty-state" colSpan={7}>
                       <p role="alert">{submissionError}</p>
                       <button type="button" onClick={retrySubmissions}>
                         Retry
@@ -117,7 +139,7 @@ function StudentDashboard({ firstName, userID }: StudentDashboardProps) {
                 )}
                 {!isLoadingSubmissions && !submissionError && sortedAttempts.length === 0 && (
                   <tr>
-                    <td className="attempt-empty-state" colSpan={8}>
+                    <td className="attempt-empty-state" colSpan={7}>
                       No historic submissions available.
                     </td>
                   </tr>
@@ -127,6 +149,7 @@ function StudentDashboard({ firstName, userID }: StudentDashboardProps) {
                   const detailsId = `${attempt.submission_id}-details`
                   const isLast = index === sortedAttempts.length - 1
                   const status = gradingStatus(attempt.grading_state)
+                  const canRequestReview = attempt.grading_state === 'ai_graded'
                   const detail = submissionDetails[attempt.submission_id]
                   const tasks = detail
                     ? [detail.task_1, detail.task_2]
@@ -149,7 +172,6 @@ function StudentDashboard({ firstName, userID }: StudentDashboardProps) {
                         aria-controls={detailsId}
                       >
                         <td>{formatDate(attempt.submitted_at ?? attempt.started_at)}</td>
-                        <td>{attempt.submission_id}</td>
                         <td>{attempt.exam_type ? formatLabel(attempt.exam_type) : '—'}</td>
                         <td className={`band-score ${typeof attempt.task_1.overall_band === 'number' ? bandScoreClass(attempt.task_1.overall_band) : ''}`}>
                           {formatBand(attempt.task_1.overall_band)}
@@ -172,7 +194,7 @@ function StudentDashboard({ firstName, userID }: StudentDashboardProps) {
                       </tr>
                       {isExpanded && (
                         <tr id={detailsId} className="attempt-details-row">
-                          <td colSpan={8}>
+                          <td colSpan={7}>
                             {/* The detail response includes each task's writing and latest grading result. */}
                             {loadingDetailId === attempt.submission_id && (
                               <p role="status">Loading submission details...</p>
@@ -230,9 +252,7 @@ function StudentDashboard({ firstName, userID }: StudentDashboardProps) {
                                             </span>
                                           </div>
                                           <p className="attempt-task-result-meta">
-                                            {formatLabel(task.result.grader_type)}
-                                            {task.result.reviewed_by && ` · Reviewed by ${task.result.reviewed_by.first_name} ${task.result.reviewed_by.last_name}`}
-                                            {` · Graded ${formatDate(task.result.graded_at)}`}
+                                            {formatTaskResultMeta(task.result)}
                                           </p>
                                           {task.result.feedback_summary && (
                                             <p className="attempt-task-result-feedback">{task.result.feedback_summary}</p>
@@ -271,15 +291,30 @@ function StudentDashboard({ firstName, userID }: StudentDashboardProps) {
                                   ))}
                                 </div>
                                 <div className="review-button-container">
-                                  <button
-                                    onClick={event => {
-                                      event.stopPropagation()
-                                      requestReview()
-                                    }}
-                                    className="review-button"
+                                  <span
+                                    className="review-button-tooltip"
+                                    tabIndex={0}
+                                    aria-describedby={`${attempt.submission_id}-review-tooltip`}
                                   >
-                                    Request Teacher Review
-                                  </button>
+                                    <button
+                                      type="button"
+                                      disabled={!canRequestReview}
+                                      onClick={event => {
+                                        event.stopPropagation()
+                                        requestReview()
+                                      }}
+                                      className={`review-button${canRequestReview ? '' : ' is-disabled'}`}
+                                    >
+                                      Request Teacher Review
+                                    </button>
+                                    <span
+                                      id={`${attempt.submission_id}-review-tooltip`}
+                                      className="review-button-tooltip-text"
+                                      role="tooltip"
+                                    >
+                                      Teacher reviews are only available on AI Feedback and can only be requested once.
+                                    </span>
+                                  </span>
                                 </div>
                               </>
                             )}
