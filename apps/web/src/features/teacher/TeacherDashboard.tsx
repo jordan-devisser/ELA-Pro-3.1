@@ -110,12 +110,15 @@ const submissions: TeacherSubmission[] = [
 ]
 
 const scoreClass = (score: number) =>
+  score >= 7.5 ? 'band-score--excellent' : score >= 6 ? 'band-score--developing' : 'band-score--needs-work'
+
+const teacherScoreClass = (score: number) =>
   score >= 7.5 ? 'teacher-score--high' : score >= 6 ? 'teacher-score--mid' : 'teacher-score--low'
 
 const statusClass: Record<SubmissionStatus, string> = {
-  'Feedback Received': 'teacher-status--feedback',
-  'Teacher Requested': 'teacher-status--requested',
-  'Teacher Validated': 'teacher-status--validated',
+  'Feedback Received': 'submission-status--feedback',
+  'Teacher Requested': 'submission-status--pending',
+  'Teacher Validated': 'submission-status--feedback',
 }
 
 const trendLabel: Record<StudentTrend, string> = {
@@ -153,14 +156,24 @@ function TeacherDashboard({ firstName, userID }: TeacherDashboardProps) {
       />
 
       <section className="teacher-stat-grid" aria-label="Teacher overview">
-        <article className="teacher-stat-card">
+        <button
+          type="button"
+          className="teacher-stat-card teacher-stat-card--actionable"
+          aria-label={`Show ${pendingReviews} disputed results needing review`}
+          onClick={() => {
+            setActiveTab('submissions')
+            setStudentFilter('All students')
+            setStatusFilter('Teacher Requested')
+            setExpandedSubmission(null)
+          }}
+        >
           <span className="teacher-stat-icon teacher-stat-icon--alert" aria-hidden="true">⚑</span>
           <div>
             <p className="teacher-stat-label">Disputed Results</p>
             <p className="teacher-stat-value">{pendingReviews}</p>
             <p className="teacher-stat-note">{pendingReviews > 0 ? 'Needs review' : 'None pending'}</p>
           </div>
-        </article>
+        </button>
         <article className="teacher-stat-card">
           <span className="teacher-stat-icon" aria-hidden="true">⚡</span>
           <div>
@@ -205,7 +218,7 @@ function TeacherDashboard({ firstName, userID }: TeacherDashboardProps) {
           id="teacher-panel-submissions"
           role="tabpanel"
           aria-labelledby="teacher-tab-submissions"
-          className="teacher-table-card"
+          className="teacher-table-card exam-attempts-card"
         >
           <div className="teacher-table-toolbar">
             <label>
@@ -224,61 +237,88 @@ function TeacherDashboard({ firstName, userID }: TeacherDashboardProps) {
             </label>
             <span className="teacher-results-count">{filteredSubmissions.length} results</span>
           </div>
-          <div className="teacher-table-scroll">
-            <table className="teacher-table">
+          <div className="exam-attempt-table-scroll">
+            <table className="exam-attempt-table">
               <thead>
                 <tr>
-                  {['Date', 'ID', 'Student', 'Type', 'Task 1', 'Task 2', 'Overall', 'Status', ''].map(label => (
+                  {['Date', 'Student', 'Type', 'Task 1', 'Task 2', 'Overall', 'Status', ''].map(label => (
                     <th key={label} scope="col">{label}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
-                {filteredSubmissions.map(submission => {
+                {filteredSubmissions.map((submission, index) => {
                   const overall = Math.round((submission.task1 * 0.33 + submission.task2 * 0.67) * 10) / 10
                   const expanded = expandedSubmission === submission.id
+                  const detailsId = `${submission.id}-details`
+                  const reviewMessage = submission.status === 'Teacher Requested'
+                    ? 'This submission has been flagged for teacher review.'
+                    : submission.status === 'Teacher Validated'
+                      ? 'This submission has been reviewed and validated.'
+                      : 'Automated feedback has been provided.'
                   return (
                     <Fragment key={submission.id}>
-                      <tr>
+                      <tr
+                        className={`attempt-row${expanded ? ' is-expanded' : ''}${index === filteredSubmissions.length - 1 && !expanded ? ' is-last' : ''}`}
+                        onClick={() => setExpandedSubmission(expanded ? null : submission.id)}
+                        onKeyDown={event => {
+                          if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault()
+                            setExpandedSubmission(expanded ? null : submission.id)
+                          }
+                        }}
+                        tabIndex={0}
+                        aria-expanded={expanded}
+                        aria-controls={detailsId}
+                      >
                         <td>{submission.date}</td>
-                        <td className="teacher-mono">{submission.id}</td>
-                        <td className="teacher-student-name">{submission.student}</td>
-                        <td><span className="teacher-type-badge">{submission.type}</span></td>
-                        <td className={`teacher-mono ${scoreClass(submission.task1)}`}>{submission.task1.toFixed(1)}</td>
-                        <td className={`teacher-mono ${scoreClass(submission.task2)}`}>{submission.task2.toFixed(1)}</td>
-                        <td className={`teacher-mono teacher-overall-score ${scoreClass(overall)}`}>{overall.toFixed(1)}</td>
-                        <td><span className={`teacher-status ${statusClass[submission.status]}`}>{submission.status}</span></td>
+                        <td>{submission.student}</td>
+                        <td>{submission.type}</td>
+                        <td className={`band-score ${scoreClass(submission.task1)}`}>{submission.task1.toFixed(1)}</td>
+                        <td className={`band-score ${scoreClass(submission.task2)}`}>{submission.task2.toFixed(1)}</td>
+                        <td className={`band-score ${scoreClass(overall)}`}>{overall.toFixed(1)}</td>
                         <td>
-                          <button
-                            type="button"
-                            className="teacher-expand-button"
-                            aria-expanded={expanded}
-                            aria-label={`${expanded ? 'Hide' : 'Show'} ${submission.student}'s submission details`}
-                            onClick={() => setExpandedSubmission(expanded ? null : submission.id)}
-                          >
-                            {expanded ? '▲' : '▼'}
-                          </button>
+                          <span className={`submission-status teacher-submission-status ${statusClass[submission.status]}`} role="status">
+                            {submission.status}
+                          </span>
                         </td>
+                        <td className="attempt-expand-indicator" aria-hidden="true">{expanded ? '▲' : '▼'}</td>
                       </tr>
                       {expanded && (
-                        <tr className="teacher-detail-row">
-                          <td colSpan={9}>
-                            <div className="teacher-submission-detail">
-                              <div>
-                                <p className="teacher-detail-label">Writing prompt</p>
-                                <p>{submission.prompt}</p>
-                              </div>
-                              <div>
-                                <p className="teacher-detail-label">Student response</p>
-                                <p>{submission.response}</p>
-                              </div>
-                              <p className="teacher-review-note">
-                                {submission.status === 'Teacher Requested'
-                                  ? 'This submission has been flagged for teacher review.'
-                                  : submission.status === 'Teacher Validated'
-                                    ? 'This submission has been reviewed and validated.'
-                                    : 'Automated feedback has been provided.'}
-                              </p>
+                        <tr id={detailsId} className="attempt-details-row">
+                          <td colSpan={8}>
+                            <div className="attempt-detail-content">
+                              <section className="attempt-task-details">
+                                <div className="attempt-task-heading">
+                                  <h3>Writing submission · {submission.type}</h3>
+                                  <span>
+                                    Overall score:{' '}
+                                    <strong className={`band-score ${scoreClass(overall)}`}>{overall.toFixed(1)}</strong>
+                                  </span>
+                                </div>
+                                <div className="attempt-task-writing-panel">
+                                  <div>
+                                    <h4>Writing prompt</h4>
+                                    <p>{submission.prompt}</p>
+                                  </div>
+                                  <div className="attempt-task-writing-response">
+                                    <h4>Student response</h4>
+                                    <p>{submission.response}</p>
+                                  </div>
+                                </div>
+                                <section className="attempt-task-result">
+                                  <div className="attempt-task-result-heading">
+                                    <h4>Review status</h4>
+                                    <span className={`submission-status teacher-submission-status ${statusClass[submission.status]}`} role="status">
+                                      {submission.status}
+                                    </span>
+                                  </div>
+                                  <p className="attempt-task-result-meta">
+                                    Task 1: {submission.task1.toFixed(1)} · Task 2: {submission.task2.toFixed(1)}
+                                  </p>
+                                  <p className="attempt-task-result-feedback">{reviewMessage}</p>
+                                </section>
+                              </section>
                             </div>
                           </td>
                         </tr>
@@ -288,7 +328,7 @@ function TeacherDashboard({ firstName, userID }: TeacherDashboardProps) {
                 })}
                 {filteredSubmissions.length === 0 && (
                   <tr>
-                    <td className="teacher-empty-state" colSpan={9}>No submissions match these filters.</td>
+                    <td className="attempt-empty-state" colSpan={8}>No submissions match these filters.</td>
                   </tr>
                 )}
               </tbody>
@@ -322,7 +362,7 @@ function TeacherDashboard({ firstName, userID }: TeacherDashboardProps) {
                       <tr>
                         <td className="teacher-student-name">{student.name}</td>
                         <td>{student.submissions}</td>
-                        <td className={scoreClass(student.averageBand)}>{student.averageBand.toFixed(1)}</td>
+                        <td className={teacherScoreClass(student.averageBand)}>{student.averageBand.toFixed(1)}</td>
                         <td>
                           <span className={`teacher-trend teacher-trend--${student.trend}`}>
                             {student.trend === 'up' ? '↑' : student.trend === 'down' ? '↓' : '→'} {trendLabel[student.trend]}
@@ -404,11 +444,11 @@ function TeacherDashboard({ firstName, userID }: TeacherDashboardProps) {
                   <span>{student.name.split(' ')[0]}</span>
                   <div className="teacher-progress-track">
                     <div
-                      className={scoreClass(student.averageBand)}
+                      className={teacherScoreClass(student.averageBand)}
                       style={{ width: `${(student.averageBand / 9) * 100}%` }}
                     />
                   </div>
-                  <strong className={scoreClass(student.averageBand)}>{student.averageBand.toFixed(1)}</strong>
+                  <strong className={teacherScoreClass(student.averageBand)}>{student.averageBand.toFixed(1)}</strong>
                 </div>
               ))}
             </div>
