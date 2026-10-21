@@ -18,7 +18,7 @@ class PreregisterUserRequest(BaseModel):
     last_name: Name
     role: PrivilegedUserRole
 
-class PregisterUserResponse(BaseModel):
+class PreregisterUserResponse(BaseModel):
     id: int
     email: EmailStr
     first_name: str
