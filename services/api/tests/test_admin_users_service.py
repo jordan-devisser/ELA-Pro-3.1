@@ -71,15 +71,14 @@ def make_integrity_error(constraint_name):
 
 
 @pytest.mark.parametrize(
-    ("requested_role", "database_role_name", "role_id"),
+    ("requested_role", "role_id"),
     [
-        ("teacher", "Teacher", 2),
-        ("admin", "Administrator", 3),
+        ("teacher", 2),
+        ("admin", 3),
     ],
 )
 def test_preregister_user_creates_requested_privileged_user(
     requested_role,
-    database_role_name,
     role_id,
 ):
     db = FakeDb([
@@ -113,8 +112,11 @@ def test_preregister_user_creates_requested_privileged_user(
     assert "teacher@example.com" in email_query_params.values()
 
     # Second query looks up the correct database role.
-    role_query_params = db.scalar_statements[1].compile().params
-    assert database_role_name in role_query_params.values()
+    role_statement = db.scalar_statements[1]
+    role_query = str(role_statement.compile())
+
+    assert role_id in role_statement.compile().params.values()
+    assert "WHERE user_roles.id" in role_query
 
     # The audit actor is configured before the insert.
     assert len(db.executed) == 1
@@ -149,15 +151,15 @@ def test_preregister_user_rejects_existing_email_before_writing():
 
 
 @pytest.mark.parametrize(
-    ("requested_role", "expected_database_name"),
+    ("requested_role", "expected_role_id"),
     [
-        ("teacher", "Teacher"),
-        ("admin", "Administrator"),
+        ("teacher", 2),
+        ("admin", 3),
     ],
 )
 def test_preregister_user_fails_when_database_role_is_missing(
     requested_role,
-    expected_database_name,
+    expected_role_id,
 ):
     db = FakeDb([
         None,  # No existing user
@@ -176,7 +178,7 @@ def test_preregister_user_fails_when_database_role_is_missing(
         == status.HTTP_500_INTERNAL_SERVER_ERROR
     )
     assert exc_info.value.detail == (
-        f"Database role name {expected_database_name} is not configured"
+        f"Database role ID {expected_role_id} is not configured"
     )
 
     assert db.executed == []

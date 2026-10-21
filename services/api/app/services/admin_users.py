@@ -9,9 +9,9 @@ from app.schemas.admin_users import (
     PrivilegedUserRole
 )
 
-ROLE_DATABASE_NAMES = {
-    PrivilegedUserRole.TEACHER: "Teacher",
-    PrivilegedUserRole.ADMIN: "Administrator"
+ROLE_DATABASE_IDS = {
+    PrivilegedUserRole.TEACHER: 2,
+    PrivilegedUserRole.ADMIN: 3
 }
 
 def preregister_user (
@@ -31,16 +31,16 @@ def preregister_user (
             detail="A user with this email already exists"
         )
 
-    database_role_name = ROLE_DATABASE_NAMES[request.role]
+    database_role_id = ROLE_DATABASE_IDS[request.role]
     role = db.scalar(
-        select(UserRoles).where(UserRoles.name == database_role_name)
+        select(UserRoles).where(UserRoles.id == database_role_id)
     )
 
     if role is None:
-        # TODO: Log this event, an attempt was made to create a user with an unknown role name
+        # TODO: Log this event, an attempt was made to create a user with an unknown role id
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Database role name " + str(database_role_name) + " is not configured"
+            detail="Database role ID " + str(database_role_id) + " is not configured"
         )
 
     user = Users(
