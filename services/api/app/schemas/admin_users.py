@@ -39,6 +39,15 @@ class PreregisterUserResponse(BaseModel):
     is_active: bool
     entra_identity_linked: Literal[False] = False
 
+class FetchedSubscriptionSummaryResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    started_at: datetime
+    ended_at: datetime | None
+    cancelled_at: datetime | None
+    status_name: str
+    is_active: bool
+
 class FetchedUserSummaryResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -52,3 +61,4 @@ class FetchedUserSummaryResponse(BaseModel):
     entra_identity_linked: bool
     created_at: datetime
     updated_at: datetime
+    subscription: FetchedSubscriptionSummaryResponse | None
