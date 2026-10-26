@@ -1,12 +1,22 @@
+from datetime import datetime, timezone
 from types import SimpleNamespace as NS
+from unittest.mock import MagicMock
 
 import pytest
 from fastapi import HTTPException, status
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
 
 from app.models.tables import Users
-from app.schemas.admin_users import PreregisterUserRequest
-from app.services.admin_users import preregister_user
+from app.schemas.admin_users import (
+    FetchedUserRole,
+    PreregisterUserRequest
+)
+from app.services.admin_users import (
+    FetchedUserSummary,
+    list_users_for_admin,
+    preregister_user
+)
 
 
 class FakeDb:
@@ -253,3 +263,128 @@ def test_preregister_user_hides_other_integrity_errors(
     assert db.commits == 1
     assert db.rollbacks == 1
     assert db.refreshed == []
+
+def test_list_users_for_admin_returns_all_users():
+    created_at = datetime(
+        2026, 1, 2, 3, 4, 5,
+        tzinfo=timezone.utc,
+    )
+    updated_at = datetime(
+        2026, 2, 3, 4, 5, 6,
+        tzinfo=timezone.utc,
+    )
+
+    rows = [
+        {
+            "id": 10,
+            "email": "student@example.com",
+            "first_name": "Ada",
+            "last_name": "Lovelace",
+            "role_id": 1,
+            "role_name": "Student",
+            "is_active": True,
+            "entra_identity_linked": True,
+            "created_at": created_at,
+            "updated_at": updated_at,
+        },
+        {
+            "id": 11,
+            "email": "teacher@example.com",
+            "first_name": "Grace",
+            "last_name": "Murray",
+            "role_id": 2,
+            "role_name": "Teacher",
+            "is_active": False,
+            "entra_identity_linked": False,
+            "created_at": created_at,
+            "updated_at": updated_at,
+        },
+    ]
+
+    result = MagicMock()
+    result.mappings.return_value.all.return_value = rows
+
+    db = MagicMock(spec=Session)
+    db.execute.return_value = result
+
+    users = list_users_for_admin(db=db)
+
+    assert users == [
+        FetchedUserSummary(
+            id=10,
+            email="student@example.com",
+            first_name="Ada",
+            last_name="Lovelace",
+            role_id=1,
+            role=FetchedUserRole.STUDENT,
+            is_active=True,
+            entra_identity_linked=True,
+            created_at=created_at,
+            updated_at=updated_at,
+        ),
+        FetchedUserSummary(
+            id=11,
+            email="teacher@example.com",
+            first_name="Grace",
+            last_name="Murray",
+            role_id=2,
+            role=FetchedUserRole.TEACHER,
+            is_active=False,
+            entra_identity_linked=False,
+            created_at=created_at,
+            updated_at=updated_at,
+        ),
+    ]
+
+    statement = db.execute.call_args.args[0]
+    sql = str(statement)
+
+    assert "EXISTS" in sql.upper()
+    assert (
+        "ORDER BY users.last_name ASC, "
+        "users.first_name ASC, users.id ASC"
+    ) in sql
+
+
+def test_list_users_for_admin_returns_empty_list():
+    result = MagicMock()
+    result.mappings.return_value.all.return_value = []
+
+    db = MagicMock(spec=Session)
+    db.execute.return_value = result
+
+    assert list_users_for_admin(db=db) == []
+
+
+def test_list_users_for_admin_rejects_unknown_database_role():
+    timestamp = datetime(
+        2026, 1, 2,
+        tzinfo=timezone.utc,
+    )
+
+    result = MagicMock()
+    result.mappings.return_value.all.return_value = [
+        {
+            "id": 12,
+            "email": "owner@example.com",
+            "first_name": "Unknown",
+            "last_name": "Role",
+            "role_id": 4,
+            "role_name": "Owner",
+            "is_active": True,
+            "entra_identity_linked": False,
+            "created_at": timestamp,
+            "updated_at": timestamp,
+        }
+    ]
+
+    db = MagicMock(spec=Session)
+    db.execute.return_value = result
+
+    with pytest.raises(HTTPException) as exc_info:
+        list_users_for_admin(db=db)
+
+    assert (
+        exc_info.value.status_code
+        == status.HTTP_500_INTERNAL_SERVER_ERROR
+    )

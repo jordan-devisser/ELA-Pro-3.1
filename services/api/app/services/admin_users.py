@@ -172,4 +172,4 @@ def list_users_for_admin(db: Session) -> list[FetchedUserSummary]:
             )
         )
 
-        return users
+    return users
