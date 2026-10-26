@@ -482,7 +482,7 @@ class ReviewRequests(Base):
         PrimaryKeyConstraint('id', name='review_requests_pkey'),
         Index('ix_review_requests_queue', 'assigned_to', 'requested_at', postgresql_where="((status)::text = 'pending'::text)"),
         Index('ix_review_requests_response', 'response_id', 'requested_at'),
-        Index('ux_review_requests_one_pending', 'response_id', postgresql_where="((status)::text = 'pending'::text)", unique=True)
+        Index('ux_review_requests_one_active', 'response_id', postgresql_where="((status)::text <> 'cancelled'::text)", unique=True)
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True, start=1, increment=1, minvalue=1, maxvalue=9223372036854775807, cycle=False, cache=1), primary_key=True, autoincrement=True)
