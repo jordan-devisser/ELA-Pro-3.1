@@ -221,6 +221,18 @@ function AppRoutes() {
             }
           />
           <Route
+            path="/__preview/admin"
+            element={
+              <>
+                <TopBanner homePath="/__preview/admin" />
+                <AdminDashboard
+                  firstName={currentUser?.first_name ?? 'Admin_Test'}
+                  userID={currentUser?.id ?? 1}
+                />
+              </>
+            }
+          />
+          <Route
             path="/__preview/account"
             element={
               <>
