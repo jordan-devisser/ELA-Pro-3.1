@@ -14,7 +14,7 @@ Name = Annotated[
     StringConstraints(strip_whitespace=True, min_length=1, max_length=50)
 ]
 
-class UserRole(StrEnum):
+class FetchedUserRole(StrEnum):
     STUDENT = "student"
     TEACHER = "teacher"
     ADMIN = "admin"
@@ -39,7 +39,7 @@ class PreregisterUserResponse(BaseModel):
     is_active: bool
     entra_identity_linked: Literal[False] = False
 
-class UserSummaryResponse(BaseModel):
+class FetchedUserSummaryResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
@@ -47,7 +47,7 @@ class UserSummaryResponse(BaseModel):
     first_name: str
     last_name: str
     role_id: int
-    role: UserRole
+    role: FetchedUserRole
     is_active: bool
     entra_identity_linked: bool
     created_at: datetime
