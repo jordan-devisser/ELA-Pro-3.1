@@ -10,6 +10,8 @@ from sqlalchemy.orm import Session
 import app.services.submission_results as svc
 from app.schemas.submission import ExamType
 from app.schemas.submission_results import SubmissionGradingState as ExamState, TaskGradingState as TaskState
+from app.schemas.review_requests import ReviewRequestStatus
+
 
 START = datetime(2026, 10, 1, tzinfo=timezone.utc)
 CRITERIA = {
@@ -174,6 +176,7 @@ def test_detail_returns_feedback_with_reviewer_names_and_sorted_annotations(db):
     db.scalars.side_effect = [
         rows([response(1), response(2, task_type_id=2, job_status="running")]),
         rows([result(1), result(1, revision=2, grader_type="human", reviewer=teacher, annotations=annotations)]),
+        rows([])
     ]
 
     detail = svc.get_submission_detail_for_student(db, student_id=42, submission_id=100)
@@ -199,7 +202,11 @@ def test_detail_returns_feedback_with_reviewer_names_and_sorted_annotations(db):
 
 def test_detail_ai_result_uses_task_response_name_for_task_2(db):
     db.scalar.return_value = submission(100)
-    db.scalars.side_effect = [rows([response(1), response(2, task_type_id=2)]), rows([result(1), result(2)])]
+    db.scalars.side_effect = [
+        rows([response(1), response(2, task_type_id=2)]),
+        rows([result(1), result(2)]),
+        rows([])
+    ]
 
     detail = svc.get_submission_detail_for_student(db, student_id=42, submission_id=100)
 
@@ -221,3 +228,20 @@ def test_detail_without_both_tasks_raises_unavailable(db):
 
     with pytest.raises(svc.SubmissionResultsUnavailableError):
         svc.get_submission_detail_for_student(db, student_id=42, submission_id=100)
+
+def test_detail_includes_active_review_request(db):
+    db.scalar.return_value = submission(100)
+    db.scalars.side_effect = [
+        rows([response(1), response(2, task_type_id=2)]),
+        rows([result(1), result(2)]),
+        rows([
+            NS(response_id=2, status="pending", requested_at=START, student_comment=None, closed_at=None),
+            NS(response_id=1, status="pending", requested_at=START, student_comment="Check my coherence", closed_at=None),
+        ]),
+    ]
+
+    detail = svc.get_submission_detail_for_student(db, student_id=42, submission_id=100)
+
+    assert detail.review_request.status == ReviewRequestStatus.pending
+    assert (detail.review_request.task_1.response_id, detail.review_request.task_1.student_comment) == (1, "Check my coherence")
+    assert detail.review_request.task_2.response_id == 2
