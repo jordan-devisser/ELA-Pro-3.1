@@ -2,11 +2,17 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from fastapi import HTTPException, status
-from sqlalchemy import select, text
+from sqlalchemy import and_, func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.models.tables import Users, UserRoles, UserIdentities
+from app.models.tables import (
+    SubscriptionStatuses,
+    Subscriptions,
+    UserIdentities,
+    UserRoles,
+    Users
+)
 from app.schemas.admin_users import (
     PreregisterUserRequest,
     PrivilegedUserRole,
@@ -27,6 +33,13 @@ ROLE_SLUGS_BY_DATABASE_NAME = {
 MICROSOFT_IDENTITY_PROVIDER = "microsoft"
 
 @dataclass(frozen=True)
+class FetchedSubscriptionSummary:
+    started_at: datetime
+    ended_at: datetime | None
+    cancelled_at: datetime | None
+    status_name: str
+
+@dataclass(frozen=True)
 class FetchedUserSummary:
     id: int
     email: str
@@ -38,6 +51,7 @@ class FetchedUserSummary:
     entra_identity_linked: bool
     created_at: datetime
     updated_at: datetime
+    subscription: FetchedSubscriptionSummary | None
 
 def preregister_user (
         db: Session,
@@ -120,6 +134,27 @@ def list_users_for_admin(db: Session) -> list[FetchedUserSummary]:
         ).exists()
     )
 
+    latest_subscriptions = (
+        select(
+            Subscriptions.user_id.label("subscription_user_id"),
+            Subscriptions.started_at.label("subscription_started_at"),
+            Subscriptions.ended_at.label("subscription_ended_at"),
+            Subscriptions.cancelled_at.label("subscription_cancelled_at"),
+            SubscriptionStatuses.name.label("subscription_status_name"),
+            func.row_number()
+            .over(
+                partition_by=Subscriptions.user_id,
+                order_by=(
+                    Subscriptions.started_at.desc(),
+                    Subscriptions.id.desc()
+                )
+            )
+            .label("subscription_rank")
+        )
+        .join()
+        .subquery()
+    )
+
     rows = (
         db.execute(
             select(
@@ -132,9 +167,20 @@ def list_users_for_admin(db: Session) -> list[FetchedUserSummary]:
                 Users.is_active,
                 entra_identity_exists.label("entra_identity_linked"),
                 Users.created_at,
-                Users.updated_at
+                Users.updated_at,
+                latest_subscriptions.c.subscription_started_at,
+                latest_subscriptions.c.subscription_ended_at,
+                latest_subscriptions.c.subscription_cancelled_at,
+                latest_subscriptions.c.subscription_status_name
             )
             .join(UserRoles, UserRoles.id == Users.role_id)
+            .outerjoin(
+                latest_subscriptions,
+                and_(
+                    latest_subscriptions.c.subscription_user_id == Users.id,
+                    latest_subscriptions.c.subscription_rank == 1
+                )
+            )
             .order_by(
                 Users.last_name.asc(),
                 Users.first_name.asc(),
@@ -157,6 +203,19 @@ def list_users_for_admin(db: Session) -> list[FetchedUserSummary]:
                 detail="A user has an unsupported role configuration"
             )
 
+        subscription = None
+
+        if (
+            role is FetchedUserRole.STUDENT
+            and row["subscription_started_at"] is not None
+        ):
+            subscription = FetchedSubscriptionSummary(
+                started_at=row["subscription_started_at"],
+                ended_at=row["subscription_ended_at"],
+                cancelled_at=row["subscription_cancelled_at"],
+                status_name=row["subscription_status_name"]
+            )
+
         users.append(
             FetchedUserSummary(
                 id=row["id"],
@@ -168,7 +227,8 @@ def list_users_for_admin(db: Session) -> list[FetchedUserSummary]:
                 is_active=row["is_active"],
                 entra_identity_linked=row["entra_identity_linked"],
                 created_at=row["created_at"],
-                updated_at=row["updated_at"]
+                updated_at=row["updated_at"],
+                subscription=subscription
             )
         )
 

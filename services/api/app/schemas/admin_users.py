@@ -46,7 +46,6 @@ class FetchedSubscriptionSummaryResponse(BaseModel):
     ended_at: datetime | None
     cancelled_at: datetime | None
     status_name: str
-    is_active: bool
 
 class FetchedUserSummaryResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
