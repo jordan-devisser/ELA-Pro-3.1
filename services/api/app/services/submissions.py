@@ -178,7 +178,7 @@ def begin_submission_for_student(
     db.add(submission)
     db.flush()
 
-        draft_saved_at = datetime.now(timezone.utc)
+    draft_saved_at = datetime.now(timezone.utc)
 
     draft_1 = SubmissionDrafts(
         submission_id=submission.id,
