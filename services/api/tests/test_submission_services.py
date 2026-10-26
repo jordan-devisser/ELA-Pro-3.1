@@ -67,7 +67,6 @@ def state(monkeypatch):
             task_id=task.id,
             draft_text="Saved answer",
             word_count=2,
-            client_saved_at=START,
             server_saved_at=START,
         )
         for task in tasks
@@ -379,7 +378,6 @@ def test_autosave_updates_only_requested_draft_before_deadline(state):
     ) == (100, 11, 3)
     assert result.server_saved_at == state.now
     assert state.drafts[0].draft_text == "A newer answer"
-    assert state.drafts[0].client_saved_at == state.now
     assert state.drafts[1].draft_text == "Saved answer"
     assert state.drafts[1].server_saved_at == START
 
