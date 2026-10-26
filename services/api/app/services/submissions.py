@@ -23,8 +23,7 @@ record an ends_at time in UTC in case the client application wants to use it.
 
 5) Create a row in the submission table, with an empty submitted_at time (i.e., an "open" exam) and add+flush this row so that we can get the generated ID for this row.
 
-6) Use the ID from the submission table row in order to create a submission_drafts row for EACH task. Note that this file gives a dummy value to client_saved_at, which is
-a field we will be removing.
+6) Use the ID from the submission table row in order to create a submission_drafts row for EACH task.
 
 7) Return a PreparedSubmission object containing 2x PreparedSubmissionTasks. This gets returned to the caller, and it is the caller (the API route handler) who will
 finally commit this whole transaction, or roll it back if there are any errors in the process. The caller will then convert the PreparedSubmission object into a
@@ -179,14 +178,13 @@ def begin_submission_for_student(
     db.add(submission)
     db.flush()
 
-    draft_saved_at = datetime.now(timezone.utc)
+        draft_saved_at = datetime.now(timezone.utc)
 
     draft_1 = SubmissionDrafts(
         submission_id=submission.id,
         task_id=task_1.id,
         draft_text="",
         word_count=0,
-        client_saved_at=draft_saved_at, # Placeholder, this column will be removed
         server_saved_at=draft_saved_at
     )
     draft_2 = SubmissionDrafts(
@@ -194,7 +192,6 @@ def begin_submission_for_student(
         task_id=task_2.id,
         draft_text="",
         word_count=0,
-        client_saved_at=draft_saved_at,
         server_saved_at=draft_saved_at
     )
     db.add_all([draft_1, draft_2])
@@ -395,7 +392,6 @@ def autosave_submission_draft_for_student(
 
     draft.draft_text = draft_text
     draft.word_count = _count_words(draft_text)
-    draft.client_saved_at = saved_at
     draft.server_saved_at = saved_at
     db.flush()
 
@@ -503,7 +499,6 @@ def _finalize_submission(
             draft_text = final_drafts_by_task_id[draft.task_id]
             draft.draft_text = draft_text
             draft.word_count = _count_words(draft_text)
-            draft.client_saved_at = now
             draft.server_saved_at = now
 
         db.flush()
