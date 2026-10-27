@@ -11,7 +11,6 @@ import {
 interface StudentDashboardProps {
   firstName: string
   userID: number
-  mockSubmissionHistory?: boolean
 }
 
 // Keep the dashboard's labels and colors aligned with the grading states returned by the API.
@@ -67,7 +66,6 @@ const gradingStatus = (state: SubmissionGradingState) => {
 function StudentDashboard({
   firstName,
   userID,
-  mockSubmissionHistory = false,
 }: StudentDashboardProps) {
   const navigate = useNavigate()
   const accent = '#2563EB'
@@ -83,7 +81,7 @@ function StudentDashboard({
     submissionError,
     toggleAttemptRow,
     trendPoints,
-  } = useSubmissionHistory({ mockData: mockSubmissionHistory })
+  } = useSubmissionHistory()
   const requestReview = () => {
     window.alert('Requesting teacher review is not available yet.')
   }
@@ -94,9 +92,6 @@ function StudentDashboard({
 
       <div className="student-dashboard-header">
         <h2 className="past-submissions-heading">Past Submissions</h2>
-        {mockSubmissionHistory && import.meta.env.DEV && (
-          <span className="submission-preview-label">Sample data</span>
-        )}
         <button
           onClick={() => navigate('exam')}
           className="start-exam-button"

@@ -203,7 +203,6 @@ function AppRoutes() {
                 <StudentDashboard
                   firstName={currentUser?.first_name ?? 'Student_Test'}
                   userID={currentUser?.id ?? 1}
-                  mockSubmissionHistory
                 />
               </>
             }
