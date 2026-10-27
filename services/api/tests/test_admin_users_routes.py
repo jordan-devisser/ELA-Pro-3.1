@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from types import SimpleNamespace as NS
 from unittest.mock import MagicMock, Mock
 
@@ -10,7 +11,14 @@ import app.api.routes.admin_users as routes
 import app.main as main
 from app.core.auth import get_current_user
 from app.db.session import get_db
-from app.schemas.admin_users import PreregisterUserRequest
+from app.schemas.admin_users import (
+    FetchedUserSummaryResponse,
+    PreregisterUserRequest
+)
+from app.services.admin_users import (
+    FetchedSubscriptionSummary,
+    FetchedUserSummary
+)
 
 
 BASE_URL = "/api/v1/admin/users"
@@ -224,3 +232,164 @@ def test_preregister_endpoint_preserves_service_http_error(
     assert response.json() == {
         "detail": "A user with this email already exists"
     }
+
+def test_list_users_endpoint_returns_all_users(
+    api,
+    monkeypatch,
+):
+    timestamp = datetime(
+        2026,
+        1,
+        2,
+        3,
+        4,
+        5,
+        tzinfo=timezone.utc,
+    )
+
+    student = FetchedUserSummary(
+        id=123,
+        email="student@example.com",
+        first_name="Ada",
+        last_name="Lovelace",
+        role_id=1,
+        role="student",
+        is_active=True,
+        entra_identity_linked=True,
+        created_at=timestamp,
+        updated_at=timestamp,
+        subscription=FetchedSubscriptionSummary(
+            started_at=timestamp,
+            ended_at=None,
+            cancelled_at=None,
+            status_name="Active",
+        ),
+    )
+
+    teacher = FetchedUserSummary(
+        id=124,
+        email="teacher@example.com",
+        first_name="Grace",
+        last_name="Hopper",
+        role_id=2,
+        role="teacher",
+        is_active=True,
+        entra_identity_linked=False,
+        created_at=timestamp,
+        updated_at=timestamp,
+        subscription=None,
+    )
+
+    service = Mock(
+        return_value=[student, teacher]
+    )
+    monkeypatch.setattr(
+        routes,
+        "list_users_for_admin",
+        service,
+    )
+
+    response = api.client.get(BASE_URL)
+
+    assert response.status_code == status.HTTP_200_OK
+
+    assert response.json() == [
+        {
+            "id": 123,
+            "email": "student@example.com",
+            "first_name": "Ada",
+            "last_name": "Lovelace",
+            "role_id": 1,
+            "role": "student",
+            "is_active": True,
+            "entra_identity_linked": True,
+            "created_at": "2026-01-02T03:04:05Z",
+            "updated_at": "2026-01-02T03:04:05Z",
+            "subscription": {
+                "started_at": (
+                    "2026-01-02T03:04:05Z"
+                ),
+                "ended_at": None,
+                "cancelled_at": None,
+                "status_name": "Active",
+            },
+        },
+        {
+            "id": 124,
+            "email": "teacher@example.com",
+            "first_name": "Grace",
+            "last_name": "Hopper",
+            "role_id": 2,
+            "role": "teacher",
+            "is_active": True,
+            "entra_identity_linked": False,
+            "created_at": "2026-01-02T03:04:05Z",
+            "updated_at": "2026-01-02T03:04:05Z",
+            "subscription": None,
+        },
+    ]
+
+    service.assert_called_once_with(db=api.db)
+
+def test_list_users_endpoint_returns_empty_array(
+    api,
+    monkeypatch,
+):
+    service = Mock(return_value=[])
+    monkeypatch.setattr(
+        routes,
+        "list_users_for_admin",
+        service,
+    )
+
+    response = api.client.get(BASE_URL)
+
+    assert response.status_code == status.HTTP_200_OK
+    assert response.json() == []
+    service.assert_called_once_with(db=api.db)
+
+
+@pytest.mark.parametrize(
+    "actual_role",
+    ["student", "teacher"],
+)
+def test_list_users_endpoint_requires_admin_role(
+    api,
+    monkeypatch,
+    actual_role,
+):
+    service = Mock()
+    monkeypatch.setattr(
+        routes,
+        "list_users_for_admin",
+        service,
+    )
+    api.current.to_response.return_value = NS(
+        role=actual_role,
+    )
+
+    response = api.client.get(BASE_URL)
+
+    assert response.status_code == status.HTTP_403_FORBIDDEN
+    service.assert_not_called()
+
+
+def test_list_users_endpoint_requires_authentication(
+    api,
+    monkeypatch,
+):
+    service = Mock()
+    monkeypatch.setattr(
+        routes,
+        "list_users_for_admin",
+        service,
+    )
+
+    # Restore the real bearer-token dependency.
+    main.app.dependency_overrides.pop(get_current_user)
+
+    response = api.client.get(BASE_URL)
+
+    assert response.status_code == status.HTTP_401_UNAUTHORIZED
+    assert response.headers["www-authenticate"] == "Bearer"
+    service.assert_not_called()

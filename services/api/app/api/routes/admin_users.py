@@ -5,11 +5,30 @@ from app.core.auth import AuthenticatedUser, require_role
 from app.db.session import get_db
 from app.schemas.admin_users import (
     PreregisterUserRequest,
-    PreregisterUserResponse
+    PreregisterUserResponse,
+    FetchedUserSummaryResponse
 )
-from app.services.admin_users import preregister_user
+from app.services.admin_users import (
+    preregister_user,
+    list_users_for_admin
+)
 
 router = APIRouter(prefix="/admin/users", tags=["admin"])
+
+@router.get(
+        "",
+        response_model=list[FetchedUserSummaryResponse]
+)
+def list_admin_users(
+    current: AuthenticatedUser = Depends(require_role("admin")),
+    db: Session = Depends(get_db)
+) -> list[FetchedUserSummaryResponse]:
+    users = list_users_for_admin(db=db)
+
+    return [
+        FetchedUserSummaryResponse.model_validate(user)
+        for user in users
+    ]
 
 @router.post(
     "",
