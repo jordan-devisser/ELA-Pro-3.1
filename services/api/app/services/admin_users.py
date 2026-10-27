@@ -151,7 +151,10 @@ def list_users_for_admin(db: Session) -> list[FetchedUserSummary]:
             )
             .label("subscription_rank")
         )
-        .join()
+        .join(
+            SubscriptionStatuses,
+            SubscriptionStatuses.id == Subscriptions.status_id
+        )
         .subquery()
     )
 

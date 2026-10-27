@@ -15,7 +15,10 @@ from app.schemas.admin_users import (
     FetchedUserSummaryResponse,
     PreregisterUserRequest
 )
-from app.services.admin_users import FetchedUserSummary
+from app.services.admin_users import (
+    FetchedSubscriptionSummary,
+    FetchedUserSummary
+)
 
 
 BASE_URL = "/api/v1/admin/users"
@@ -235,11 +238,16 @@ def test_list_users_endpoint_returns_all_users(
     monkeypatch,
 ):
     timestamp = datetime(
-        2026, 1, 2, 3, 4, 5,
+        2026,
+        1,
+        2,
+        3,
+        4,
+        5,
         tzinfo=timezone.utc,
     )
 
-    user = FetchedUserSummary(
+    student = FetchedUserSummary(
         id=123,
         email="student@example.com",
         first_name="Ada",
@@ -250,9 +258,31 @@ def test_list_users_endpoint_returns_all_users(
         entra_identity_linked=True,
         created_at=timestamp,
         updated_at=timestamp,
+        subscription=FetchedSubscriptionSummary(
+            started_at=timestamp,
+            ended_at=None,
+            cancelled_at=None,
+            status_name="Active",
+        ),
     )
 
-    service = Mock(return_value=[user])
+    teacher = FetchedUserSummary(
+        id=124,
+        email="teacher@example.com",
+        first_name="Grace",
+        last_name="Hopper",
+        role_id=2,
+        role="teacher",
+        is_active=True,
+        entra_identity_linked=False,
+        created_at=timestamp,
+        updated_at=timestamp,
+        subscription=None,
+    )
+
+    service = Mock(
+        return_value=[student, teacher]
+    )
     monkeypatch.setattr(
         routes,
         "list_users_for_admin",
@@ -262,14 +292,44 @@ def test_list_users_endpoint_returns_all_users(
     response = api.client.get(BASE_URL)
 
     assert response.status_code == status.HTTP_200_OK
+
     assert response.json() == [
-        FetchedUserSummaryResponse
-        .model_validate(user)
-        .model_dump(mode="json")
+        {
+            "id": 123,
+            "email": "student@example.com",
+            "first_name": "Ada",
+            "last_name": "Lovelace",
+            "role_id": 1,
+            "role": "student",
+            "is_active": True,
+            "entra_identity_linked": True,
+            "created_at": "2026-01-02T03:04:05Z",
+            "updated_at": "2026-01-02T03:04:05Z",
+            "subscription": {
+                "started_at": (
+                    "2026-01-02T03:04:05Z"
+                ),
+                "ended_at": None,
+                "cancelled_at": None,
+                "status_name": "Active",
+            },
+        },
+        {
+            "id": 124,
+            "email": "teacher@example.com",
+            "first_name": "Grace",
+            "last_name": "Hopper",
+            "role_id": 2,
+            "role": "teacher",
+            "is_active": True,
+            "entra_identity_linked": False,
+            "created_at": "2026-01-02T03:04:05Z",
+            "updated_at": "2026-01-02T03:04:05Z",
+            "subscription": None,
+        },
     ]
 
     service.assert_called_once_with(db=api.db)
-
 
 def test_list_users_endpoint_returns_empty_array(
     api,
