@@ -118,6 +118,56 @@ def get_user_for_admin(db: Session, user_id: int) -> FetchedUserSummaryResponse:
 
     return _user_summary_from_row(row)
 
+def list_user_subscriptions_for_admin(db: Session, user_id: int) -> list[FetchedSubscriptionSummaryResponse]:
+    user_exists = db.scalar(
+        select(Users.id).where(Users.id == user_id)
+    )
+
+    if user_exists is None:
+        raise _not_found("User not found")
+
+    rows = db.execute(
+        select(
+            Subscriptions,
+            SubscriptionPlans.name.label("plan_name")
+        )
+        .join(
+            SubscriptionPlans,
+            SubscriptionPlans.id == Subscriptions.plan_id
+        )
+        .where(Subscriptions.user_id == user_id)
+        .order_by(
+            Subscriptions.started_at.desc(),
+            Subscriptions.id.desc()
+        )
+    ).all()
+
+    responses = []
+
+    for subscription, plan_name in rows:
+        try:
+            subscription_status = SubscriptionStatusEnum.from_database_id(subscription.status_id)
+        except ValueError as exc:
+            # TODO: Tried to summarise a subscription with an unrecognised status
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="The subscription has an unrecognised status"
+            ) from exc
+
+        responses.append(
+            FetchedSubscriptionSummaryResponse(
+                id=subscription.id,
+                plan_id=subscription.plan_id,
+                plan_name=plan_name,
+                started_at=subscription.started_at,
+                ended_at=subscription.ended_at,
+                cancelled_at=subscription.cancelled_at,
+                status_name=subscription_status
+            )
+        )
+
+    return responses
+
 def _not_found(detail: str) -> HTTPException:
     return HTTPException(
         status_code=status.HTTP_404_NOT_FOUND,
@@ -374,4 +424,40 @@ def _user_summary_from_row(row: Mapping[str, Any]) -> FetchedUserSummaryResponse
         created_at=row["created_at"],
         updated_at=row["updated_at"],
         subscription=subscription
+    )
+
+def _subscription_response(
+        db: Session,
+        subscription: Subscriptions
+) -> FetchedSubscriptionSummaryResponse:
+    plan_name = db.scalar(
+        select(SubscriptionPlans.name).where(
+            SubscriptionPlans.id == subscription.plan_id
+        )
+    )
+
+    if plan_name is None:
+        # TODO: Log this event, a subscription could not be found for a given plan_id
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="The subscription plan was not recognised"
+        )
+
+    try:
+        subscription_status = SubscriptionStatusEnum.from_database_id(subscription.status_id)
+    except ValueError as exc:
+        # TODO: Log this event, did not recognise the status of a subscription
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="The subscription status was not recognised"
+        ) from exc
+
+    return FetchedSubscriptionSummaryResponse(
+        id=subscription.id,
+        plan_id=subscription.plan_id,
+        plan_name=plan_name,
+        started_at=subscription.started_at,
+        ended_at=subscription.ended_at,
+        cancelled_at=subscription.cancelled_at,
+        status_name=subscription_status
     )
