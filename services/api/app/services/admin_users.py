@@ -89,7 +89,7 @@ def list_users_for_admin(db: Session) -> list[FetchedUserSummaryResponse]:
         db.execute(
             _user_summary_statement()
             .order_by(
-                Users.las_name.asc(),
+                Users.last_name.asc(),
                 Users.first_name.asc(),
                 Users.id.asc()
             )
@@ -344,7 +344,7 @@ def cancel_subscription(
     if subscription.status_id == SubscriptionStatusEnum.CANCELLED.database_id:
         return _subscription_response(db, subscription)
 
-    if subscription.status_id == SubscriptionStatusEnum.ACTIVE.database_id:
+    if subscription.status_id != SubscriptionStatusEnum.ACTIVE.database_id:
         raise _conflict("Only an active subscription can be force-cancelled")
 
     _cancel_subscription_row(subscription, cancelled_at=now or datetime.now(timezone.utc))
@@ -570,7 +570,7 @@ def _cancel_subscription_row(
         *,
         cancelled_at: datetime
 ) -> None:
-    subscription_status_id = SubscriptionStatusEnum.CANCELLED.database_id
+    subscription.status_id = SubscriptionStatusEnum.CANCELLED.database_id
     subscription.cancelled_at = cancelled_at
 
     # Ensure that ended_at > started_at per DB constraint
