@@ -16,6 +16,7 @@ from app.schemas.submission import (
     ExamType,
     SubmissionFinalizationReason as Reason,
 )
+from app.schemas.me import UserRoleEnum
 
 NOW = datetime(2026, 10, 15, tzinfo=timezone.utc)
 BASE = "/api/v1/student/me/submissions"
@@ -99,8 +100,10 @@ CASES = [
 def api(monkeypatch):
     db = MagicMock(spec=Session)
     current = Mock()
-    current.user = NS(id=42)
-    current.to_response.return_value = NS(role="student")
+    current.user = NS(
+        id=42,
+        role_id=UserRoleEnum.STUDENT.database_id,
+    )
 
     overrides = main.app.dependency_overrides.copy()
     main.app.dependency_overrides.clear()
@@ -267,11 +270,14 @@ def test_mutations_rollback_on_unexpected_failure(
 
 
 @pytest.mark.parametrize("index", range(5))
-@pytest.mark.parametrize("role", ["teacher", "admin"])
+@pytest.mark.parametrize(
+    "role",
+    [UserRoleEnum.TEACHER, UserRoleEnum.ADMIN],
+)
 def test_all_submission_endpoints_require_student(
     api, monkeypatch, index, role,
 ):
-    api.current.to_response.return_value = NS(role=role)
+    api.current.user.role_id = role.database_id
     service = Mock()
     monkeypatch.setattr(routes, CASES[index][3], service)
 

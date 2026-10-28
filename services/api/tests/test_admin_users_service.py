@@ -9,12 +9,12 @@ from sqlalchemy.orm import Session
 
 from app.models.tables import Users
 from app.schemas.admin_users import (
-    FetchedUserRole,
+    FetchedSubscriptionSummaryResponse,
+    FetchedUserSummaryResponse,
     PreregisterUserRequest
 )
+from app.schemas.me import SubscriptionStatusEnum, UserRoleEnum
 from app.services.admin_users import (
-    FetchedSubscriptionSummary,
-    FetchedUserSummary,
     list_users_for_admin,
     preregister_user
 )
@@ -189,7 +189,7 @@ def test_preregister_user_fails_when_database_role_is_missing(
         == status.HTTP_500_INTERNAL_SERVER_ERROR
     )
     assert exc_info.value.detail == (
-        f"Database role ID {expected_role_id} is not configured"
+        f"Database role ID not configured: {expected_role_id}"
     )
 
     assert db.executed == []
@@ -303,6 +303,10 @@ def test_list_users_for_admin_returns_all_users():
             "entra_identity_linked": True,
             "created_at": created_at,
             "updated_at": updated_at,
+            "subscription_id": 1,
+            "subscription_plan_id": 1,
+            "subscription_plan_name": "Free",
+            "subscription_status_id": 1,
             "subscription_started_at": (
                 subscription_started_at
             ),
@@ -321,6 +325,7 @@ def test_list_users_for_admin_returns_all_users():
             "entra_identity_linked": False,
             "created_at": created_at,
             "updated_at": updated_at,
+            "subscription_id": None,
             "subscription_started_at": None,
             "subscription_ended_at": None,
             "subscription_cancelled_at": None,
@@ -337,31 +342,34 @@ def test_list_users_for_admin_returns_all_users():
     users = list_users_for_admin(db=db)
 
     assert users == [
-        FetchedUserSummary(
+        FetchedUserSummaryResponse(
             id=10,
             email="student@example.com",
             first_name="Ada",
             last_name="Lovelace",
             role_id=1,
-            role=FetchedUserRole.STUDENT,
+            role=UserRoleEnum.STUDENT,
             is_active=True,
             entra_identity_linked=True,
             created_at=created_at,
             updated_at=updated_at,
-            subscription=FetchedSubscriptionSummary(
+            subscription=FetchedSubscriptionSummaryResponse(
+                id=1,
+                plan_id=1,
+                plan_name="Free",
                 started_at=subscription_started_at,
                 ended_at=None,
                 cancelled_at=None,
-                status_name="Active",
+                status_name=SubscriptionStatusEnum.ACTIVE,
             ),
         ),
-        FetchedUserSummary(
+        FetchedUserSummaryResponse(
             id=11,
             email="teacher@example.com",
             first_name="Grace",
             last_name="Hopper",
             role_id=2,
-            role=FetchedUserRole.TEACHER,
+            role=UserRoleEnum.TEACHER,
             is_active=False,
             entra_identity_linked=False,
             created_at=created_at,
@@ -448,6 +456,7 @@ def test_list_users_for_admin_returns_none_when_student_has_no_subscription():
             "entra_identity_linked": False,
             "created_at": timestamp,
             "updated_at": timestamp,
+            "subscription_id": None,
             "subscription_started_at": None,
             "subscription_ended_at": None,
             "subscription_cancelled_at": None,
@@ -461,13 +470,13 @@ def test_list_users_for_admin_returns_none_when_student_has_no_subscription():
     users = list_users_for_admin(db=db)
 
     assert users == [
-        FetchedUserSummary(
+        FetchedUserSummaryResponse(
             id=12,
             email="student@example.com",
             first_name="Ada",
             last_name="Lovelace",
             role_id=1,
-            role=FetchedUserRole.STUDENT,
+            role=UserRoleEnum.STUDENT,
             is_active=True,
             entra_identity_linked=False,
             created_at=timestamp,
@@ -500,6 +509,10 @@ def test_list_users_for_admin_ignores_subscription_for_non_student():
             "entra_identity_linked": False,
             "created_at": timestamp,
             "updated_at": timestamp,
+            "subscription_id": 99,
+            "subscription_plan_id": 2,
+            "subscription_plan_name": "Starter",
+            "subscription_status_id": 1,
             "subscription_started_at": timestamp,
             "subscription_ended_at": None,
             "subscription_cancelled_at": None,
@@ -512,5 +525,13 @@ def test_list_users_for_admin_ignores_subscription_for_non_student():
 
     users = list_users_for_admin(db=db)
 
-    assert users[0].role is FetchedUserRole.TEACHER
-    assert users[0].subscription is None
+    assert users[0].role is UserRoleEnum.TEACHER
+    assert users[0].subscription == FetchedSubscriptionSummaryResponse(
+        id=99,
+        plan_id=2,
+        plan_name="Starter",
+        started_at=timestamp,
+        ended_at=None,
+        cancelled_at=None,
+        status_name=SubscriptionStatusEnum.ACTIVE,
+    )

@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 
 from app.core.auth import AuthenticatedUser, require_role
 from app.db.session import get_db
+from app.schemas.me import UserRoleEnum
 from app.schemas.submission import (
     SubmissionTaskDraftResponse,
     SubmissionBeginRequest,
@@ -42,7 +43,7 @@ router = APIRouter(prefix="/student/me/submissions", tags=["student"])
 
 @router.get("/current", response_model=SubmissionExamResponse)
 def get_current_submission(
-    current: AuthenticatedUser = Depends(require_role("student")),
+    current: AuthenticatedUser = Depends(require_role(UserRoleEnum.STUDENT)),
     db: Session = Depends(get_db)
 ) -> SubmissionExamResponse:
     try:
@@ -81,7 +82,7 @@ def get_current_submission(
 def get_submission_draft(
     submission_id: int,
     task_id: int,
-    current: AuthenticatedUser = Depends(require_role("student")),
+    current: AuthenticatedUser = Depends(require_role(UserRoleEnum.STUDENT)),
     db: Session = Depends(get_db)
 ) -> SubmissionTaskDraftResponse:
     try:
@@ -102,7 +103,7 @@ def get_submission_draft(
 @router.post("", response_model=SubmissionExamResponse, status_code=status.HTTP_201_CREATED)
 def begin_submission(
     payload: SubmissionBeginRequest,
-    current: AuthenticatedUser = Depends(require_role("student")),
+    current: AuthenticatedUser = Depends(require_role(UserRoleEnum.STUDENT)),
     db: Session = Depends(get_db)
 ) -> SubmissionExamResponse:
     try:
@@ -151,7 +152,7 @@ def autosave_submission_draft(
     submission_id: int,
     task_id: int,
     payload: SubmissionDraftAutosaveRequest,
-    current: AuthenticatedUser = Depends(require_role("student")),
+    current: AuthenticatedUser = Depends(require_role(UserRoleEnum.STUDENT)),
     db: Session = Depends(get_db)
 ) -> SubmissionDraftAutosaveResponse:
     try:
@@ -225,7 +226,7 @@ def autosave_submission_draft(
 def submit_submission(
     submission_id: int,
     payload: SubmissionSubmitRequest,
-    current: AuthenticatedUser = Depends(require_role("student")),
+    current: AuthenticatedUser = Depends(require_role(UserRoleEnum.STUDENT)),
     db: Session = Depends(get_db)
 ) -> SubmissionFinalizeResponse:
     try:
@@ -289,7 +290,7 @@ def submit_submission(
 
 @router.get("", response_model=list[SubmissionSummaryResponse])
 def list_submissions(
-    current: AuthenticatedUser = Depends(require_role("student")),
+    current: AuthenticatedUser = Depends(require_role(UserRoleEnum.STUDENT)),
     db: Session = Depends(get_db)
 ) -> list[SubmissionSummaryResponse]:
     summaries = list_submission_summaries_for_student(
@@ -302,7 +303,7 @@ def list_submissions(
 @router.get("/{submission_id}", response_model=SubmissionDetailResponse)
 def get_submission(
     submission_id: int,
-    current: AuthenticatedUser = Depends(require_role("student")),
+    current: AuthenticatedUser = Depends(require_role(UserRoleEnum.STUDENT)),
     db: Session = Depends(get_db)
 ) -> SubmissionDetailResponse:
     try:
