@@ -17,8 +17,8 @@ from app.schemas.admin_users import (
 from app.services.admin_users import (
     change_subscription_plan,
     change_user_role,
-    create_subscription_for_user,
-    cancel_user_subscription,
+    create_subscription,
+    cancel_subscription,
     get_user_for_admin,
     list_active_subscription_plans,
     list_user_subscriptions_for_admin,
@@ -134,7 +134,7 @@ def create_user_subscription(
     current: AuthenticatedUser = Depends(require_role(UserRoleEnum.ADMIN)),
     db: Session = Depends(get_db)
 ) -> FetchedSubscriptionSummaryResponse:
-    return create_subscription_for_user(
+    return create_subscription(
         db=db,
         user_id=user_id,
         plan_id=request.plan_id,
@@ -151,7 +151,7 @@ def cancel_user_subscription(
     current: AuthenticatedUser = Depends(require_role(UserRoleEnum.ADMIN)),
     db: Session = Depends(get_db)
 ) -> FetchedSubscriptionSummaryResponse:
-    return cancel_user_subscription(
+    return cancel_subscription(
         db=db,
         user_id=user_id,
         subscription_id=subscription_id,

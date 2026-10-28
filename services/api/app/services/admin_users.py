@@ -263,7 +263,7 @@ def change_user_role(
 
     return get_user_for_admin(db, user_id)
 
-def create_subscription_for_user(
+def create_subscription(
         db: Session,
         *,
         user_id: int,
@@ -316,7 +316,7 @@ def create_subscription_for_user(
 
     return _subscription_response(db, subscription)
 
-def cancel_user_subscription(
+def cancel_subscription(
         db: Session,
         *,
         user_id: int,
