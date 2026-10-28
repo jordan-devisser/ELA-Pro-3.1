@@ -43,17 +43,7 @@ def preregister_user (
             detail="A user with this email already exists"
         )
 
-    database_role_id = ROLE_DATABASE_IDS[request.role]
-    role = db.scalar(
-        select(UserRoles).where(UserRoles.id == database_role_id)
-    )
-
-    if role is None:
-        # TODO: Log this event, an attempt was made to create a user with an unknown role id
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Database role ID " + str(database_role_id) + " is not configured"
-        )
+    role = _configured_role(db, request.role)
 
     user = Users(
         email=email,
@@ -66,11 +56,7 @@ def preregister_user (
     )
 
     try:
-        # Supply creating admin user id for the audit trigger on the users table
-        db.execute(
-            text("SELECT set_config('app.user_id', :actor_id, true)"),
-            {"actor_id": str(created_by_user_id)}
-        )
+        _set_audit_actor(db, created_by_user_id)
 
         db.add(user)
         db.commit()
