@@ -42,7 +42,10 @@ const formatTaskResultMeta = (graderType: string, reviewedBy: Reviewer | null, g
   return `${gradedBy} · ${formatDate(gradedAt)}`
 }
 
-function SubmissionDetail({ detail, responseLabel = 'Your response' }: SubmissionDetailProps) {
+function SubmissionDetail({
+  detail,
+  responseLabel = 'Your response',
+}: SubmissionDetailProps) {
   const tasks = [detail.task_1, detail.task_2]
 
   return (

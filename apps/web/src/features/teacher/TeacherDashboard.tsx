@@ -1,5 +1,11 @@
 import { Fragment, useState } from 'react'
 import WelcomeBanner from '../../components/WelcomeBanner'
+import SubmissionDetail from '../../components/SubmissionDetail'
+import type {
+  SubmissionDetail as SubmissionDetailData,
+  SubmissionGradingState,
+  SubmissionTaskDetail,
+} from '../student/useSubmissionHistory'
 import './TeacherDashboard.css'
 
 type TeacherTab = 'submissions' | 'students' | 'metrics'
@@ -10,12 +16,14 @@ interface TeacherSubmission {
   id: string
   date: string
   student: string
-  type: string
+  type: 'Academic' | 'General'
   task1: number
   task2: number
   status: SubmissionStatus
-  prompt: string
-  response: string
+  task1Prompt: string
+  task1Response: string
+  task2Prompt: string
+  task2Response: string
 }
 
 interface TeacherStudent {
@@ -49,8 +57,10 @@ const submissions: TeacherSubmission[] = [
     task1: 7,
     task2: 7,
     status: 'Teacher Requested',
-    prompt: 'The charts below show the changes in a town between 1990 and 2020.',
-    response: 'The maps illustrate how the town changed over a thirty-year period. Overall, the area became more developed, with new housing and transport links.',
+    task1Prompt: 'The maps show the changes in a town between 1990 and 2020. Summarise the main features and make comparisons where relevant.',
+    task1Response: 'The maps illustrate how the town changed over a thirty-year period. Overall, the area became more developed, with new housing and transport links.',
+    task2Prompt: 'Some people think that governments should invest more in public transport than in roads. Discuss both views and give your opinion.',
+    task2Response: 'Investment in public transport can reduce congestion and pollution, while roads remain important for freight and regional communities. In my view, governments should prioritise reliable public transport while maintaining essential roads.',
   },
   {
     id: 'ELA-1047',
@@ -60,8 +70,10 @@ const submissions: TeacherSubmission[] = [
     task1: 7.5,
     task2: 8,
     status: 'Feedback Received',
-    prompt: 'The graph shows the proportion of energy produced from renewable sources.',
-    response: 'The graph compares renewable energy production across four countries. The figures increased in all regions, although the rate of growth varied.',
+    task1Prompt: 'The graph shows the proportion of energy produced from renewable sources in four countries. Summarise the main features and make comparisons.',
+    task1Response: 'The graph compares renewable energy production across four countries. The figures increased in all regions, although the rate of growth varied.',
+    task2Prompt: 'Many people now choose to work remotely rather than travel to an office. Do the advantages of this trend outweigh the disadvantages?',
+    task2Response: 'Remote work saves commuting time and can improve flexibility, but it may make collaboration more difficult. I believe its advantages outweigh the disadvantages when teams make time for regular communication.',
   },
   {
     id: 'ELA-1046',
@@ -71,8 +83,10 @@ const submissions: TeacherSubmission[] = [
     task1: 6,
     task2: 6.5,
     status: 'Teacher Validated',
-    prompt: 'Write a letter to a local council about improvements to a public space.',
-    response: 'Dear Sir or Madam, I am writing to suggest several improvements to the park near our neighbourhood. It would benefit from better lighting and additional seating.',
+    task1Prompt: 'You would like your local council to improve a public space. Write a letter explaining what changes you recommend and why they would benefit the community.',
+    task1Response: 'Dear Sir or Madam, I am writing to suggest several improvements to the park near our neighbourhood. It would benefit from better lighting and additional seating.',
+    task2Prompt: 'Some people believe that cities should have more green spaces, while others think the land should be used for housing. Discuss both views and give your opinion.',
+    task2Response: 'Green spaces give residents places to exercise and relax, whereas housing is needed as cities grow. I believe urban planning should provide both by building housing efficiently and protecting accessible parks.',
   },
   {
     id: 'ELA-1045',
@@ -82,8 +96,10 @@ const submissions: TeacherSubmission[] = [
     task1: 7,
     task2: 7,
     status: 'Feedback Received',
-    prompt: 'The table gives information about household spending in five countries.',
-    response: 'The table presents the percentage of household income spent on food, housing and transport in five countries.',
+    task1Prompt: 'The table gives information about household spending on food, housing and transport in five countries. Summarise the main features and make comparisons.',
+    task1Response: 'The table presents the percentage of household income spent on food, housing and transport in five countries.',
+    task2Prompt: 'Some people think that children should learn practical skills at school in addition to academic subjects. To what extent do you agree or disagree?',
+    task2Response: 'Practical skills such as budgeting and communication are useful throughout life. Schools already have demanding academic programmes, but I believe practical lessons can complement these subjects and prepare students for adulthood.',
   },
   {
     id: 'ELA-1044',
@@ -93,8 +109,10 @@ const submissions: TeacherSubmission[] = [
     task1: 5.5,
     task2: 6,
     status: 'Teacher Requested',
-    prompt: 'Some people prefer to work from home, while others prefer an office.',
-    response: 'There are advantages to both ways of working. In my opinion, working in an office can make it easier to communicate with colleagues.',
+    task1Prompt: 'You recently bought an item from a shop and discovered a problem with it. Write a letter to the shop manager explaining the problem and what you would like them to do.',
+    task1Response: 'Dear Manager, I bought a desk lamp from your shop last week, but the switch stopped working after two days. I would be grateful if you could replace it or arrange a refund.',
+    task2Prompt: 'Some people prefer to work from home, while others prefer an office. Discuss both views and give your opinion.',
+    task2Response: 'Working from home can be convenient and quiet, while an office helps colleagues communicate and share ideas. In my opinion, a combination of both arrangements offers the best balance.',
   },
   {
     id: 'ELA-1043',
@@ -104,8 +122,10 @@ const submissions: TeacherSubmission[] = [
     task1: 5.5,
     task2: 5.5,
     status: 'Feedback Received',
-    prompt: 'The diagram shows the stages in the production of bottled water.',
-    response: 'The diagram explains how water is collected, treated and prepared for sale in bottles.',
+    task1Prompt: 'The diagram shows the stages in the production of bottled water. Describe the process by selecting and reporting the main features.',
+    task1Response: 'The diagram explains how water is collected, treated and prepared for sale in bottles.',
+    task2Prompt: 'Some people believe that individuals should reduce plastic use, while others think governments and businesses should lead this effort. Discuss both views and give your opinion.',
+    task2Response: 'Individuals can make a difference by reusing bags and bottles, but widespread change requires accessible alternatives. Governments and businesses should lead by reducing unnecessary packaging, with individuals supporting these efforts through their choices.',
   },
 ]
 
@@ -125,6 +145,50 @@ const trendLabel: Record<StudentTrend, string> = {
   up: 'Improving',
   stable: 'Stable',
   down: 'Needs support',
+}
+
+const getSubmissionTaskDetails = (submission: TeacherSubmission): SubmissionDetailData => {
+  const overallBand = Math.round((submission.task1 * 0.33 + submission.task2 * 0.67) * 10) / 10
+  const submissionId = Number(submission.id.replace('ELA-', ''))
+  const gradingState: SubmissionGradingState = submission.status === 'Teacher Validated'
+    ? 'human_reviewed'
+    : submission.status === 'Teacher Requested'
+      ? 'pending'
+      : 'ai_graded'
+
+  const makeTaskDetail = (
+    taskNumber: 1 | 2,
+    overallTaskBand: number,
+    instruction: string,
+    responseText: string,
+  ): SubmissionTaskDetail => ({
+    response_id: submissionId * 10 + taskNumber,
+    task_id: submissionId * 10 + taskNumber,
+    task_type_id: taskNumber,
+    task_type_name: `${submission.type} Task ${taskNumber}`,
+    task_number: taskNumber,
+    word_count: responseText.trim().split(/\s+/).filter(Boolean).length,
+    grading_state: gradingState,
+    overall_band: overallTaskBand,
+    criteria: null,
+    instruction,
+    image_url: null,
+    min_words: taskNumber === 1 ? 150 : 250,
+    response_text: responseText,
+    result: null,
+  })
+
+  const startedAt = new Date(submission.date).toISOString()
+  return {
+    submission_id: submissionId,
+    exam_type: submission.type === 'Academic' ? 'academic' : 'general',
+    started_at: startedAt,
+    submitted_at: startedAt,
+    grading_state: gradingState,
+    overall_band: overallBand,
+    task_1: makeTaskDetail(1, submission.task1, submission.task1Prompt, submission.task1Response),
+    task_2: makeTaskDetail(2, submission.task2, submission.task2Prompt, submission.task2Response),
+  }
 }
 
 function TeacherDashboard({ firstName, userID }: TeacherDashboardProps) {
@@ -287,39 +351,32 @@ function TeacherDashboard({ firstName, userID }: TeacherDashboardProps) {
                       {expanded && (
                         <tr id={detailsId} className="attempt-details-row">
                           <td colSpan={8}>
-                            <div className="attempt-detail-content">
-                              <section className="attempt-task-details">
-                                <div className="attempt-task-heading">
-                                  <h3>Writing submission · {submission.type}</h3>
-                                  <span>
-                                    Overall score:{' '}
-                                    <strong className={`band-score ${scoreClass(overall)}`}>{overall.toFixed(1)}</strong>
-                                  </span>
-                                </div>
-                                <div className="attempt-task-writing-panel">
-                                  <div>
-                                    <h4>Writing prompt</h4>
-                                    <p>{submission.prompt}</p>
-                                  </div>
-                                  <div className="attempt-task-writing-response">
-                                    <h4>Student response</h4>
-                                    <p>{submission.response}</p>
-                                  </div>
-                                </div>
-                                <section className="attempt-task-result">
-                                  <div className="attempt-task-result-heading">
-                                    <h4>Review status</h4>
-                                    <span className={`submission-status teacher-submission-status ${statusClass[submission.status]}`} role="status">
-                                      {submission.status}
-                                    </span>
-                                  </div>
-                                  <p className="attempt-task-result-meta">
-                                    Task 1: {submission.task1.toFixed(1)} · Task 2: {submission.task2.toFixed(1)}
-                                  </p>
-                                  <p className="attempt-task-result-feedback">{reviewMessage}</p>
-                                </section>
-                              </section>
-                            </div>
+                            <section className="attempt-task-result">
+                              <div className="attempt-task-result-heading">
+                                <h4>Review status</h4>
+                                <span className={`submission-status teacher-submission-status ${statusClass[submission.status]}`} role="status">
+                                  {submission.status}
+                                </span>
+                              </div>
+                              <p className="attempt-task-result-meta">
+                                Task 1: {submission.task1.toFixed(1)} · Task 2: {submission.task2.toFixed(1)}
+                              </p>
+                              <div className="teacher-review-message-row">
+                                <p className="attempt-task-result-feedback">{reviewMessage}</p>
+                                <button
+                                  type="button"
+                                  className="teacher-edit-feedback-button"
+                                  disabled={submission.status !== 'Teacher Requested'}
+                                >
+                                  Edit Feedback
+                                </button>
+                              </div>
+                            </section>
+                            <SubmissionDetail
+                              detail={getSubmissionTaskDetails(submission)}
+                              responseLabel="Student response"
+                            />
+                            
                           </td>
                         </tr>
                       )}

@@ -62,9 +62,47 @@
   place-items: center;
   border-radius: 11px;
   background: #ecfdf5;
-  color: #059669;
-  font-size: 20px;
-  font-weight: 700;
+}
+
+.teacher-review-message-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.teacher-review-message-row .attempt-task-result-feedback {
+  margin-bottom: 0;
+}
+
+.teacher-edit-feedback-button {
+  padding: 6px 10px;
+  border: 1px solid #059669;
+  border-radius: 6px;
+  background: #059669;
+  color: #ffffff;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.teacher-edit-feedback-button:hover:not(:disabled) {
+  border-color: #047857;
+  background: #047857;
+}
+
+.teacher-edit-feedback-button:disabled {
+  border-color: #d1d5db;
+  background: #e5e7eb;
+  color: #6b7280;
+  cursor: not-allowed;
+}
+
+.teacher-edit-feedback-button:focus-visible {
+  outline: 3px solid #6ee7b7;
+  outline-offset: 2px;
 }
 
 .teacher-stat-icon--alert {
