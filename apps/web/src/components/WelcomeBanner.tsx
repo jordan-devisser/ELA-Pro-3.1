@@ -43,9 +43,9 @@ function WelcomeBanner({
   // Keep the same display shape for empty history and supplied summary data.
   const summary = studentSummary ?? emptySummary
   const summaryItems = [
-    [String(summary.totalSubmissions), 'Total Submissions'],
-    [formatBand(summary.averageBandScore), 'Avg Band Score'],
-    [formatBand(summary.personalBest), 'Personal Best'],
+    [String(summary.totalSubmissions), 'Current Submissions'],
+    [formatBand(summary.averageBandScore), 'Remaining Submissions'],
+    [formatBand(summary.personalBest), 'Remaining Reviews'],
   ]
 
   return (
@@ -69,7 +69,7 @@ function WelcomeBanner({
         {role === 'student' && (
           <>
             <p className="Date-msg">
-              You've submitted {summary.totalSubmissions} essays. Average band:{' '}
+              You've submitted a total of {summary.totalSubmissions} essays. Average band:{' '}
               {formatBand(summary.averageBandScore)}
             </p>
             <div className="score-summary">
