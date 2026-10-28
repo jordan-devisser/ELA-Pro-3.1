@@ -427,6 +427,18 @@ def change_subscription_plan(
 
     return _subscription_response(db, replacement)
 
+def list_active_subscription_plans(db: Session) -> list[SubscriptionPlans]:
+    return list(
+        db.scalars(
+            select(SubscriptionPlans)
+            .where(SubscriptionPlans.is_active.is_(True))
+            .order_by(
+                SubscriptionPlans.price.asc(),
+                SubscriptionPlans.id.asc()
+            )
+        ).all()
+    )
+
 def _not_found(detail: str) -> HTTPException:
     return HTTPException(
         status_code=status.HTTP_404_NOT_FOUND,
