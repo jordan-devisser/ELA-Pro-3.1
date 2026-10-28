@@ -363,6 +363,70 @@ def cancel_user_subscription(
 
     return _subscription_response(db, subscription)
 
+def change_subscription_plan(
+        db: Session,
+        *,
+        user_id: int,
+        new_plan_id: int,
+        changed_by_user_id: int,
+        now: datetime | None = None
+) -> FetchedSubscriptionSummaryResponse:
+    user = _lock_user_for_management(db, user_id)
+
+    if _user_role(user) is not UserRoleEnum.STUDENT:
+        raise _conflict("Only Student users can hold subscriptions")
+
+    if not user.is_active:
+        raise _conflict("Only active users can hold subscriptions")
+
+    new_plan = _configured_plan(db, new_plan_id)
+
+    if not new_plan.is_active:
+        raise _conflict("The selected subscription plan is inactive")
+
+    _configured_subscription_status(db, SubscriptionStatusEnum.ACTIVE)
+    _configured_subscription_status(db, SubscriptionStatusEnum.CANCELLED)
+
+    current_subscription = _find_active_subscription(db, user_id=user.id)
+
+    if current_subscription is None:
+        raise _conflict("The user does not have an active subscription to be modified")
+
+    if current_subscription.plan_id == new_plan.id:
+        raise _conflict("The user is already subscribed to that plan")
+
+    changed_at = now or datetime.now(timezone.utc)
+
+    try:
+        _set_audit_actor(db, changed_by_user_id)
+
+        _cancel_subscription_row(current_subscription, cancelled_at=changed_at)
+
+        # Critical: the cancellation must be flushed before inserting the replacement
+        db.flush()
+
+        replacement = Subscriptions(
+            user_id=user.id,
+            plan_id=new_plan.id,
+            status_id=SubscriptionStatusEnum.ACTIVE.database_id,
+            started_at=changed_at,
+            ended_at=None,
+            cancelled_at=None
+        )
+
+        db.add(replacement)
+        db.commit()
+
+    except IntegrityError as exc:
+        # TODO: Log this event - integrity error while attempting to atomically cancel a user's subscription and create a new one
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Unable to change subscription plan"
+        ) from exc
+
+    return _subscription_response(db, replacement)
+
 def _not_found(detail: str) -> HTTPException:
     return HTTPException(
         status_code=status.HTTP_404_NOT_FOUND,
