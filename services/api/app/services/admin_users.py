@@ -263,6 +263,59 @@ def change_user_role(
 
     return get_user_for_admin(db, user_id)
 
+def create_subscription_for_user(
+        db: Session,
+        *,
+        user_id: int,
+        plan_id: int,
+        created_by_user_id: int,
+        now: datetime | None = None
+) -> FetchedSubscriptionSummaryResponse:
+    user = _lock_user_for_management(db, user_id)
+
+    if _user_role(user) is not UserRoleEnum.STUDENT:
+        raise _conflict("Only Student users can hold subscriptions")
+
+    if not user.is_active:
+        raise _conflict("Inactive users may not hold subscriptions")
+
+    plan = _configured_plan(db, plan_id)
+
+    if not plan.is_active:
+        raise _conflict("This subscription plan is inactive")
+
+    _configured_subscription_status(db, SubscriptionStatusEnum.ACTIVE)
+
+    existing_subscription = _find_active_subscription(db, user_id=user.id)
+
+    if existing_subscription is not None:
+        raise _conflict("The user already has an active subscription")
+
+    subscription = Subscriptions(
+        user_id=user.id,
+        plan_id=plan.id,
+        status_id=(SubscriptionStatusEnum.ACTIVE.database_id),
+        started_at=now or datetime.now(timezone.utc),
+        ended_at=None,
+        cancelled_at=None
+    )
+
+    try:
+        _set_audit_actor(db, created_by_user_id)
+
+        db.add(subscription)
+        db.commit()
+
+    except IntegrityError as exc:
+        # TODO: Log this event, integrity error while trying to create a new subscription"
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Unable to create subscription"
+        ) from exc
+
+    return _subscription_response(db, subscription)
+
 def _not_found(detail: str) -> HTTPException:
     return HTTPException(
         status_code=status.HTTP_404_NOT_FOUND,
@@ -381,7 +434,7 @@ def _find_active_subscription(
     if len(subscriptions) > 1:
         # TODO: Critical! Log this event: multiple active subs found for a user
         raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="The user has multiple active subscriptions. Requires manual repair"
         )
 
