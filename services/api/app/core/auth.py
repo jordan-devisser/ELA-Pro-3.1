@@ -75,19 +75,22 @@ def _forbidden(message: str = "Forbidden") -> HTTPException:
         detail=message
     )
 
-def require_role(required_role: str) -> Callable[..., AuthenticatedUser]:
+def require_role(required_role: UserRoleEnum) -> Callable[..., AuthenticatedUser]:
     def dependency(current: AuthenticatedUser = Depends(get_current_user)) -> AuthenticatedUser:
-        if current.to_response().role != required_role:
-            raise _forbidden("Role mismatch, requires role: " + required_role + ".")
+        if current.user.role_id != required_role.database_id:
+            raise _forbidden("Role mismatch, requires role: " + str(required_role.value))
         return current
 
     return dependency
 
-def require_any_role(allowed_roles: Iterable[str]) -> Callable[..., AuthenticatedUser]:
-    allowed = set(allowed_roles)
+def require_any_role(allowed_roles: Iterable[UserRoleEnum]) -> Callable[..., AuthenticatedUser]:
+    allowed_role_ids = {
+        role.database_id
+        for role in allowed_roles
+    }
 
     def dependency(current: AuthenticatedUser = Depends(get_current_user)) -> AuthenticatedUser:
-        if current.to_response().role not in allowed:
+        if current.user.role_id not in allowed_role_ids:
             raise _forbidden("Role mismatch.")
         return current
 
