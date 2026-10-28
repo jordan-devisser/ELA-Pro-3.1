@@ -168,6 +168,101 @@ def list_user_subscriptions_for_admin(db: Session, user_id: int) -> list[Fetched
 
     return responses
 
+def set_user_active_state(
+        db: Session,
+        *,
+        user_id: int,
+        is_active: bool,
+        updated_by_user_id: int,
+        now: datetime | None = None
+) -> FetchedUserSummaryResponse:
+    user = _lock_user_for_management(db, user_id)
+
+    changed_at = now or datetime.now(timezone.utc)
+    user_changed = user.is_active != is_active
+    subscription_changed = False
+
+    if not is_active:
+        # The user account is being set to inactive, and an active subscription will be cancelled if one exists.
+        # First, confirm that active / cancelled statuses exist in the DB.
+        _configured_subscription_status(db, SubscriptionStatusEnum.ACTIVE)
+        _configured_subscription_status(db, SubscriptionStatusEnum.CANCELLED)
+
+        active_subscription = _find_active_subscription(db, user_id=user.id)
+
+        if active_subscription is not None:
+            _cancel_subscription_row(active_subscription, cancelled_at=changed_at)
+            subscription_changed = True
+
+    if user_changed:
+        user.is_active = is_active
+        user.updated_at = changed_at
+        user.updated_by = updated_by_user_id
+
+    if not user_changed and not subscription_changed:
+        return get_user_for_admin(db, user_id)
+
+    try:
+        _set_audit_actor(db, updated_by_user_id)
+        db.commit()
+
+    except IntegrityError as exc:
+        # TODO: Log this event: integrity error when attempting to activate / deactivate a user account
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Unable to update user active state"
+        ) from exc
+
+    return get_user_for_admin(db, user_id)
+
+def change_user_role(
+        db: Session,
+        *,
+        user_id: int,
+        new_role: UserRoleEnum,
+        updated_by_user_id: int,
+        now: datetime | None = None
+) -> FetchedUserSummaryResponse:
+    user = _lock_user_for_management(db, user_id)
+    current_role = _user_role(user)
+
+    if current_role is UserRoleEnum.ADMIN:
+        raise _conflict("Administrator users cannot have their role changed")
+
+    requested_role = _configured_role(db, new_role)
+
+    if user.role_id == requested_role.id:
+        return get_user_for_admin(db, user_id)
+
+    if new_role is not UserRoleEnum.STUDENT:
+        _configured_subscription_status(db, SubscriptionStatusEnum.ACTIVE)
+
+        active_subscription = _find_active_subscription(db, user_id=user.id)
+
+        if active_subscription is not None:
+            raise _conflict("Cancel the user's active subscription before modifying their role")
+
+    changed_at = now or datetime.now(timezone.utc)
+
+    user.role_id = requested_role.id
+    user.updated_at = changed_at
+    user.updated_by = updated_by_user_id
+
+    try:
+        _set_audit_actor(db, updated_by_user_id)
+        db.commit()
+
+    except IntegrityError as exc:
+        # TODO: Log this event - integrity error while attempting to change a user's role
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Unable to change user role"
+        ) from exc
+
+    return get_user_for_admin(db, user_id)
+
 def _not_found(detail: str) -> HTTPException:
     return HTTPException(
         status_code=status.HTTP_404_NOT_FOUND,
