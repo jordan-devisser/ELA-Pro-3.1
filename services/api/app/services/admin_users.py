@@ -1,5 +1,5 @@
-from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
+from typing import Any, Mapping
 
 from fastapi import HTTPException, status
 from sqlalchemy import and_, func, select, text
@@ -7,6 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.tables import (
+    SubscriptionPlans,
     SubscriptionStatuses,
     Subscriptions,
     UserIdentities,
@@ -14,44 +15,16 @@ from app.models.tables import (
     Users
 )
 from app.schemas.admin_users import (
+    FetchedSubscriptionSummaryResponse,
+    FetchedUserSummaryResponse,
     PreregisterUserRequest,
-    PrivilegedUserRole,
-    FetchedUserRole
+)
+from app.schemas.me import (
+    SubscriptionStatusEnum,
+    UserRoleEnum
 )
 
-ROLE_DATABASE_IDS = {
-    PrivilegedUserRole.TEACHER: 2,
-    PrivilegedUserRole.ADMIN: 3
-}
-
-ROLE_SLUGS_BY_DATABASE_NAME = {
-    "Student": FetchedUserRole.STUDENT,
-    "Teacher": FetchedUserRole.TEACHER,
-    "Administrator": FetchedUserRole.ADMIN
-}
-
 MICROSOFT_IDENTITY_PROVIDER = "microsoft"
-
-@dataclass(frozen=True)
-class FetchedSubscriptionSummary:
-    started_at: datetime
-    ended_at: datetime | None
-    cancelled_at: datetime | None
-    status_name: str
-
-@dataclass(frozen=True)
-class FetchedUserSummary:
-    id: int
-    email: str
-    first_name: str
-    last_name: str
-    role_id: int
-    role: FetchedUserRole
-    is_active: bool
-    entra_identity_linked: bool
-    created_at: datetime
-    updated_at: datetime
-    subscription: FetchedSubscriptionSummary | None
 
 def preregister_user (
         db: Session,
@@ -236,3 +209,140 @@ def list_users_for_admin(db: Session) -> list[FetchedUserSummary]:
         )
 
     return users
+
+def _not_found(detail: str) -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_404_NOT_FOUND,
+        detail=detail
+    )
+
+def _conflict(detail: str) -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_409_CONFLICT,
+        detail=detail
+    )
+
+def _set_audit_actor(db: Session, actor_user_id: int) -> None:
+    db.execute(
+        text(
+            "SELECT set_config('app.user_id', :actor_id, true)"
+        ),
+        {"actor_id": str(actor_user_id)}
+    )
+
+def _configured_role(db: Session, role: UserRoleEnum) -> UserRoles:
+    role_row = db.scalar(
+        select(UserRoles).where(UserRoles.id == role.database_id)
+    )
+
+    if role_row is None:
+        # TODO: Log this event, an unrecognised role ID was found
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Database role ID not configured: " + str(role.database_id)
+        )
+
+    return role_row
+
+def _user_role(user: Users) -> UserRoleEnum:
+    try:
+        return UserRoleEnum.from_database_id(user.role_id)
+    except ValueError as exc:
+        raise HTTPException(
+            # TODO: Log this event, the backend has not configured this role
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="The user has an unsupported role configuration"
+        ) from exc
+
+def _configured_subscription_status(
+        db: Session,
+        subscription_status: SubscriptionStatusEnum
+) -> SubscriptionStatuses:
+    status_row = db.scalar(
+        select(SubscriptionStatuses).where(
+            SubscriptionStatuses.id == subscription_status.database_id
+        )
+    )
+
+    if status_row is None:
+        # TODO: Log this event, an unrecognised subscription status was found
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Database subscription status ID is not configured: " + str(subscription_status.database_id)
+        )
+
+    return status_row
+
+def _configured_plan(
+        db: Session,
+        plan_id: int
+) -> SubscriptionPlans:
+    plan = db.scalar(
+        select(SubscriptionPlans).where(
+            SubscriptionPlans.id == plan_id
+        )
+    )
+
+    if plan is None:
+        # TODO: Log this event, an unknown subscription plan ID was encountered
+        raise _not_found("Subscription plan not found with ID: " + str(plan_id))
+
+    return plan
+
+def _lock_user_for_management(
+        db: Session,
+        user_id: int
+) -> Users:
+    # All code paths that create, cancel, expire, replace etc. a subscription must lock the owning user row first
+    user = db.scalar(
+        select(Users).where(Users.id == user_id).with_for_update()
+    )
+
+    if user is None:
+        # TODO: Log this event? Attempted to lock a user row for a user ID that does not exist
+        raise _not_found("User not found with id: " + str(user_id))
+
+    return user
+
+def _find_active_subscription(
+        db: Session,
+        *,
+        user_id: int
+) -> Subscriptions | None:
+    subscriptions = list(
+        db.scalars(
+            select(Subscriptions)
+            .where(
+                Subscriptions.user_id == user_id,
+                Subscriptions.status_id == SubscriptionStatusEnum.ACTIVE.database_id
+            )
+            .order_by(
+                Subscriptions.started_at.desc(),
+                Subscriptions.id.desc()
+            )
+            .limit(2)
+            .with_for_update()
+        ).all()
+    )
+
+    if len(subscriptions) > 1:
+        # TODO: Critical! Log this event: multiple active subs found for a user
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR
+            detail="The user has multiple active subscriptions. Requires manual repair"
+        )
+
+    if not subscriptions: return None
+
+    return subscriptions[0]
+
+def _cancel_subscription_row(
+        subscription: Subscriptions,
+        *,
+        cancelled_at: datetime
+) -> None:
+    subscription_status_id = SubscriptionStatusEnum.CANCELLED.database_id
+    subscription.cancelled_at = cancelled_at
+
+    # Ensure that ended_at > started_at per DB constraint
+    subscription.ended_at = max(cancelled_at, subscription.started_at + timedelta(microseconds=1))
