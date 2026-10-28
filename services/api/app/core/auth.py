@@ -1,36 +1,3 @@
-"""
-The most important internal function in this file is _validate_access_token() which accepts Entra JWT tokens from the frontend and validates them.
-
-The next most important internal function in this file is _sync_user_from_entra_claims(), which is responsible for linking Entra identities with user rows from our database.
-
-API routes will use Depends(get_current_user) to unpack JWT tokens from HTTP Requests into Python Dictionary objects that can then be trusted and read:
-
-- These `AuthenticatedUser` objects store both the ELA Pro user data (an SQLA ORM object) as `user`, and the token claims (from Entra) as a dict[str, Any] called `claims`
-- API routes can operate on `AuthenticatedUser` objects, but will need to call `AuthenticatedUser.to_response()` in order to prepare a frontend-safe `CurrentUserResponse` object
-
-Under the hood, this file validates those tokens before returning their local user row and claims. Each token consists of three parts: header.payload.signature. Header contains some metadata
-about the token, as well as the id of the private key that Microsoft used to sign the token. The payload contains the token's claims about its issuer, API scope and the
-preferred username (email address) of the user it purports to authenticate. And then the signature is verified with the public key indicated by the id in the header.
-
-Tokens have an expiry, but they cannot be revoked. And an unencrypted token would allow someone to use our platform as an authenticated user. TLS means that these tokens
-will be encrypted over HTTPS, but tokens may still be exposed in other ways (like accidentally logging them, or malware extracting them from the browser). As such, it's
-important that these tokens only ever have a short expiry.
-
-Because Microsoft has signed the entire token, any changes to its internal claims would cause the signature verification to fail. If a token is found to have a valid
-signature, matches our Entra tenant issuer, targets the correct API with the correct scope, and is within its expiry time, the oid (Entra ID) can be trusted. Apart from
-checking the API scope, all of this critical work is being done by the PyJWT library during jwt.decode().
-
----
-
-The methods require_role() and require_any_role() allow endpoints to define RBAC, providing a single mandatory role in the first case and any role from a list of acceptable
-roles in the second. These can be used in the pattern: current: AuthenticatedUser = Depends(require_role("student")) to, for example, gate a certain endpoint as only being
-available to student users.
-
-These RBAC methods use Depends(get_current_user) to validate JWT token claims and turn them into an AuthenticatedUser containing the SQLAlchemy ORM object for that user from
-the database. This means that these authorization methods cannot be called inappropriately in a way that would circumvent authentication.
-
-"""
-
 from typing import Any
 
 import jwt
@@ -47,14 +14,12 @@ from typing import Callable
 from app.core.settings import get_settings
 from app.db.session import get_db
 from app.models.tables import Users, UserIdentities, UserRoles
-from app.schemas.me import CurrentUserResponse
+from app.schemas.me import (
+    CurrentUserResponse,
+    UserRoleEnum
+)
 
 PROVIDER_NAME = "microsoft"
-ROLE_SLUGS = {
-    "Student": "student",
-    "Teacher": "teacher",
-    "Administrator": "admin"
-}
 
 bearer_scheme = HTTPBearer(auto_error=False)
 email_adapter = TypeAdapter(EmailStr)
@@ -65,18 +30,14 @@ class AuthenticatedUser:
         self.claims = claims
 
     def to_response(self) -> CurrentUserResponse:
-        if self.user.role is None:
+        try:
+            role = UserRoleEnum.from_database_id(self.user.role_id)
+        except ValueError as exc:
+            # TODO: Log this error - an unrecognised or missing role_id was found
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail="Fatal - No role configured for user"
-            )
-
-        role_slug = ROLE_SLUGS.get(self.user.role.name)
-        if role_slug is None:
-            raise HTTPException(
-                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail="Fatal - Unknown role configured for user"
-            )
+                detail="Fatal - unknown role configured for user"
+            ) from exc
 
         return CurrentUserResponse(
             id=self.user.id,
@@ -84,7 +45,7 @@ class AuthenticatedUser:
             first_name=self.user.first_name,
             last_name=self.user.last_name,
             role_id=self.user.role_id,
-            role=role_slug,
+            role=role,
             is_active=self.user.is_active
         )
 
