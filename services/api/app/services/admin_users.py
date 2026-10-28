@@ -316,6 +316,53 @@ def create_subscription_for_user(
 
     return _subscription_response(db, subscription)
 
+def cancel_user_subscription(
+        db: Session,
+        *,
+        user_id: int,
+        subscription_id: int,
+        cancelled_by_user_id: int,
+        now: datetime | None = None
+) -> FetchedSubscriptionSummaryResponse:
+    _lock_user_for_management(db, user_id)
+
+    subscription = db.scalar(
+        select(Subscriptions)
+        .where(
+            Subscriptions.id == subscription_id,
+            Subscriptions.user_id == user_id
+        )
+        .with_for_update()
+    )
+
+    if subscription is None:
+        raise _not_found("Subscription not found")
+
+    _configured_subscription_status(db, SubscriptionStatusEnum.ACTIVE)
+    _configured_subscription_status(db, SubscriptionStatusEnum.CANCELLED)
+
+    if subscription.status_id == SubscriptionStatusEnum.CANCELLED.database_id:
+        return _subscription_response(db, subscription)
+
+    if subscription.status_id == SubscriptionStatusEnum.ACTIVE.database_id:
+        raise _conflict("Only an active subscription can be force-cancelled")
+
+    _cancel_subscription_row(subscription, cancelled_at=now or datetime.now(timezone.utc))
+
+    try:
+        _set_audit_actor(db, cancelled_by_user_id)
+        db.commit()
+
+    except IntegrityError as exc:
+        # TODO: Log this event - integrity error while attempting to force-cancel a subscription
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Unable to cancel subscription"
+        ) from exc
+
+    return _subscription_response(db, subscription)
+
 def _not_found(detail: str) -> HTTPException:
     return HTTPException(
         status_code=status.HTTP_404_NOT_FOUND,
