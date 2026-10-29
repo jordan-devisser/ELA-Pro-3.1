@@ -22,8 +22,20 @@ interface TeacherSubmission {
   status: SubmissionStatus
   task1Prompt: string
   task1Response: string
+  task1Feedback: string
   task2Prompt: string
   task2Response: string
+  task2Feedback: string
+}
+
+interface TeacherFeedbackDraft {
+  score: string
+  feedback: string
+}
+
+interface EditingTask {
+  submissionId: string
+  taskNumber: 1 | 2
 }
 
 interface TeacherStudent {
@@ -59,8 +71,10 @@ const submissions: TeacherSubmission[] = [
     status: 'Teacher Requested',
     task1Prompt: 'The maps show the changes in a town between 1990 and 2020. Summarise the main features and make comparisons where relevant.',
     task1Response: 'The maps illustrate how the town changed over a thirty-year period. Overall, the area became more developed, with new housing and transport links.',
+    task1Feedback: 'The overview is clear. Include more specific comparisons between the changes shown on each map.',
     task2Prompt: 'Some people think that governments should invest more in public transport than in roads. Discuss both views and give your opinion.',
     task2Response: 'Investment in public transport can reduce congestion and pollution, while roads remain important for freight and regional communities. In my view, governments should prioritise reliable public transport while maintaining essential roads.',
+    task2Feedback: 'Your position is clear. Develop each supporting point with a more specific example.',
   },
   {
     id: 'ELA-1047',
@@ -72,8 +86,10 @@ const submissions: TeacherSubmission[] = [
     status: 'Feedback Received',
     task1Prompt: 'The graph shows the proportion of energy produced from renewable sources in four countries. Summarise the main features and make comparisons.',
     task1Response: 'The graph compares renewable energy production across four countries. The figures increased in all regions, although the rate of growth varied.',
+    task1Feedback: 'The main trend is identified. Include key figures to support the comparisons.',
     task2Prompt: 'Many people now choose to work remotely rather than travel to an office. Do the advantages of this trend outweigh the disadvantages?',
     task2Response: 'Remote work saves commuting time and can improve flexibility, but it may make collaboration more difficult. I believe its advantages outweigh the disadvantages when teams make time for regular communication.',
+    task2Feedback: 'The response addresses both sides. Explain more fully why the advantages outweigh the disadvantages.',
   },
   {
     id: 'ELA-1046',
@@ -85,8 +101,10 @@ const submissions: TeacherSubmission[] = [
     status: 'Teacher Validated',
     task1Prompt: 'You would like your local council to improve a public space. Write a letter explaining what changes you recommend and why they would benefit the community.',
     task1Response: 'Dear Sir or Madam, I am writing to suggest several improvements to the park near our neighbourhood. It would benefit from better lighting and additional seating.',
+    task1Feedback: 'The purpose is clear. Add more detail about how the suggested changes would help local residents.',
     task2Prompt: 'Some people believe that cities should have more green spaces, while others think the land should be used for housing. Discuss both views and give your opinion.',
     task2Response: 'Green spaces give residents places to exercise and relax, whereas housing is needed as cities grow. I believe urban planning should provide both by building housing efficiently and protecting accessible parks.',
+    task2Feedback: 'A balanced response with a clear opinion. Support the proposed compromise with specific examples.',
   },
   {
     id: 'ELA-1045',
@@ -98,8 +116,10 @@ const submissions: TeacherSubmission[] = [
     status: 'Feedback Received',
     task1Prompt: 'The table gives information about household spending on food, housing and transport in five countries. Summarise the main features and make comparisons.',
     task1Response: 'The table presents the percentage of household income spent on food, housing and transport in five countries.',
+    task1Feedback: 'Summarise the main comparisons and use figures from the table to support them.',
     task2Prompt: 'Some people think that children should learn practical skills at school in addition to academic subjects. To what extent do you agree or disagree?',
     task2Response: 'Practical skills such as budgeting and communication are useful throughout life. Schools already have demanding academic programmes, but I believe practical lessons can complement these subjects and prepare students for adulthood.',
+    task2Feedback: 'The position is clear. Add examples to develop your reasons.',
   },
   {
     id: 'ELA-1044',
@@ -111,8 +131,10 @@ const submissions: TeacherSubmission[] = [
     status: 'Teacher Requested',
     task1Prompt: 'You recently bought an item from a shop and discovered a problem with it. Write a letter to the shop manager explaining the problem and what you would like them to do.',
     task1Response: 'Dear Manager, I bought a desk lamp from your shop last week, but the switch stopped working after two days. I would be grateful if you could replace it or arrange a refund.',
+    task1Feedback: 'The issue and requested action are clear. Include the purchase date or order details.',
     task2Prompt: 'Some people prefer to work from home, while others prefer an office. Discuss both views and give your opinion.',
     task2Response: 'Working from home can be convenient and quiet, while an office helps colleagues communicate and share ideas. In my opinion, a combination of both arrangements offers the best balance.',
+    task2Feedback: 'Both views are mentioned. Develop the reasons behind your preferred arrangement.',
   },
   {
     id: 'ELA-1043',
@@ -124,8 +146,10 @@ const submissions: TeacherSubmission[] = [
     status: 'Feedback Received',
     task1Prompt: 'The diagram shows the stages in the production of bottled water. Describe the process by selecting and reporting the main features.',
     task1Response: 'The diagram explains how water is collected, treated and prepared for sale in bottles.',
+    task1Feedback: 'The process is introduced clearly. Describe each stage in sequence and include key details.',
     task2Prompt: 'Some people believe that individuals should reduce plastic use, while others think governments and businesses should lead this effort. Discuss both views and give your opinion.',
     task2Response: 'Individuals can make a difference by reusing bags and bottles, but widespread change requires accessible alternatives. Governments and businesses should lead by reducing unnecessary packaging, with individuals supporting these efforts through their choices.',
+    task2Feedback: 'The response gives a clear position. Add a specific example to support the proposed actions.',
   },
 ]
 
@@ -155,12 +179,14 @@ const getSubmissionTaskDetails = (submission: TeacherSubmission): SubmissionDeta
     : submission.status === 'Teacher Requested'
       ? 'pending'
       : 'ai_graded'
+  const startedAt = new Date(submission.date).toISOString()
 
   const makeTaskDetail = (
     taskNumber: 1 | 2,
     overallTaskBand: number,
     instruction: string,
     responseText: string,
+    feedback: string,
   ): SubmissionTaskDetail => ({
     response_id: submissionId * 10 + taskNumber,
     task_id: submissionId * 10 + taskNumber,
@@ -175,10 +201,17 @@ const getSubmissionTaskDetails = (submission: TeacherSubmission): SubmissionDeta
     image_url: null,
     min_words: taskNumber === 1 ? 150 : 250,
     response_text: responseText,
-    result: null,
+    result: {
+      revision: 1,
+      grader_type: 'ai',
+      reviewed_by: null,
+      graded_at: startedAt,
+      overall_band: overallTaskBand,
+      feedback_summary: feedback,
+      criteria: [],
+    },
   })
 
-  const startedAt = new Date(submission.date).toISOString()
   return {
     submission_id: submissionId,
     exam_type: submission.type === 'Academic' ? 'academic' : 'general',
@@ -186,8 +219,20 @@ const getSubmissionTaskDetails = (submission: TeacherSubmission): SubmissionDeta
     submitted_at: startedAt,
     grading_state: gradingState,
     overall_band: overallBand,
-    task_1: makeTaskDetail(1, submission.task1, submission.task1Prompt, submission.task1Response),
-    task_2: makeTaskDetail(2, submission.task2, submission.task2Prompt, submission.task2Response),
+    task_1: makeTaskDetail(
+      1,
+      submission.task1,
+      submission.task1Prompt,
+      submission.task1Response,
+      submission.task1Feedback,
+    ),
+    task_2: makeTaskDetail(
+      2,
+      submission.task2,
+      submission.task2Prompt,
+      submission.task2Response,
+      submission.task2Feedback,
+    ),
   }
 }
 
@@ -197,6 +242,21 @@ function TeacherDashboard({ firstName, userID }: TeacherDashboardProps) {
   const [statusFilter, setStatusFilter] = useState('All statuses')
   const [expandedSubmission, setExpandedSubmission] = useState<string | null>(null)
   const [expandedStudent, setExpandedStudent] = useState<string | null>(null)
+  const [editingTask, setEditingTask] = useState<EditingTask | null>(null)
+  const [feedbackDraft, setFeedbackDraft] = useState<TeacherFeedbackDraft | null>(null)
+
+  const startEditingFeedback = (submission: TeacherSubmission, taskNumber: 1 | 2) => {
+    setEditingTask({ submissionId: submission.id, taskNumber })
+    setFeedbackDraft({
+      score: taskNumber === 1 ? submission.task1.toString() : submission.task2.toString(),
+      feedback: taskNumber === 1 ? submission.task1Feedback : submission.task2Feedback,
+    })
+  }
+
+  const cancelEditingFeedback = () => {
+    setEditingTask(null)
+    setFeedbackDraft(null)
+  }
 
   const pendingReviews = submissions.filter(item => item.status === 'Teacher Requested').length
   const cohortAverage = 6.6
@@ -315,11 +375,6 @@ function TeacherDashboard({ firstName, userID }: TeacherDashboardProps) {
                   const overall = Math.round((submission.task1 * 0.33 + submission.task2 * 0.67) * 10) / 10
                   const expanded = expandedSubmission === submission.id
                   const detailsId = `${submission.id}-details`
-                  const reviewMessage = submission.status === 'Teacher Requested'
-                    ? 'This submission has been flagged for teacher review.'
-                    : submission.status === 'Teacher Validated'
-                      ? 'This submission has been reviewed and validated.'
-                      : 'Automated feedback has been provided.'
                   return (
                     <Fragment key={submission.id}>
                       <tr
@@ -351,30 +406,82 @@ function TeacherDashboard({ firstName, userID }: TeacherDashboardProps) {
                       {expanded && (
                         <tr id={detailsId} className="attempt-details-row">
                           <td colSpan={8}>
-                            <section className="attempt-task-result">
-                              <div className="attempt-task-result-heading">
-                                <h4>Review status</h4>
-                                <span className={`submission-status teacher-submission-status ${statusClass[submission.status]}`} role="status">
-                                  {submission.status}
-                                </span>
-                              </div>
-                              <p className="attempt-task-result-meta">
-                                Task 1: {submission.task1.toFixed(1)} · Task 2: {submission.task2.toFixed(1)}
-                              </p>
-                              <div className="teacher-review-message-row">
-                                <p className="attempt-task-result-feedback">{reviewMessage}</p>
-                                <button
-                                  type="button"
-                                  className="teacher-edit-feedback-button"
-                                  disabled={submission.status !== 'Teacher Requested'}
-                                >
-                                  Edit Feedback
-                                </button>
-                              </div>
-                            </section>
+                            
                             <SubmissionDetail
                               detail={getSubmissionTaskDetails(submission)}
                               responseLabel="Student response"
+                              renderTaskFooter={task => {
+                                const taskNumber = task.task_number === 1 ? 1 : 2
+                                const scoreFloor = task.overall_band ?? 0
+                                const isEditing = editingTask?.submissionId === submission.id
+                                  && editingTask.taskNumber === taskNumber
+
+                                return (
+                                  <div className={`teacher-task-feedback-editor${isEditing ? ' is-editing' : ''}`}>
+                                    {isEditing && feedbackDraft ? (
+                                      <>
+                                        <label>
+                                          Score
+                                          <input
+                                            type="number"
+                                            min={scoreFloor}
+                                            max="9"
+                                            step="0.5"
+                                            value={feedbackDraft.score}
+                                            onChange={event => {
+                                              const enteredScore = Number(event.target.value)
+                                              const score = event.target.value === '' || !Number.isFinite(enteredScore)
+                                                ? scoreFloor
+                                                : Math.max(scoreFloor, enteredScore)
+                                              setFeedbackDraft(current => current
+                                                ? { ...current, score: score.toString() }
+                                                : current)
+                                            }}
+                                          />
+                                        </label>
+                                        <label>
+                                          Feedback
+                                          <textarea
+                                            rows={4}
+                                            value={feedbackDraft.feedback}
+                                            onChange={event => setFeedbackDraft(current => current
+                                              ? { ...current, feedback: event.target.value }
+                                              : current)}
+                                          />
+                                        </label>
+                                        <div className="teacher-task-feedback-actions">
+                                          <button
+                                            type="button"
+                                            className="teacher-edit-feedback-button"
+                                            onClick={() => window.alert('The save function is not yet functional')}
+                                          >
+                                            Save
+                                          </button>
+                                          <button
+                                            type="button"
+                                            className="teacher-cancel-feedback-button"
+                                            onClick={cancelEditingFeedback}
+                                          >
+                                            Cancel
+                                          </button>
+                                        </div>
+                                      </>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        className="teacher-edit-feedback-button"
+                                        disabled={
+                                          submission.status !== 'Teacher Requested'
+                                          || editingTask?.submissionId === submission.id
+                                        }
+                                        onClick={() => startEditingFeedback(submission, taskNumber)}
+                                      >
+                                        Edit Feedback
+                                      </button>
+                                    )}
+                                  </div>
+                                )
+                              }}
                             />
                             
                           </td>

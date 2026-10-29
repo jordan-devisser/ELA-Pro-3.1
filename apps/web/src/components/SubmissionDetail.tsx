@@ -1,11 +1,14 @@
+import type { ReactNode } from 'react'
 import type {
   Reviewer,
   SubmissionDetail as SubmissionDetailData,
+  SubmissionTaskDetail,
 } from '../features/student/useSubmissionHistory'
 
 interface SubmissionDetailProps {
   detail: SubmissionDetailData
   responseLabel?: string
+  renderTaskFooter?: (task: SubmissionTaskDetail) => ReactNode
 }
 
 const bandScoreClass = (score: number) =>
@@ -45,6 +48,7 @@ const formatTaskResultMeta = (graderType: string, reviewedBy: Reviewer | null, g
 function SubmissionDetail({
   detail,
   responseLabel = 'Your response',
+  renderTaskFooter,
 }: SubmissionDetailProps) {
   const tasks = [detail.task_1, detail.task_2]
 
@@ -99,36 +103,39 @@ function SubmissionDetail({
               {task.result.feedback_summary && (
                 <p className="attempt-task-result-feedback">{task.result.feedback_summary}</p>
               )}
-              <div className="attempt-task-criteria-panel">
-                <h4>Criteria and feedback</h4>
-                <ul className="attempt-task-criteria">
-                  {task.result.criteria.map(criterion => (
-                    <li key={criterion.criterion}>
-                      <div className="attempt-criterion-heading">
-                        <strong>{criterion.name || formatLabel(criterion.criterion)}</strong>
-                        <span className={`band-score ${bandScoreClass(criterion.band)}`}>
-                          {criterion.band.toFixed(1)}
-                        </span>
-                      </div>
-                      {criterion.comment && <p>{criterion.comment}</p>}
-                      {criterion.annotations.map((annotation, annotationIndex) => (
-                        <blockquote
-                          className="attempt-criterion-annotation"
-                          key={`${annotation.start_offset}-${annotation.end_offset}-${annotationIndex}`}
-                        >
-                          <p>“{annotation.quoted_text}”</p>
-                          <footer>{annotation.feedback}</footer>
-                        </blockquote>
-                      ))}
-                    </li>
-                  ))}
-                </ul>
-              </div>
+              {task.result.criteria.length > 0 && (
+                <div className="attempt-task-criteria-panel">
+                  <h4>Criteria and feedback</h4>
+                  <ul className="attempt-task-criteria">
+                    {task.result.criteria.map(criterion => (
+                      <li key={criterion.criterion}>
+                        <div className="attempt-criterion-heading">
+                          <strong>{criterion.name || formatLabel(criterion.criterion)}</strong>
+                          <span className={`band-score ${bandScoreClass(criterion.band)}`}>
+                            {criterion.band.toFixed(1)}
+                          </span>
+                        </div>
+                        {criterion.comment && <p>{criterion.comment}</p>}
+                        {criterion.annotations.map((annotation, annotationIndex) => (
+                          <blockquote
+                            className="attempt-criterion-annotation"
+                            key={`${annotation.start_offset}-${annotation.end_offset}-${annotationIndex}`}
+                          >
+                            <p>“{annotation.quoted_text}”</p>
+                            <footer>{annotation.feedback}</footer>
+                          </blockquote>
+                        ))}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </section>
           )}
-          {!task.result && (
+          {!task.result && !renderTaskFooter && (
             <p role="status">Grading results are not available yet.</p>
           )}
+          {renderTaskFooter?.(task)}
         </section>
       ))}
     </div>

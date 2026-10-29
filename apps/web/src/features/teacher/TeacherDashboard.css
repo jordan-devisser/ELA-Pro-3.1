@@ -64,18 +64,6 @@
   background: #ecfdf5;
 }
 
-.teacher-review-message-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.teacher-review-message-row .attempt-task-result-feedback {
-  margin-bottom: 0;
-}
-
 .teacher-edit-feedback-button {
   padding: 6px 10px;
   border: 1px solid #059669;
@@ -103,6 +91,89 @@
 .teacher-edit-feedback-button:focus-visible {
   outline: 3px solid #6ee7b7;
   outline-offset: 2px;
+}
+
+.teacher-task-feedback-editor {
+  display: flex;
+  width: 100%;
+  box-sizing: border-box;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+
+.teacher-task-feedback-editor.is-editing {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  box-sizing: border-box;
+  border: 1px solid #d1fae5;
+  border-radius: 8px;
+  background: #f0fdf4;
+}
+
+.teacher-task-feedback-editor label {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  flex-direction: column;
+  gap: 6px;
+  color: #374151;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.teacher-task-feedback-editor input,
+.teacher-task-feedback-editor textarea {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #1f2937;
+  font: inherit;
+  font-weight: 400;
+}
+
+.teacher-task-feedback-editor input {
+  max-width: 120px;
+}
+
+.teacher-task-feedback-editor textarea {
+  resize: vertical;
+}
+
+.teacher-task-feedback-editor input:focus-visible,
+.teacher-task-feedback-editor textarea:focus-visible,
+.teacher-cancel-feedback-button:focus-visible {
+  outline: 3px solid #6ee7b7;
+  outline-offset: 2px;
+}
+
+.teacher-task-feedback-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.teacher-cancel-feedback-button {
+  padding: 6px 10px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #374151;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.teacher-cancel-feedback-button:hover {
+  background: #f9fafb;
 }
 
 .teacher-stat-icon--alert {
