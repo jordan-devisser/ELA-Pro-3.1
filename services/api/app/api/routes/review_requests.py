@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 
 from app.core.auth import AuthenticatedUser, require_role
 from app.db.session import get_db
+from app.schemas.me import UserRoleEnum
 from app.schemas.review_requests import ReviewRequestCreateRequest, ReviewRequestResponse
 from app.services.review_requests import (
     ReviewRequestAlreadyExistsError,
@@ -25,7 +26,7 @@ router = APIRouter(prefix="/student/me/submissions", tags=["student"])
 def request_review(
     submission_id: int,
     payload: ReviewRequestCreateRequest,
-    current: AuthenticatedUser = Depends(require_role("student")),
+    current: AuthenticatedUser = Depends(require_role(UserRoleEnum.STUDENT)),
     db: Session = Depends(get_db)
 ) -> ReviewRequestResponse:
     try:
@@ -86,7 +87,7 @@ def request_review(
 )
 def cancel_review_request(
     submission_id: int,
-    current: AuthenticatedUser = Depends(require_role("student")),
+    current: AuthenticatedUser = Depends(require_role(UserRoleEnum.STUDENT)),
     db: Session = Depends(get_db)
 ) -> Response:
     try:

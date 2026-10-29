@@ -39,11 +39,11 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
 from app.models.tables import ResultsOverall, ReviewRequests, SubmissionResponses, Submissions, Tasks, Users
+from app.schemas.me import UserRoleEnum
 from app.schemas.review_requests import ReviewRequestStatus
 
 logger = logging.getLogger("uvicorn.error")
 
-TEACHER_ROLE_ID = 2
 FAILED_JOB_STATUSES = {"failed", "dead"}
 
 # EXCEPTION TYPES
@@ -107,7 +107,7 @@ def request_review_for_student(
     teacher_id = db.scalar(
         select(Users.id)
         .where(
-            Users.role_id == TEACHER_ROLE_ID,
+            Users.role_id == UserRoleEnum.TEACHER.database_id,
             Users.is_active.is_(True)
         )
         .order_by(func.random())

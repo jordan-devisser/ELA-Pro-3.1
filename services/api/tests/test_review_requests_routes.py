@@ -11,6 +11,7 @@ import app.main as main
 import app.services.review_requests as svc
 from app.core.auth import get_current_user
 from app.db.session import get_db
+from app.schemas.me import UserRoleEnum
 from app.schemas.review_requests import ReviewRequestStatus as Status
 
 NOW = datetime(2026, 10, 26, tzinfo=timezone.utc)
@@ -27,8 +28,10 @@ SUMMARY = svc.ReviewRequestSummary(
 def api(monkeypatch):
     db = MagicMock(spec=Session)
     current = Mock()
-    current.user = NS(id=42)
-    current.to_response.return_value = NS(role="student")
+    current.user = NS(
+        id=42,
+        role_id=UserRoleEnum.STUDENT.database_id,
+    )
 
     overrides = main.app.dependency_overrides.copy()
     main.app.dependency_overrides.clear()
@@ -136,11 +139,24 @@ def test_cancel_review_request_maps_errors(api, monkeypatch, error, status, deta
 # ACCESS
 
 @pytest.mark.parametrize("method", ["POST", "DELETE"])
-def test_review_request_is_student_only(api, monkeypatch, method):
-    api.current.to_response.return_value = NS(role="teacher")
+@pytest.mark.parametrize("role", [UserRoleEnum.TEACHER, UserRoleEnum.ADMIN])
+def test_review_request_is_student_only(api, monkeypatch, method, role):
+    api.current.user.role_id = role.database_id
     monkeypatch.setattr(routes, "request_review_for_student", Mock())
     monkeypatch.setattr(routes, "cancel_review_request_for_student", Mock())
 
     response = api.client.request(method, URL, json={} if method == "POST" else None)
 
     assert response.status_code == 403
+
+
+@pytest.mark.parametrize("method", ["POST", "DELETE"])
+def test_review_request_requires_authentication(api, monkeypatch, method):
+    main.app.dependency_overrides.pop(get_current_user)
+    monkeypatch.setattr(routes, "request_review_for_student", Mock())
+    monkeypatch.setattr(routes, "cancel_review_request_for_student", Mock())
+
+    response = api.client.request(method, URL, json={} if method == "POST" else None)
+
+    assert response.status_code == 401
+    assert response.headers["www-authenticate"] == "Bearer"
