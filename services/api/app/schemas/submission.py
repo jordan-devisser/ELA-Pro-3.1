@@ -18,7 +18,7 @@ not erased by older, more latent requests.
 """
 
 from datetime import datetime, timezone
-from enum import Enum
+from enum import Enum, StrEnum
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -107,3 +107,8 @@ class SubmissionFinalizeResponse(BaseModel):
     submitted_at: datetime
     finalization_reason: SubmissionFinalizationReason
     responses: list[SubmissionFinalizedTaskResponse]
+
+class SubmissionStatusEnum(StrEnum):
+    OPEN = "open"
+    SUBMITTED = "submitted"
+    ABANDONED = "abandoned"

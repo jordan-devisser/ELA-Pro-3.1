@@ -98,7 +98,7 @@ def test_request_creates_one_pending_row_per_task_for_one_teacher(db):
         db.scalar.call_args_list[0].args[0],
         "submissions.id = 100",
         "submissions.user_id = 42",
-        "submissions.submitted_at IS NOT NULL",
+        "submissions.status = 'submitted'",
         "FOR UPDATE",
     )
     assert_sql(

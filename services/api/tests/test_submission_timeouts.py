@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 from unittest.mock import AsyncMock, MagicMock, Mock, call
 
 import pytest
+from sqlalchemy.dialects import postgresql
 
 import app.main as main
 import app.workers.submission_timeouts as worker
@@ -56,7 +57,11 @@ def test_scan_isolates_transactions_and_continues_after_errors(
     ]
 
     statement = scan_db.scalars.call_args.args[0]
-    assert "submissions.submitted_at IS NULL" in str(statement)
+    sql = str(statement.compile(
+        dialect=postgresql.dialect(),
+        compile_kwargs={"literal_binds": True},
+    ))
+    assert "submissions.status = 'open'" in sql
 
     if empty:
         logger.exception.assert_not_called()
