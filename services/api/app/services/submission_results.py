@@ -8,7 +8,8 @@ Each exam has its two tasks, and for each task the latest grade: the task's over
 get_submission_detail_for_student() returns one finished exam with everything needed to show its feedback: the task
 questions, the Student's writing, and for each task the latest grade's feedback summary, criteria comments and annotations.
 An exam that does not exist, belongs to another Student, or has not been submitted yet raises SubmissionResultsNotFoundError,
-so the route can answer 404 without revealing whether the exam exists.
+so the route can answer 404 without revealing whether the exam exists. The detail also includes the exam's active teacher 
+review request, if there is one (see services/review_requests.py).
 
 The procedure for both is the same:
 
@@ -38,6 +39,8 @@ from app.schemas.submission import ExamType
 from app.schemas.submission_results import SubmissionGradingState, TaskGradingState
 from app.services.grading import round_to_half_band
 from app.services.submissions import TASK_TYPE_IDS_BY_EXAM_TYPE
+from app.services.review_requests import ReviewRequestSummary, get_active_review_request
+
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -138,6 +141,7 @@ class SubmissionDetail:
     overall_band: float | None
     task_1: TaskDetail
     task_2: TaskDetail
+    review_request: ReviewRequestSummary | None = None
 
 # EXAM HISTORY PROCEDURE
 
@@ -202,6 +206,12 @@ def get_submission_detail_for_student(db: Session, *, student_id: int, submissio
     responses = _load_responses(db, [submission.id]).get(submission.id, [])
     response_1, response_2 = _split_by_task_number(responses)
     latest_results = _load_latest_results(db, [response_1.id, response_2.id], with_feedback=True)
+    review_request = get_active_review_request(
+        db,
+        submission_id=submission.id,
+        response_1_id=response_1.id,
+        response_2_id=response_2.id
+    )
 
     task_1 = _to_task_detail(response_1, latest_results.get(response_1.id))
     task_2 = _to_task_detail(response_2, latest_results.get(response_2.id))
@@ -214,7 +224,8 @@ def get_submission_detail_for_student(db: Session, *, student_id: int, submissio
         grading_state=_submission_grading_state(task_1.grading_state, task_2.grading_state),
         overall_band=_exam_overall_band(task_1.overall_band, task_2.overall_band),
         task_1=task_1,
-        task_2=task_2
+        task_2=task_2,
+        review_request=review_request
     )
 
 # LOADING HELPERS
