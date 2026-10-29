@@ -459,6 +459,9 @@ def _finalize_submission(
 
     submission = db.scalar(submission_query.with_for_update())
 
+    if submission is None:
+        raise SubmissionFinalizationNotFoundError()
+
     if submission.status == SubmissionStatusEnum.SUBMITTED:
         raise SubmissionAlreadyFinalizedError(submission.submitted_at)
 
