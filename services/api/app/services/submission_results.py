@@ -2,7 +2,7 @@
 The purpose of this file is to provide the services that load a Student's finished exams and their feedback, for the
 frontend's exam history and feedback screens.
 
-list_submission_summaries_for_student() returns every finished exam (submitted_at is set) for one Student, newest first.
+list_submission_summaries_for_student() returns every finished exam (status is SUBMITTED) for one Student, newest first.
 Each exam has its two tasks, and for each task the latest grade: the task's overall band and its four criteria bands.
 
 get_submission_detail_for_student() returns one finished exam with everything needed to show its feedback: the task
@@ -35,7 +35,7 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.models.tables import ResultsDetail, ResultsOverall, SubmissionResponses, Submissions, Tasks
 from app.schemas.grading import CRITERIA_IDS
-from app.schemas.submission import ExamType
+from app.schemas.submission import ExamType, SubmissionStatusEnum
 from app.schemas.submission_results import SubmissionGradingState, TaskGradingState
 from app.services.grading import round_to_half_band
 from app.services.submissions import TASK_TYPE_IDS_BY_EXAM_TYPE
@@ -150,7 +150,7 @@ def list_submission_summaries_for_student(db: Session, *, student_id: int) -> li
         select(Submissions)
         .where(
             Submissions.user_id == student_id,
-            Submissions.submitted_at.is_not(None)
+            Submissions.status == SubmissionStatusEnum.SUBMITTED
         )
         .order_by(Submissions.submitted_at.desc(), Submissions.id.desc())
     ).all()
@@ -196,7 +196,7 @@ def get_submission_detail_for_student(db: Session, *, student_id: int, submissio
         .where(
             Submissions.id == submission_id,
             Submissions.user_id == student_id,
-            Submissions.submitted_at.is_not(None)
+            Submissions.status == SubmissionStatusEnum.SUBMITTED
         )
     )
 

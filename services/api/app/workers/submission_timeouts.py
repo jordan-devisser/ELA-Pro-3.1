@@ -5,6 +5,7 @@ from sqlalchemy import select
 
 from app.db.session import SessionLocal
 from app.models.tables import Submissions
+from app.schemas.submission import SubmissionStatusEnum
 from app.services.submissions import (
     SubmissionAlreadyFinalizedError,
     SubmissionFinalizationNotFoundError,
@@ -20,7 +21,7 @@ def finalize_open_submissions() -> int:
     with SessionLocal() as db:
         submission_ids = db.scalars(
             select(Submissions.id)
-            .where(Submissions.submitted_at.is_(None))
+            .where(Submissions.status == SubmissionStatusEnum.OPEN)
             .order_by(Submissions.id)
         ).all()
 
