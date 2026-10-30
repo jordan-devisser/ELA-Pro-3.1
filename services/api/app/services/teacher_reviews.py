@@ -62,7 +62,7 @@ from app.models.tables import (
 from app.schemas.grading import CRITERIA_IDS
 from app.schemas.me import UserRoleEnum
 from app.schemas.review_requests import ReviewRequestStatus
-from app.schemas.submission import ExamType
+from app.schemas.submission import ExamType, SubmissionStatusEnum
 from app.schemas.teacher import TeacherReviewSubmitRequest
 from app.services.grading import calculate_overall_band, locate_quotes
 from app.services.review_requests import ReviewRequestNotFoundError, ReviewRequestUnavailableError
@@ -385,7 +385,7 @@ def _lock_submitted_submission(db: Session, submission_id: int) -> Submissions:
         select(Submissions)
         .where(
             Submissions.id == submission_id,
-            Submissions.submitted_at.is_not(None)
+            Submissions.status == SubmissionStatusEnum.SUBMITTED
         )
         .with_for_update()
     )

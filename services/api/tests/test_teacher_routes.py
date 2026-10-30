@@ -260,7 +260,7 @@ def test_teacher_list_adds_student_and_review_status(monkeypatch):
     assert summary.review_request_status == Status.completed
     assert summary.task_1 is plain.task_1
     sql = compiled(db.scalars.call_args.args[0])
-    assert "submissions.user_id = 42" in sql and "submissions.submitted_at IS NOT NULL" in sql
+    assert "submissions.user_id = 42" in sql and "submissions.status = 'submitted'" in sql
     assert "LIMIT 10 OFFSET 20" in sql
 
 

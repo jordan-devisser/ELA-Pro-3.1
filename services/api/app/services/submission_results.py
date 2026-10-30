@@ -191,7 +191,7 @@ def list_submission_summaries_for_teacher(
     query = (
         select(Submissions)
         .options(joinedload(Submissions.user))
-        .where(Submissions.submitted_at.is_not(None))
+        .where(Submissions.status == SubmissionStatusEnum.SUBMITTED)
     )
     if student_id is not None:
         query = query.where(Submissions.user_id == student_id)
@@ -281,7 +281,7 @@ def get_submission_detail_for_teacher(db: Session, *, submission_id: int) -> Tea
         .options(joinedload(Submissions.user))
         .where(
             Submissions.id == submission_id,
-            Submissions.submitted_at.is_not(None)
+            Submissions.status == SubmissionStatusEnum.SUBMITTED
         )
     )
 
