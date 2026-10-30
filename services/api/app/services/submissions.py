@@ -10,8 +10,8 @@ begin_submission_for_student() is the function that attempts to initialise a new
 1) Create an advisory lock on this transaction using the student's ID. This prevents a near-simultaneous transaction from creating a new exam for the same student
 while the first one is being created. This lock is removed automatically when the transaction is over.
 
-2) Look for any existing submissions that are not closed (i.e. do not have a submitted_at time recorded) for this student. If any such open submissions are found,
-we reject the attempt with a SubmissionAlreadyInProgressError.
+2) Look for any existing submissions with status 'open' for this student. If any such open submissions are found, we reject the attempt with a 
+SubmissionAlreadyInProgressError.
 
 3) Get the correct task_id for Tasks 1 and 2 according to the exam type. Currently, Academic Tasks 1 and 2 are '1' and '2' respectively in our tables, and General
 Tasks 1 and 2 are '3' and '4'. Use these IDs to fetch two random Tasks within our specifications. If a suitable Task can't be found, we raise a 
@@ -21,7 +21,7 @@ SubmissionPreparationUnavailableError.
 since Students should be free to spend the combined time across Tasks however they like. In other words, the time_limit_mins per Task are recommendations. Finally,
 record an ends_at time in UTC in case the client application wants to use it.
 
-5) Create a row in the submission table, with an empty submitted_at time (i.e., an "open" exam) and add+flush this row so that we can get the generated ID for this row.
+5) Create a row in the submission table with status 'open' and an empty submitted_at time, and add+flush this row so that we can get the generated ID for this row.
 
 6) Use the ID from the submission table row in order to create a submission_drafts row for EACH task.
 
@@ -44,7 +44,7 @@ from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session, joinedload
 
 from app.models.tables import GradingJobs, SubmissionDrafts, SubmissionResponses, Submissions, Tasks
-from app.schemas.submission import ExamType, SubmissionFinalizationReason
+from app.schemas.submission import ExamType, SubmissionFinalizationReason, SubmissionStatusEnum
 
 TASK_TYPE_IDS_BY_EXAM_TYPE = {
     ExamType.academic: (1, 2),
@@ -154,7 +154,7 @@ def begin_submission_for_student(
         select(Submissions.id)
         .where(
             Submissions.user_id == student_id,
-            Submissions.submitted_at.is_(None)
+            Submissions.status == SubmissionStatusEnum.OPEN
         )
         .limit(1)
     )
@@ -173,7 +173,8 @@ def begin_submission_for_student(
     submission = Submissions(
         user_id=student_id,
         started_at=started_at,
-        submitted_at=None
+        submitted_at=None,
+        status=SubmissionStatusEnum.OPEN
     )
     db.add(submission)
     db.flush()
@@ -270,7 +271,7 @@ def get_current_submission_for_student(
         select(Submissions)
         .where(
             Submissions.user_id == student_id,
-            Submissions.submitted_at.is_(None)
+            Submissions.status == SubmissionStatusEnum.OPEN
         )
         .order_by(Submissions.started_at.desc())
         .limit(1)
@@ -322,7 +323,7 @@ def get_submission_task_draft_for_student(
             SubmissionDrafts.submission_id == submission_id,
             SubmissionDrafts.task_id == task_id,
             Submissions.user_id == student_id,
-            Submissions.submitted_at.is_(None)
+            Submissions.status == SubmissionStatusEnum.OPEN
         )
     ).one_or_none()
 
@@ -352,7 +353,7 @@ def autosave_submission_draft_for_student(
         .with_for_update()
     )
 
-    if submission is None or submission.submitted_at is not None:
+    if submission is None or submission.status != SubmissionStatusEnum.OPEN:
         raise SubmissionDraftNotFoundError()
 
     rows = db.execute(
@@ -461,8 +462,12 @@ def _finalize_submission(
     if submission is None:
         raise SubmissionFinalizationNotFoundError()
 
-    if submission.submitted_at is not None:
+    if submission.status == SubmissionStatusEnum.SUBMITTED:
         raise SubmissionAlreadyFinalizedError(submission.submitted_at)
+
+    if submission.status != SubmissionStatusEnum.OPEN:
+        # e.g. abandoned: there is nothing left to submit
+        raise SubmissionFinalizationNotFoundError()
 
     rows = db.execute(
         select(SubmissionDrafts, Tasks)
@@ -536,6 +541,7 @@ def _finalize_submission(
         jobs.append(job)
 
     submission.submitted_at = submitted_at
+    submission.status = SubmissionStatusEnum.SUBMITTED
     db.flush()
 
     return FinalizedSubmission(

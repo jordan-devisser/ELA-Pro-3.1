@@ -232,16 +232,19 @@ class Sessions(Base):
 class Submissions(Base):
     __tablename__ = 'submissions'
     __table_args__ = (
+        CheckConstraint("status::text = 'submitted'::text AND submitted_at IS NOT NULL OR (status::text = ANY (ARRAY['open'::character varying, 'abandoned'::character varying]::text[])) AND submitted_at IS NULL", name='ck_submissions_status'),
+        CheckConstraint("status::text = ANY (ARRAY['open'::character varying, 'submitted'::character varying, 'abandoned'::character varying]::text[])", name='submissions_status_check'),
         CheckConstraint('submitted_at IS NULL OR submitted_at >= started_at', name='ck_submissions_order'),
         ForeignKeyConstraint(['user_id'], ['users.id'], name='submissions_user_id_fkey'),
         PrimaryKeyConstraint('id', name='submissions_pkey'),
         Index('ix_submissions_user', 'user_id', 'started_at'),
-        Index('ux_submissions_one_open', 'user_id', postgresql_where='(submitted_at IS NULL)', unique=True)
+        Index('ux_submissions_one_open', 'user_id', postgresql_where="((status)::text = 'open'::text)", unique=True)
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True, start=1, increment=1, minvalue=1, maxvalue=9223372036854775807, cycle=False, cache=1), primary_key=True, autoincrement=True)
     user_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
     started_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, server_default=text('now()'))
+    status: Mapped[str] = mapped_column(String(20), nullable=False, server_default=text("'open'::character varying"))
     submitted_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
 
     user: Mapped['Users'] = relationship('Users', back_populates='submissions')

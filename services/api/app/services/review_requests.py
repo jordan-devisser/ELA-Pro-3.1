@@ -40,6 +40,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.models.tables import ResultsOverall, ReviewRequests, SubmissionResponses, Submissions, Tasks, Users
 from app.schemas.me import UserRoleEnum
+from app.schemas.submission import SubmissionStatusEnum
 from app.schemas.review_requests import ReviewRequestStatus
 
 logger = logging.getLogger("uvicorn.error")
@@ -191,7 +192,7 @@ def _lock_submitted_submission(db: Session, *, student_id: int, submission_id: i
         .where(
             Submissions.id == submission_id,
             Submissions.user_id == student_id,
-            Submissions.submitted_at.is_not(None)
+            Submissions.status == SubmissionStatusEnum.SUBMITTED
         )
         .with_for_update()
     )

@@ -138,7 +138,7 @@ def test_list_returns_bands_states_and_exam_type_for_each_submission(db):
     assert_sql(
         db.scalars.call_args_list[0].args[0],
         "submissions.user_id = 42",
-        "submissions.submitted_at IS NOT NULL",
+        "submissions.status = 'submitted'",
         "ORDER BY submissions.submitted_at DESC, submissions.id DESC",
     )
 
@@ -196,7 +196,7 @@ def test_detail_returns_feedback_with_reviewer_names_and_sorted_annotations(db):
         db.scalar.call_args.args[0],
         "submissions.id = 100",
         "submissions.user_id = 42",
-        "submissions.submitted_at IS NOT NULL",
+        "submissions.status = 'submitted'",
     )
 
 
