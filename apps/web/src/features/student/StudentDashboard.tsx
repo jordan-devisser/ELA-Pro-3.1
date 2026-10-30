@@ -1,4 +1,4 @@
-import { Fragment } from 'react'
+import { Fragment, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import WelcomeBanner from '../../components/WelcomeBanner'
 import ScoreTrend from '../../components/ScoreTrend'
@@ -55,7 +55,6 @@ const gradingStatus = (state: SubmissionGradingState) => {
 
 function StudentDashboard({
   firstName,
-  userID,
 }: StudentDashboardProps) {
   const navigate = useNavigate()
   const accent = '#2563EB'
@@ -64,6 +63,10 @@ function StudentDashboard({
     expandedRow,
     isLoadingSubmissions,
     loadingDetailId,
+    cancelTeacherReview,
+    requestTeacherReview,
+    reviewActionError,
+    reviewActionLoadingId,
     retrySubmissionDetail,
     retrySubmissions,
     sortedAttempts,
@@ -72,13 +75,24 @@ function StudentDashboard({
     toggleAttemptRow,
     trendPoints,
   } = useSubmissionHistory()
-  const requestReview = () => {
-    window.alert('Requesting teacher review is not available yet.')
+  const [requestCommentSubmission, setRequestCommentSubmission] = useState<number | null>(null)
+  const [requestComments, setRequestComments] = useState({ task1: '', task2: '' })
+
+  const submitReviewRequest = async (submissionId: number) => {
+    const requested = await requestTeacherReview(
+      submissionId,
+      requestComments.task1,
+      requestComments.task2,
+    )
+    if (requested) {
+      setRequestCommentSubmission(null)
+      setRequestComments({ task1: '', task2: '' })
+    }
   }
 
   return (
     <main className="student-dashboard">
-      <WelcomeBanner firstName={firstName} role="student" userID={userID} />
+      <WelcomeBanner firstName={firstName} role="student" />
 
       <div className="student-dashboard-header">
         <h2 className="past-submissions-heading">Past Submissions</h2>
@@ -134,8 +148,15 @@ function StudentDashboard({
                   const detailsId = `${attempt.submission_id}-details`
                   const isLast = index === sortedAttempts.length - 1
                   const status = gradingStatus(attempt.grading_state)
-                  const canRequestReview = attempt.grading_state === 'ai_graded'
                   const detail = submissionDetails[attempt.submission_id]
+                  const reviewRequest = detail?.review_request
+                  const canRequestReview = detail !== undefined
+                    && !reviewRequest
+                    && detail.task_1.grading_state !== 'pending'
+                    && detail.task_2.grading_state !== 'pending'
+                  const canCancelReview = reviewRequest?.status === 'pending'
+                    && reviewRequest.task_1.status === 'pending'
+                    && reviewRequest.task_2.status === 'pending'
 
                   return (
                     <Fragment key={attempt.submission_id}>
@@ -192,32 +213,133 @@ function StudentDashboard({
                             {detail && (
                               <>
                                 <SubmissionDetail detail={detail} />
-                                <div className="review-button-container">
-                                  <span
-                                    className="review-button-tooltip"
-                                    tabIndex={0}
-                                    aria-describedby={`${attempt.submission_id}-review-tooltip`}
-                                  >
-                                    <button
-                                      type="button"
-                                      disabled={!canRequestReview}
-                                      onClick={event => {
-                                        event.stopPropagation()
-                                        requestReview()
-                                      }}
-                                      className={`review-button${canRequestReview ? '' : ' is-disabled'}`}
-                                    >
-                                      Request Teacher Review
-                                    </button>
-                                    <span
-                                      id={`${attempt.submission_id}-review-tooltip`}
-                                      className="review-button-tooltip-text"
-                                      role="tooltip"
-                                    >
-                                      Teacher reviews are only available on AI Feedback and can only be requested once.
-                                    </span>
-                                  </span>
-                                </div>
+                                {reviewRequest ? (
+                                  <section className="student-review-request" aria-label="Teacher review request">
+                                    <div className="student-review-request-heading">
+                                      <h3>Teacher review request</h3>
+                                      <span
+                                        className={`submission-status ${reviewRequest.status === 'completed' ? 'submission-status--feedback' : 'submission-status--pending'}`}
+                                        role="status"
+                                      >
+                                        {reviewRequest.status === 'completed' ? 'Review complete' : 'Review requested'}
+                                      </span>
+                                    </div>
+                                    <div className="student-review-request-tasks">
+                                      <p>
+                                        <strong>Task 1 ({reviewRequest.task_1.status}) comment:</strong>{' '}
+                                        {reviewRequest.task_1.student_comment || 'No comment added.'}
+                                      </p>
+                                      <p>
+                                        <strong>Task 2 ({reviewRequest.task_2.status}) comment:</strong>{' '}
+                                        {reviewRequest.task_2.student_comment || 'No comment added.'}
+                                      </p>
+                                    </div>
+                                    {canCancelReview ? (
+                                      <button
+                                        type="button"
+                                        className="review-button review-button--cancel"
+                                        disabled={reviewActionLoadingId === attempt.submission_id}
+                                        onClick={() => void cancelTeacherReview(attempt.submission_id)}
+                                      >
+                                        {reviewActionLoadingId === attempt.submission_id
+                                          ? 'Cancelling...'
+                                          : 'Cancel Review Request'}
+                                      </button>
+                                    ) : reviewRequest.status === 'pending' ? (
+                                      <p className="student-review-request-note">
+                                        A teacher has started correcting this submission; the request can no longer be cancelled.
+                                      </p>
+                                    ) : null}
+                                  </section>
+                                ) : (
+                                  <div className="review-button-container">
+                                    {requestCommentSubmission === attempt.submission_id ? (
+                                      <form
+                                        className="review-request-form"
+                                        onSubmit={event => {
+                                          event.preventDefault()
+                                          void submitReviewRequest(attempt.submission_id)
+                                        }}
+                                      >
+                                        <h3>Request Teacher Review</h3>
+                                        <label>
+                                          Task 1 comment <span>(optional)</span>
+                                          <textarea
+                                            maxLength={1000}
+                                            rows={3}
+                                            value={requestComments.task1}
+                                            onChange={event => setRequestComments(current => ({
+                                              ...current,
+                                              task1: event.target.value,
+                                            }))}
+                                          />
+                                        </label>
+                                        <label>
+                                          Task 2 comment <span>(optional)</span>
+                                          <textarea
+                                            maxLength={1000}
+                                            rows={3}
+                                            value={requestComments.task2}
+                                            onChange={event => setRequestComments(current => ({
+                                              ...current,
+                                              task2: event.target.value,
+                                            }))}
+                                          />
+                                        </label>
+                                        <div className="review-request-form-actions">
+                                          <button
+                                            type="submit"
+                                            className="review-button"
+                                            disabled={reviewActionLoadingId === attempt.submission_id}
+                                          >
+                                            {reviewActionLoadingId === attempt.submission_id
+                                              ? 'Submitting...'
+                                              : 'Submit Review Request'}
+                                          </button>
+                                          <button
+                                            type="button"
+                                            className="review-request-cancel-button"
+                                            onClick={() => {
+                                              setRequestCommentSubmission(null)
+                                              setRequestComments({ task1: '', task2: '' })
+                                            }}
+                                          >
+                                            Cancel
+                                          </button>
+                                        </div>
+                                      </form>
+                                    ) : (
+                                      <div>
+                                        <button
+                                          type="button"
+                                          disabled={!canRequestReview}
+                                          onClick={() => {
+                                            setRequestComments({ task1: '', task2: '' })
+                                            setRequestCommentSubmission(attempt.submission_id)
+                                          }}
+                                          className={`review-button${canRequestReview ? '' : ' is-disabled'}`}
+                                          title={
+                                            canRequestReview
+                                              ? 'Request a teacher review'
+                                              : 'Teacher review is available after AI grading has finished.'
+                                          }
+                                        >
+                                          Request Teacher Review
+                                        </button>
+                                        {!canRequestReview && (
+                                          <p className="student-review-request-note">
+                                            Teacher review can be requested once AI grading has finished.
+                                          </p>
+                                        )}
+                                      </div>
+                                    )}
+                                  </div>
+                                )}
+                                {reviewActionError?.id === attempt.submission_id && (
+                                  <p className="student-review-request-error" role="alert">
+                                    {reviewActionError.message}
+                                  </p>
+                                )}
                               </>
                             )}
                           </td>

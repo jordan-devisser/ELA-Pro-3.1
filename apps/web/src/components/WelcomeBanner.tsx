@@ -16,7 +16,6 @@ export interface TeacherSummary {
 interface WelcomeBannerProps {
   firstName: string
   role: string
-  userID: number
   // Supply this when dashboard summary data is available; the banner does not fetch it.
   studentSummary?: StudentSummary | null
   teacherSummary?: TeacherSummary
@@ -37,7 +36,6 @@ function formatBand(score: number | null) {
 function WelcomeBanner({
   firstName,
   role,
-  userID,
   studentSummary,
   teacherSummary,
 }: WelcomeBannerProps) {
@@ -81,7 +79,7 @@ function WelcomeBanner({
         />
         <p className="Date-msg">{currentDate}</p>
         <h1 className="Welcome-msg">
-            {role === 'teacher' ? `Welcome back, ${firstName}.` : `${greeting}, ${firstName} ${userID}.`}
+            {role === 'teacher' ? `Welcome back, ${firstName}.` : `${greeting}, ${firstName}.`}
         </h1>
         {/* Student specific details */}
         {role === 'student' && (

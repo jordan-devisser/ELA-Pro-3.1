@@ -233,10 +233,11 @@ const getSubmissionTaskDetails = (submission: TeacherSubmission): SubmissionDeta
       submission.task2Response,
       submission.task2Feedback,
     ),
+    review_request: null,
   }
 }
 
-function TeacherDashboard({ firstName, userID }: TeacherDashboardProps) {
+function TeacherDashboard({ firstName}: TeacherDashboardProps) {
   const [activeTab, setActiveTab] = useState<TeacherTab>('submissions')
   const [studentFilter, setStudentFilter] = useState('All students')
   const [statusFilter, setStatusFilter] = useState('All statuses')
@@ -270,7 +271,6 @@ function TeacherDashboard({ firstName, userID }: TeacherDashboardProps) {
       <WelcomeBanner
         firstName={firstName}
         role="teacher"
-        userID={userID}
         teacherSummary={{
           activeStudents: students.length,
           totalSubmissions: 14,

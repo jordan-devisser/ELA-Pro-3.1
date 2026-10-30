@@ -378,6 +378,105 @@ h1 {
   justify-content: flex-start;
   margin-top: 12px;
 }
+.review-request-form,
+.student-review-request {
+  display: flex;
+  width: min(100%, 560px);
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 16px;
+  border: 1px solid #dbeafe;
+  border-radius: 8px;
+  background: #f8fbff;
+  box-sizing: border-box;
+}
+.review-request-form h3,
+.student-review-request h3 {
+  margin: 0;
+  color: #172554;
+  font-size: 14px;
+}
+.review-request-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: #374151;
+  font-size: 13px;
+  font-weight: 600;
+}
+.review-request-form label span {
+  color: #6b7280;
+  font-weight: 400;
+}
+.review-request-form textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #1f2937;
+  font: inherit;
+  font-weight: 400;
+  resize: vertical;
+}
+.review-request-form textarea:focus-visible,
+.review-request-cancel-button:focus-visible {
+  outline: 3px solid #93c5fd;
+  outline-offset: 2px;
+}
+.review-request-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.review-request-cancel-button {
+  padding: 10px 16px;
+  border: 1px solid #d1d5db;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #374151;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.review-request-cancel-button:hover {
+  background: #f3f4f6;
+}
+.review-button--cancel {
+  background: #b91c1c;
+}
+.review-button--cancel:hover:not(:disabled) {
+  background: #991b1b;
+}
+.student-review-request-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.student-review-request-tasks {
+  display: grid;
+  gap: 8px;
+}
+.student-review-request-tasks p,
+.student-review-request-note,
+.student-review-request-error {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.student-review-request-note {
+  margin-top: 8px;
+  color: #6b7280;
+}
+.student-review-request-error {
+  margin-top: 10px;
+  color: #b91c1c;
+}
 .review-button-tooltip {
   position: relative;
   display: inline-flex;
