@@ -212,6 +212,11 @@ function AdminDashboard({ firstName, userID }: AdminDashboardProps) {
   const [activeTab, setActiveTab] = useState<AdminTab>('users')
   const [filterRole, setFilterRole] = useState<'All' | UserRole>('All')
   const [users, setUsers] = useState(initialUsers)
+  const [editingUserId, setEditingUserId] = useState<string | null>(null)
+  const [draftUserName, setDraftUserName] = useState('')
+  const [draftUserRole, setDraftUserRole] = useState<UserRole>('Student')
+  const [draftUserEmail, setDraftUserEmail] = useState('')
+  const [draftUserStatus, setDraftUserStatus] = useState<AdminUser['status']>('Active')
   const [isAddUserOpen, setIsAddUserOpen] = useState(false)
   const [newUserFirstName, setNewUserFirstName] = useState('')
   const [newUserLastName, setNewUserLastName] = useState('')
@@ -227,7 +232,9 @@ function AdminDashboard({ firstName, userID }: AdminDashboardProps) {
   const [filterSubscriptionPlan, setFilterSubscriptionPlan] = useState<SubscriptionPlanFilter>('All')
   const [filterSubscriptionCycle, setFilterSubscriptionCycle] = useState<SubscriptionCycleFilter>('All')
   const [userSearch, setUserSearch] = useState('')
+  const [studentSearch, setStudentSearch] = useState('')
   const normalizedSearch = userSearch.trim().toLocaleLowerCase()
+  const normalizedStudentSearch = studentSearch.trim().toLocaleLowerCase()
   const filteredUsers = users.filter(user =>
     (filterRole === 'All' || user.role === filterRole) &&
     (!normalizedSearch ||
@@ -243,9 +250,13 @@ function AdminDashboard({ firstName, userID }: AdminDashboardProps) {
   const editingSubscription = subscriptions.find(
     subscription => subscription.id === editingSubscriptionId,
   )
+  const editingUser = users.find(user => user.id === editingUserId)
   const filteredSubscriptions = subscriptions.filter(subscription =>
     (filterSubscriptionPlan === 'All' || subscription.plan === filterSubscriptionPlan) &&
-    (filterSubscriptionCycle === 'All' || subscription.cycle === filterSubscriptionCycle),
+    (filterSubscriptionCycle === 'All' || subscription.cycle === filterSubscriptionCycle) &&
+    (!normalizedStudentSearch ||
+      subscription.id.toLocaleLowerCase().includes(normalizedStudentSearch) ||
+      subscription.name.toLocaleLowerCase().includes(normalizedStudentSearch)),
   )
 
   const openSubscriptionEditor = (subscription: (typeof initialSubscriptions)[number]) => {
@@ -270,6 +281,37 @@ function AdminDashboard({ firstName, userID }: AdminDashboardProps) {
       }
     }))
     setEditingSubscriptionId(null)
+  }
+
+  const openUserEditor = (user: AdminUser) => {
+    setEditingUserId(user.id)
+    setDraftUserName(user.name)
+    setDraftUserRole(user.role)
+    setDraftUserEmail(user.email)
+    setDraftUserStatus(user.status)
+  }
+
+  const saveUserChanges = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!editingUserId) return
+
+    setUsers(current => current.map(user =>
+      user.id === editingUserId
+        ? {
+          ...user,
+          name: draftUserName.trim(),
+          role: draftUserRole,
+          email: draftUserEmail.trim(),
+          status: draftUserStatus,
+        }
+        : user,
+    ))
+    setSubscriptions(current => current.map(subscription =>
+      subscription.id === editingUserId
+        ? { ...subscription, name: draftUserName.trim() }
+        : subscription,
+    ))
+    setEditingUserId(null)
   }
 
   const closeAddUserDialog = () => {
@@ -470,13 +512,14 @@ function AdminDashboard({ firstName, userID }: AdminDashboardProps) {
                       ? <span className="admin-empty-value">—</span>
                       : <Badge label={user.plan} tone={user.plan === 'Premium' ? 'purple' : user.plan === 'Standard' ? 'blue' : 'gray'} />}
                     </td>
-                    <td>{user.role === 'Student'
-                      ? null
-                      : <Badge label={user.status} tone={user.status === 'Active' ? 'green' : 'gray'} />}
-                    </td>
+                    <td><Badge label={user.status} tone={user.status === 'Active' ? 'green' : 'gray'} /></td>
                     <td className="admin-muted admin-nowrap">{user.joined}</td>
                     <td>
-                      <button className="admin-text-button" disabled title="Editing is not connected in this preview" type="button">
+                      <button
+                        className="admin-text-button"
+                        onClick={() => openUserEditor(user)}
+                        type="button"
+                      >
                         Edit
                       </button>
                     </td>
@@ -486,6 +529,87 @@ function AdminDashboard({ firstName, userID }: AdminDashboardProps) {
             </table>
           </div>
         </section>
+      )}
+
+      {editingUser && (
+        <div
+          className="admin-modal-backdrop"
+          onKeyDown={event => {
+            if (event.key === 'Escape') setEditingUserId(null)
+          }}
+          onClick={event => {
+            if (event.target === event.currentTarget) setEditingUserId(null)
+          }}
+        >
+          <section
+            aria-labelledby="admin-edit-user-dialog-title"
+            aria-modal="true"
+            className="admin-modal"
+            role="dialog"
+          >
+            <h2 id="admin-edit-user-dialog-title">Edit user</h2>
+            <p className="admin-modal-description">Update this user's account details.</p>
+            <form className="admin-add-user-form" onSubmit={saveUserChanges}>
+              <label className="admin-form-field" htmlFor="admin-edit-user-name">
+                Name
+                <input
+                  autoComplete="name"
+                  id="admin-edit-user-name"
+                  maxLength={101}
+                  onChange={event => setDraftUserName(event.target.value)}
+                  required
+                  value={draftUserName}
+                />
+              </label>
+              <label className="admin-form-field" htmlFor="admin-edit-user-role">
+                Role
+                <select
+                  id="admin-edit-user-role"
+                  onChange={event => setDraftUserRole(event.target.value as UserRole)}
+                  value={draftUserRole}
+                >
+                  <option>Student</option>
+                  <option>Teacher</option>
+                  <option>Admin</option>
+                </select>
+              </label>
+              <label className="admin-form-field" htmlFor="admin-edit-user-email">
+                Email address
+                <input
+                  autoComplete="email"
+                  id="admin-edit-user-email"
+                  onChange={event => setDraftUserEmail(event.target.value)}
+                  required
+                  type="email"
+                  value={draftUserEmail}
+                />
+              </label>
+              <label className="admin-form-field" htmlFor="admin-edit-user-status">
+                Status
+                <select
+                  id="admin-edit-user-status"
+                  onChange={event => setDraftUserStatus(event.target.value as AdminUser['status'])}
+                  value={draftUserStatus}
+                >
+                  <option>Active</option>
+                  <option>Inactive</option>
+                </select>
+              </label>
+              <div className="admin-modal-actions">
+                <button
+                  className="admin-text-button"
+                  onClick={() => setEditingUserId(null)}
+                  type="button"
+                >
+                  Cancel
+                </button>
+                <button className="admin-primary-button" type="submit">
+                  Save changes
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
       )}
 
       {isAddUserOpen && (
@@ -601,6 +725,15 @@ function AdminDashboard({ firstName, userID }: AdminDashboardProps) {
                 <option>Yearly</option>
                 <option>__</option>
               </select>
+              <label className="admin-filter-label" htmlFor="admin-subscription-student-search">Search students</label>
+              <input
+                className="admin-search"
+                id="admin-subscription-student-search"
+                onChange={event => setStudentSearch(event.target.value)}
+                placeholder="Search by ID or name"
+                type="search"
+                value={studentSearch}
+              />
             </div>
             <div className="admin-table-scroll">
               <table className="admin-table">
@@ -613,7 +746,7 @@ function AdminDashboard({ firstName, userID }: AdminDashboardProps) {
                 </thead>
                 <tbody>
                   {filteredSubscriptions.length === 0 ? (
-                    <tr><td colSpan={7}>No subscriptions match these filters.</td></tr>
+                    <tr><td colSpan={7}>No subscriptions match your search and filters.</td></tr>
                   ) : filteredSubscriptions.map(subscription => (
                     <tr key={subscription.id}>
                       <td className="admin-mono">{subscription.id}</td>
