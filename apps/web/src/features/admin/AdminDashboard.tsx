@@ -9,6 +9,8 @@ interface AdminDashboardProps {
 
 type AdminTab = 'users' | 'subscriptions' | 'metrics' | 'audit'
 type UserRole = 'Student' | 'Teacher'
+type SubscriptionPlan = 'Premium' | 'Standard' | 'Free'
+type SubscriptionStatus = 'Active' | 'Inactive'
 
 interface AdminUser {
   id: string
@@ -20,6 +22,18 @@ interface AdminUser {
   joined: string
 }
 
+interface AdminSubscription {
+  id: string
+  name: string
+  plan: SubscriptionPlan
+  status: SubscriptionStatus
+  expiryDate: string
+  cycle: 'Monthly' | 'Yearly'
+  amount: string
+}
+
+type SubscriptionCycle = AdminSubscription['cycle']
+
 interface AuditEntry {
   id: string
   event: string
@@ -30,20 +44,53 @@ interface AuditEntry {
 }
 
 const users: AdminUser[] = [
-  { id: 'USR-001', name: 'Maya Okafor', role: 'Student', email: 'maya.o@email.com', plan: 'Pro', status: 'Active', joined: 'Jan 12, 2026' },
+  { id: 'USR-001', name: 'Maya Okafor', role: 'Student', email: 'maya.o@email.com', plan: 'Premium', status: 'Active', joined: 'Jan 12, 2026' },
   { id: 'USR-002', name: 'Dr. Liang Chen', role: 'Teacher', email: 'l.chen@elapro.com', plan: '—', status: 'Active', joined: 'Sep 1, 2025' },
-  { id: 'USR-003', name: 'James Fitzgerald', role: 'Student', email: 'james.f@email.com', plan: 'Basic', status: 'Active', joined: 'Mar 3, 2026' },
-  { id: 'USR-004', name: 'Seo-Yeon Park', role: 'Student', email: 'sy.park@email.com', plan: 'Pro', status: 'Active', joined: 'Feb 18, 2026' },
+  { id: 'USR-003', name: 'James Fitzgerald', role: 'Student', email: 'james.f@email.com', plan: 'Standard', status: 'Active', joined: 'Mar 3, 2026' },
+  { id: 'USR-004', name: 'Seo-Yeon Park', role: 'Student', email: 'sy.park@email.com', plan: 'Premium', status: 'Active', joined: 'Feb 18, 2026' },
   { id: 'USR-005', name: 'Ms. Priya Nair', role: 'Teacher', email: 'p.nair@elapro.com', plan: '—', status: 'Active', joined: 'Sep 1, 2025' },
-  { id: 'USR-006', name: 'Carlos Mendez', role: 'Student', email: 'c.mendez@email.com', plan: 'Basic', status: 'Inactive', joined: 'Apr 7, 2026' },
+  { id: 'USR-006', name: 'Carlos Mendez', role: 'Student', email: 'c.mendez@email.com', plan: 'Standard', status: 'Inactive', joined: 'Apr 7, 2026' },
 ]
 
-const subscriptions = [
-  { name: 'Maya Okafor', plan: 'Pro', status: 'Active', date: 'Aug 22, 2026', amount: '$29/mo' },
-  { name: 'James Fitzgerald', plan: 'Basic', status: 'Active', date: 'Aug 3, 2026', amount: '$9/mo' },
-  { name: 'Seo-Yeon Park', plan: 'Pro', status: 'Active', date: 'Aug 18, 2026', amount: '$29/mo' },
-  { name: 'Carlos Mendez', plan: 'Basic', status: 'Cancelled', date: '—', amount: '$9/mo' },
+const initialSubscriptions: AdminSubscription[] = [
+  { id: 'USR-001', name: 'Maya Okafor', plan: 'Premium', status: 'Active', expiryDate: 'Aug 22, 2026', cycle: 'Monthly', amount: '$29.99' },
+  { id: 'USR-003', name: 'James Fitzgerald', plan: 'Standard', status: 'Active', expiryDate: 'Aug 3, 2026', cycle: 'Monthly', amount: '$9.99' },
+  { id: 'USR-004', name: 'Seo-Yeon Park', plan: 'Premium', status: 'Active', expiryDate: 'Aug 18, 2026', cycle: 'Yearly', amount: '$299.00' },
+  { id: 'USR-006', name: 'Carlos Mendez', plan: 'Standard', status: 'Inactive', expiryDate: '—', cycle: 'Monthly', amount: '$9.99' },
 ]
+
+function getSubscriptionAmount(plan: SubscriptionPlan, cycle: SubscriptionCycle): string {
+  const amount = cycle === 'Yearly'
+    ? plan === 'Premium' ? 299 : plan === 'Standard' ? 99 : 0
+    : plan === 'Premium' ? 29.99 : plan === 'Standard' ? 9.99 : 0
+
+  return `$${amount.toFixed(2)}`
+}
+
+function dateToInputValue(date: string): string {
+  if (date === '—') return ''
+
+  const parsedDate = /^([A-Za-z]{3}) (\d{1,2}), (\d{4})$/.exec(date)
+  if (!parsedDate) return ''
+
+  const month = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+    .indexOf(parsedDate[1]) + 1
+  if (month === 0) return ''
+
+  return `${parsedDate[3]}-${String(month).padStart(2, '0')}-${parsedDate[2].padStart(2, '0')}`
+}
+
+function formatExpiryDate(date: string): string {
+  if (!date) return '—'
+
+  const [year, month, day] = date.split('-').map(Number)
+  return new Intl.DateTimeFormat(undefined, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(Date.UTC(year, month - 1, day)))
+}
 
 const auditEntries: AuditEntry[] = [
   { id: 'a1', event: 'User account created', actor: 'admin@elapro.com', target: 'p.nair@elapro.com', time: '10:42 AM', type: 'user' },
@@ -129,13 +176,55 @@ function Chart({ data, color, formatValue }: {
 function AdminDashboard({ firstName, userID }: AdminDashboardProps) {
   const [activeTab, setActiveTab] = useState<AdminTab>('users')
   const [filterRole, setFilterRole] = useState<'All' | UserRole>('All')
-  const filteredUsers = users.filter(user => filterRole === 'All' || user.role === filterRole)
+  const [subscriptions, setSubscriptions] = useState(initialSubscriptions)
+  const [editingSubscriptionId, setEditingSubscriptionId] = useState<string | null>(null)
+  const [draftPlan, setDraftPlan] = useState<SubscriptionPlan>('Standard')
+  const [draftStatus, setDraftStatus] = useState<'Active' | 'Inactive'>('Active')
+  const [draftCycle, setDraftCycle] = useState<SubscriptionCycle>('Monthly')
+  const [draftExpiryDate, setDraftExpiryDate] = useState('')
+  const [userSearch, setUserSearch] = useState('')
+  const normalizedSearch = userSearch.trim().toLocaleLowerCase()
+  const filteredUsers = users.filter(user =>
+    (filterRole === 'All' || user.role === filterRole) &&
+    (!normalizedSearch ||
+      user.id.toLocaleLowerCase().includes(normalizedSearch) ||
+      user.name.toLocaleLowerCase().includes(normalizedSearch)),
+  )
   const currentDate = new Intl.DateTimeFormat(undefined, {
     weekday: 'long',
     month: 'long',
     day: 'numeric',
     year: 'numeric',
   }).format(new Date())
+  const editingSubscription = subscriptions.find(
+    subscription => subscription.id === editingSubscriptionId,
+  )
+
+  const openSubscriptionEditor = (subscription: (typeof initialSubscriptions)[number]) => {
+    setEditingSubscriptionId(subscription.id)
+    setDraftPlan(subscription.plan)
+    setDraftStatus(subscription.status === 'Active' ? 'Active' : 'Inactive')
+    setDraftCycle(subscription.cycle)
+    setDraftExpiryDate(dateToInputValue(subscription.expiryDate))
+  }
+
+  const saveSubscriptionChanges = () => {
+    if (!editingSubscriptionId) return
+
+    setSubscriptions(current => current.map(subscription => {
+      if (subscription.id !== editingSubscriptionId) return subscription
+
+      return {
+        ...subscription,
+        plan: draftPlan,
+        status: draftStatus,
+        cycle: draftCycle,
+        expiryDate: formatExpiryDate(draftExpiryDate),
+        amount: getSubscriptionAmount(draftPlan, draftCycle),
+      }
+    }))
+    setEditingSubscriptionId(null)
+  }
 
   return (
     <main className="admin-dashboard">
@@ -207,6 +296,15 @@ function AdminDashboard({ firstName, userID }: AdminDashboardProps) {
               <option>Student</option>
               <option>Teacher</option>
             </select>
+            <label className="admin-filter-label" htmlFor="admin-user-search">Search users</label>
+            <input
+              className="admin-search"
+              id="admin-user-search"
+              onChange={event => setUserSearch(event.target.value)}
+              placeholder="Search by ID or name"
+              type="search"
+              value={userSearch}
+            />
             <span className="admin-user-count">{filteredUsers.length} users</span>
             <button className="admin-primary-button" disabled title="User creation is not connected in this preview" type="button">
               + Add User
@@ -222,13 +320,18 @@ function AdminDashboard({ firstName, userID }: AdminDashboardProps) {
                 </tr>
               </thead>
               <tbody>
-                {filteredUsers.map(user => (
+                {filteredUsers.length === 0 ? (
+                  <tr><td colSpan={8}>No users match your search.</td></tr>
+                ) : filteredUsers.map(user => (
                   <tr key={user.id}>
                     <td className="admin-mono">{user.id}</td>
                     <td className="admin-strong admin-nowrap">{user.name}</td>
                     <td><Badge label={user.role} tone={user.role === 'Teacher' ? 'green' : 'blue'} /></td>
                     <td className="admin-muted admin-nowrap">{user.email}</td>
-                    <td>{user.plan === '—' ? <span className="admin-empty-value">—</span> : <Badge label={user.plan} tone="purple" />}</td>
+                    <td>{user.plan === '—'
+                      ? <span className="admin-empty-value">—</span>
+                      : <Badge label={user.plan} tone={user.plan === 'Premium' ? 'purple' : 'blue'} />}
+                    </td>
                     <td><Badge label={user.status} tone={user.status === 'Active' ? 'green' : 'gray'} /></td>
                     <td className="admin-muted admin-nowrap">{user.joined}</td>
                     <td>
@@ -247,27 +350,34 @@ function AdminDashboard({ firstName, userID }: AdminDashboardProps) {
       {activeTab === 'subscriptions' && (
         <div className="admin-section-stack" role="tabpanel" aria-labelledby="admin-tab-subscriptions">
           <section className="admin-panel">
-            <div className="admin-panel-heading"><SectionTitle>All Student Subscriptions</SectionTitle></div>
+            <div className="admin-panel-heading"><SectionTitle>Student Subscriptions</SectionTitle></div>
             <div className="admin-table-scroll">
               <table className="admin-table">
                 <thead>
                   <tr>
-                    {['Student', 'Plan', 'Status', 'Billing Date', 'Amount', 'Actions'].map(heading => (
+                    {['ID', 'Name', 'Plan', 'Status', 'Expiry Date', 'Subscription Cycle', 'Amount', 'Actions'].map(heading => (
                       <th key={heading} scope="col">{heading}</th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
                   {subscriptions.map(subscription => (
-                    <tr key={subscription.name}>
+                    <tr key={subscription.id}>
+                      <td className="admin-mono">{subscription.id}</td>
                       <td className="admin-strong admin-nowrap">{subscription.name}</td>
-                      <td><Badge label={subscription.plan} tone={subscription.plan === 'Pro' ? 'purple' : 'blue'} /></td>
+                      <td><Badge label={subscription.plan} tone={subscription.plan === 'Premium' ? 'purple' : 'blue'} /></td>
                       <td><Badge label={subscription.status} tone={subscription.status === 'Active' ? 'green' : 'gray'} /></td>
-                      <td className="admin-muted admin-nowrap">{subscription.date}</td>
+                      <td className="admin-muted admin-nowrap">{subscription.expiryDate}</td>
+                      <td className="admin-muted admin-nowrap">{subscription.cycle}</td>
                       <td className="admin-strong">{subscription.amount}</td>
                       <td className="admin-action-cell">
-                        <button className="admin-text-button" disabled title="Subscription changes are not connected in this preview" type="button">Upgrade</button>
-                        <button className="admin-text-button admin-text-button--danger" disabled title="Subscription changes are not connected in this preview" type="button">Cancel</button>
+                        <button
+                          className="admin-text-button"
+                          onClick={() => openSubscriptionEditor(subscription)}
+                          type="button"
+                        >
+                          Change
+                        </button>
                       </td>
                     </tr>
                   ))}
@@ -279,9 +389,9 @@ function AdminDashboard({ firstName, userID }: AdminDashboardProps) {
           <section className="admin-panel admin-plan-panel">
             <SectionTitle>Plan Distribution</SectionTitle>
             {[
-              { label: 'Pro Plan', count: 782, color: '#7c3aed' },
-              { label: 'Basic Plan', count: 422, color: '#a78bfa' },
-              { label: 'Free Trial', count: 193, color: '#ddd6fe' },
+              { label: 'Premium', count: 782, color: '#7c3aed' },
+              { label: 'Standard', count: 422, color: '#a78bfa' },
+              { label: 'Free', count: 193, color: '#ddd6fe' },
             ].map(plan => (
               <div className="admin-plan-row" key={plan.label}>
                 <div className="admin-plan-label">
@@ -293,6 +403,96 @@ function AdminDashboard({ firstName, userID }: AdminDashboardProps) {
                 </div>
               </div>
             ))}
+          </section>
+        </div>
+      )}
+
+      {editingSubscription && (
+        <div
+          className="admin-modal-backdrop"
+          onKeyDown={event => {
+            if (event.key === 'Escape') setEditingSubscriptionId(null)
+          }}
+          onClick={event => {
+            if (event.target === event.currentTarget) setEditingSubscriptionId(null)
+          }}
+        >
+          <section
+            aria-labelledby="admin-subscription-dialog-title"
+            aria-modal="true"
+            className="admin-modal"
+            role="dialog"
+          >
+            <h2 id="admin-subscription-dialog-title">Change subscription</h2>
+            <p className="admin-modal-user">{editingSubscription.name}</p>
+            <label className="admin-modal-field" htmlFor="admin-subscription-plan">
+              <span>Plan</span>
+              <select
+                className="admin-filter"
+                id="admin-subscription-plan"
+                onChange={event => setDraftPlan(event.target.value as SubscriptionPlan)}
+                value={draftPlan}
+              >
+                <option>Premium</option>
+                <option>Standard</option>
+                <option>Free</option>
+              </select>
+              <Badge
+                label={draftPlan}
+                tone={draftPlan === 'Premium' ? 'purple' : draftPlan === 'Standard' ? 'blue' : 'gray'}
+              />
+            </label>
+            <label className="admin-modal-field" htmlFor="admin-subscription-status">
+              <span>Status</span>
+              <select
+                className="admin-filter"
+                id="admin-subscription-status"
+                onChange={event => setDraftStatus(event.target.value as 'Active' | 'Inactive')}
+                value={draftStatus}
+              >
+                <option>Active</option>
+                <option>Inactive</option>
+              </select>
+              <Badge label={draftStatus} tone={draftStatus === 'Active' ? 'green' : 'gray'} />
+            </label>
+            <label className="admin-modal-field" htmlFor="admin-subscription-expiry-date">
+              <span>Expiry Date</span>
+              <input
+                className="admin-filter"
+                id="admin-subscription-expiry-date"
+                onChange={event => setDraftExpiryDate(event.target.value)}
+                type="date"
+                value={draftExpiryDate}
+              />
+            </label>
+            <label className="admin-modal-field" htmlFor="admin-subscription-cycle">
+              <span>Subscription Cycle</span>
+              <select
+                className="admin-filter"
+                id="admin-subscription-cycle"
+                onChange={event => setDraftCycle(event.target.value as SubscriptionCycle)}
+                value={draftCycle}
+              >
+                <option>Monthly</option>
+                <option>Yearly</option>
+              </select>
+            </label>
+            <div className="admin-modal-field admin-modal-amount">
+              <span>Amount</span>
+              <output>{getSubscriptionAmount(draftPlan, draftCycle)}</output>
+            </div>
+            <div className="admin-modal-actions">
+              <button
+                className="admin-text-button"
+                onClick={() => setEditingSubscriptionId(null)}
+                type="button"
+              >
+                Cancel
+              </button>
+              <button className="admin-primary-button" onClick={saveSubscriptionChanges} type="button">
+                Save changes
+              </button>
+            </div>
           </section>
         </div>
       )}
