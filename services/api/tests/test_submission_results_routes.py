@@ -12,6 +12,7 @@ import app.services.submission_results as svc
 from app.core.auth import get_current_user
 from app.db.session import get_db
 from app.schemas.submission import ExamType
+from app.schemas.me import UserRoleEnum
 from app.schemas.submission_results import SubmissionGradingState as ExamState, TaskGradingState as TaskState
 
 NOW = datetime(2026, 10, 18, tzinfo=timezone.utc)
@@ -46,8 +47,10 @@ DETAIL = svc.SubmissionDetail(
 def api(monkeypatch):
     db = MagicMock(spec=Session)
     current = Mock()
-    current.user = NS(id=42)
-    current.to_response.return_value = NS(role="student")
+    current.user = NS(
+        id=42,
+        role_id=UserRoleEnum.STUDENT.database_id,
+    )
 
     overrides = main.app.dependency_overrides.copy()
     main.app.dependency_overrides.clear()
@@ -128,7 +131,7 @@ def test_current_exam_route_is_not_mistaken_for_a_submission_id(api, monkeypatch
 
 @pytest.mark.parametrize("path", [BASE, BASE + "/100"])
 def test_results_routes_are_student_only(api, monkeypatch, path):
-    api.current.to_response.return_value = NS(role="teacher")
+    api.current.user.role_id = UserRoleEnum.TEACHER.database_id
     monkeypatch.setattr(routes, "list_submission_summaries_for_student", Mock())
     monkeypatch.setattr(routes, "get_submission_detail_for_student", Mock())
 

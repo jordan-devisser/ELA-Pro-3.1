@@ -23,6 +23,8 @@ from enum import Enum
 from pydantic import BaseModel, ConfigDict
 
 from app.schemas.submission import ExamType
+from app.schemas.review_requests import ReviewRequestResponse
+
 
 class TaskGradingState(str, Enum):
     pending = "pending"
@@ -115,3 +117,4 @@ class SubmissionDetailResponse(ResultsResponseModel):
     overall_band: float | None = None
     task_1: TaskDetailResponse
     task_2: TaskDetailResponse
+    review_request: ReviewRequestResponse | None = None

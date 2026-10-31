@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import './ScoreTrend.css'
 
 export type CriterionKey =
@@ -245,8 +245,21 @@ function ScoreTrendChart({
   points: TrendPoint[]
   series: TrendSeries[]
 }) {
-  const width = Math.max(760, points.length * 76 + 76)
+  const chartContainerRef = useRef<HTMLDivElement>(null)
+  const [width, setWidth] = useState(760)
   const height = 310
+
+  useEffect(() => {
+    const container = chartContainerRef.current
+    if (!container) return
+
+    const resizeObserver = new ResizeObserver(([entry]) => {
+      setWidth(Math.max(320, Math.round(entry.contentRect.width)))
+    })
+    resizeObserver.observe(container)
+    return () => resizeObserver.disconnect()
+  }, [])
+
   const plot = { left: 52, right: 24, top: 42, bottom: 58 }
   const plotWidth = width - plot.left - plot.right
   const plotHeight = height - plot.top - plot.bottom
@@ -262,6 +275,7 @@ function ScoreTrendChart({
     ),
   )
   const seriesWidth = barWidth * series.length + barGap * (series.length - 1)
+  const dateLabelInterval = Math.max(1, Math.ceil(60 / groupWidth))
 
   return (
     <div className="score-trend-chart-area">
@@ -273,9 +287,11 @@ function ScoreTrendChart({
           </span>
         ))}
       </div>
-      <div className="score-trend-chart-scroll">
+      <div className="score-trend-chart-container" ref={chartContainerRef}>
         <svg
           viewBox={`0 0 ${width} ${height}`}
+          width={width}
+          height={height}
           className="score-trend-chart"
           role="img"
           aria-label={`IELTS ${series.map(item => item.label).join(', ')} scores grouped by exam date`}
@@ -352,14 +368,16 @@ function ScoreTrendChart({
                   )
                 })}
 
-                <text
-                  x={groupCenter}
-                  y={height - 32}
-                  textAnchor="middle"
-                  className="score-trend-axis-label"
-                >
-                  {formatDate(point.date, { month: 'short', day: 'numeric' })}
-                </text>
+                {(pointIndex % dateLabelInterval === 0 || pointIndex === points.length - 1) && (
+                  <text
+                    x={groupCenter}
+                    y={height - 32}
+                    textAnchor="middle"
+                    className="score-trend-axis-label"
+                  >
+                    {formatDate(point.date, { month: 'short', day: 'numeric' })}
+                  </text>
+                )}
               </g>
             )
           })}

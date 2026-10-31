@@ -6,12 +6,20 @@ export interface StudentSummary {
   personalBest: number | null
 }
 
+export interface TeacherSummary {
+  activeStudents: number
+  totalSubmissions: number
+  averageBandScore: number
+  pendingReviews: number
+}
+
 interface WelcomeBannerProps {
   firstName: string
   role: string
   userID: number
   // Supply this when dashboard summary data is available; the banner does not fetch it.
   studentSummary?: StudentSummary | null
+  teacherSummary?: TeacherSummary
 }
 
 // Use explicit empty-history values until a summary is supplied.
@@ -31,6 +39,7 @@ function WelcomeBanner({
   role,
   userID,
   studentSummary,
+  teacherSummary,
 }: WelcomeBannerProps) {
   const now = new Date()
   const currentDate = new Intl.DateTimeFormat(undefined, {
@@ -43,18 +52,27 @@ function WelcomeBanner({
   // Keep the same display shape for empty history and supplied summary data.
   const summary = studentSummary ?? emptySummary
   const summaryItems = [
-    [String(summary.totalSubmissions), 'Total Submissions'],
-    [formatBand(summary.averageBandScore), 'Avg Band Score'],
-    [formatBand(summary.personalBest), 'Personal Best'],
+    [String(summary.totalSubmissions), 'Current Submissions'],
+    [formatBand(summary.averageBandScore), 'Remaining Submissions'],
+    [formatBand(summary.personalBest), 'Remaining Reviews'],
   ]
+  const teacherSummaryItems = teacherSummary
+    ? [
+        [String(teacherSummary.activeStudents), 'Active Students'],
+        [String(teacherSummary.totalSubmissions), 'Total Submissions'],
+        [teacherSummary.averageBandScore.toFixed(1), 'Cohort Avg Band'],
+      ]
+    : []
 
   return (
-    <section className="welcome-banner" aria-label="Welcome">
+    <section className={`welcome-banner${role === 'teacher' ? ' welcome-banner--teacher' : ''}`} aria-label="Welcome">
       <div
         className="welcome-background"
         style={{
           background:
-            'linear-gradient(135deg, #1D4ED8 0%, #2563EB 70%, #3B82F6 100%)',
+            role === 'teacher'
+              ? 'linear-gradient(135deg, #065F46 0%, #059669 70%, #10B981 100%)'
+              : 'linear-gradient(135deg, #1D4ED8 0%, #2563EB 70%, #3B82F6 100%)',
         }}
       >
         <div
@@ -63,13 +81,13 @@ function WelcomeBanner({
         />
         <p className="Date-msg">{currentDate}</p>
         <h1 className="Welcome-msg">
-          {greeting}, {firstName} {userID}.
+            {role === 'teacher' ? `Welcome back, ${firstName}.` : `${greeting}, ${firstName} ${userID}.`}
         </h1>
         {/* Student specific details */}
         {role === 'student' && (
           <>
             <p className="Date-msg">
-              You've submitted {summary.totalSubmissions} essays. Average band:{' '}
+              You've submitted a total of {summary.totalSubmissions} essays. Average band:{' '}
               {formatBand(summary.averageBandScore)}
             </p>
             <div className="score-summary">
@@ -84,9 +102,25 @@ function WelcomeBanner({
         )}
         {/* Teacher and admin specific details */}
         {role === 'teacher' && (
-          <p className="Date-msg">
-            You have 3 pending reviews and 2 new messages.
-          </p>
+          <>
+            <p className="Date-msg">
+              {teacherSummary
+                ? teacherSummary.pendingReviews > 0
+                  ? `${teacherSummary.pendingReviews} submission${teacherSummary.pendingReviews === 1 ? '' : 's'} flagged for review.`
+                  : 'No disputes pending.'
+                : 'Review your students’ latest submissions and progress.'}
+            </p>
+            {teacherSummaryItems.length > 0 && (
+              <div className="score-summary teacher-summary">
+                {teacherSummaryItems.map(([value, label]) => (
+                  <div key={label}>
+                    <p className="Welcome-msg">{value}</p>
+                    <p className="Date-msg">{label}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </>
         )}
 
         {role === 'admin' && (

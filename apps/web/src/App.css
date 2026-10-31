@@ -99,8 +99,6 @@ h1 {
 .start-exam-button:hover {
   opacity: 0.9;
 }
-
-
 /* Exam attempt table */
 .student-history {
   display: flex;
@@ -159,34 +157,26 @@ h1 {
 .submission-status {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  font-size: 13px;
+  padding: 5px 10px;
+  border: 1px solid;
+  border-radius: 999px;
+  font-size: 12px;
   font-weight: 600;
-}
-.submission-status::before {
-  width: 14px;
-  height: 14px;
-  border: 2px solid currentColor;
-  border-radius: 50%;
-  content: '';
 }
 .submission-status--pending {
   color: #d97706;
-}
-.submission-status--pending::before {
-  background: radial-gradient(circle, currentColor 0 3px, transparent 3.5px);
+  border-color: #fcd34d;
+  background: #fffbeb;
 }
 .submission-status--failed {
   color: #dc2626;
-}
-.submission-status--failed::before {
-  background: radial-gradient(circle, currentColor 0 3px, transparent 3.5px);
+  border-color: #fecaca;
+  background: #fef2f2;
 }
 .submission-status--feedback {
   color: #059669;
-}
-.submission-status--feedback::before {
-  background: radial-gradient(circle, currentColor 0 3px, transparent 3.5px);
+  border-color: #a7f3d0;
+  background: #ecfdf5;
 }
 .exam-attempt-table .attempt-empty-state {
   padding: 28px 16px;
@@ -388,6 +378,36 @@ h1 {
   justify-content: flex-start;
   margin-top: 12px;
 }
+.review-button-tooltip {
+  position: relative;
+  display: inline-flex;
+}
+.review-button-tooltip-text {
+  position: absolute;
+  z-index: 2;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  width: max-content;
+  max-width: min(280px, calc(100vw - 40px));
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: #1f2937;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+  text-align: center;
+  white-space: normal;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 4px);
+  transition: opacity 120ms ease, transform 120ms ease;
+}
+.review-button-tooltip:hover .review-button-tooltip-text,
+.review-button-tooltip:focus .review-button-tooltip-text {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
 .review-button {
   padding: 10px 20px;
   border: 0;
@@ -404,6 +424,27 @@ h1 {
 .review-button:hover {
   background: #c2410c;
   box-shadow: 0 2px 5px rgba(15, 23, 42, 0.12);
+}
+.review-button:disabled,
+.review-button.is-disabled {
+  background: #e5e7eb;
+  color: #9ca3af;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+.review-button:disabled:hover,
+.review-button.is-disabled:hover {
+  background: #e5e7eb;
+  box-shadow: none;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
 }
 .review-button:focus-visible {
   outline: 3px solid #fdba74;
@@ -435,6 +476,38 @@ h1 {
   }
   .exam-attempt-table {
     min-width: 720px;
+  }
+  .attempt-details-row td {
+    padding: 10px 12px 16px;
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  .attempt-task-writing-panel,
+  .attempt-task-criteria-panel {
+    padding: 10px;
+  }
+  .attempt-task-writing-panel p,
+  .attempt-task-criteria li,
+  .attempt-task-result-feedback {
+    font-size: 13px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+  .attempt-task-details h3 {
+    font-size: 14px;
+  }
+  .attempt-task-details h4 {
+    font-size: 12px;
+  }
+  .attempt-task-result-meta,
+  .attempt-criterion-annotation {
+    font-size: 11px;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+  }
+  .attempt-task-result-heading {
+    align-items: flex-start;
+    font-size: 13px;
   }
   .attempt-task-criteria {
     grid-template-columns: minmax(0, 1fr);

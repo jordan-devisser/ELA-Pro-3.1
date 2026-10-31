@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import admin_users, auth, me, health, submissions
+from app.api.routes import admin_users, auth, me, health, review_requests, submissions, teacher
 from app.core.settings import get_settings
 from app.workers.grading_jobs import run_grading_loop
 from app.workers.submission_timeouts import run_timeout_loop
@@ -53,3 +53,6 @@ app.include_router(me.router, prefix=PREFIX)
 app.include_router(health.router, prefix=PREFIX)
 app.include_router(submissions.router, prefix=PREFIX)
 app.include_router(admin_users.router, prefix=PREFIX)
+app.include_router(admin_users.subscription_plans_router, prefix=PREFIX)
+app.include_router(review_requests.router, prefix=PREFIX)
+app.include_router(teacher.router, prefix=PREFIX)

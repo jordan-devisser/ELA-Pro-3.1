@@ -221,6 +221,18 @@ function AppRoutes() {
             }
           />
           <Route
+            path="/__preview/teacher"
+            element={
+              <>
+                <TopBanner homePath="/__preview/teacher" />
+                <TeacherDashboard
+                  firstName={currentUser?.first_name ?? 'Dr. Chen'}
+                  userID={currentUser?.id ?? 2}
+                />
+              </>
+            }
+          />
+          <Route
             path="/__preview/admin"
             element={
               <>

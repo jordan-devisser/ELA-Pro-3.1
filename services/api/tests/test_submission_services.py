@@ -67,7 +67,6 @@ def state(monkeypatch):
             task_id=task.id,
             draft_text="Saved answer",
             word_count=2,
-            client_saved_at=START,
             server_saved_at=START,
         )
         for task in tasks
@@ -101,6 +100,7 @@ def state(monkeypatch):
             user_id=42,
             started_at=START,
             submitted_at=None,
+            status="open",
         ),
     )
 
@@ -201,6 +201,7 @@ def test_begin_creates_submission_and_two_empty_drafts(
     assert isinstance(submission, Submissions)
     assert submission.user_id == 42
     assert submission.submitted_at is None
+    assert submission.status == "open"
     assert result.submission_id == submission.id
     assert len(drafts) == 2
 
@@ -219,7 +220,7 @@ def test_begin_creates_submission_and_two_empty_drafts(
     assert_sql(
         st.db.scalar.call_args_list[0].args[0],
         "submissions.user_id = 42",
-        "submissions.submitted_at IS NULL",
+        "submissions.status = 'open'",
     )
     for call, type_id in zip(
         st.db.scalar.call_args_list[1:], type_ids,
@@ -281,7 +282,7 @@ def test_current_exam_restores_drafts_and_original_deadline(state):
     assert_sql(
         state.db.scalar.call_args.args[0],
         "submissions.user_id = 42",
-        "submissions.submitted_at IS NULL",
+        "submissions.status = 'open'",
         "ORDER BY submissions.started_at DESC",
         "LIMIT 1",
     )
@@ -353,7 +354,7 @@ def test_get_draft_returns_task_metadata_and_scopes_to_owner(state):
         "submission_drafts.submission_id = 100",
         "submission_drafts.task_id = 11",
         "submissions.user_id = 42",
-        "submissions.submitted_at IS NULL",
+        "submissions.status = 'open'",
     )
 
 
@@ -379,7 +380,6 @@ def test_autosave_updates_only_requested_draft_before_deadline(state):
     ) == (100, 11, 3)
     assert result.server_saved_at == state.now
     assert state.drafts[0].draft_text == "A newer answer"
-    assert state.drafts[0].client_saved_at == state.now
     assert state.drafts[1].draft_text == "Saved answer"
     assert state.drafts[1].server_saved_at == START
 
@@ -436,6 +436,7 @@ def test_autosave_rejects_at_or_after_deadline(state, delta):
 def test_missing_or_closed_submission(state, closed, operation, error):
     if closed:
         state.submission.submitted_at = START
+        state.submission.status = "submitted"
     else:
         state.db.scalar.return_value = None
 
@@ -484,6 +485,7 @@ def assert_finalized(st, result, texts, when, reason):
     assert [response.response_text for response in responses] == texts
     assert result.submission_id == 100
     assert result.submitted_at == st.submission.submitted_at == when
+    assert st.submission.status == "submitted"
     assert result.finalization_reason == reason
 
     for response, job, returned in zip(
@@ -590,3 +592,25 @@ def test_submit_rejects_task_set_mismatch_before_modifying_drafts(
     )
     assert state.submission.submitted_at is None
     assert state.added == []
+
+@pytest.mark.parametrize("operation, error", [
+    ("autosave", svc.SubmissionDraftNotFoundError),
+    ("submit", svc.SubmissionFinalizationNotFoundError),
+    ("timeout", svc.SubmissionFinalizationNotFoundError),
+])
+def test_abandoned_submission_cannot_be_saved_or_finalized(state, operation, error):
+    state.submission.status = "abandoned"
+
+    with pytest.raises(error):
+        if operation == "autosave":
+            save(state)
+        elif operation == "submit":
+            submit(state)
+        else:
+            svc.finalize_timed_out_submission(
+                state.db, submission_id=100, now=END,
+            )
+
+    assert state.submission.status == "abandoned"
+    assert state.added == []
+    state.db.execute.assert_not_called()

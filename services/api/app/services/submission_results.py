@@ -2,17 +2,23 @@
 The purpose of this file is to provide the services that load a Student's finished exams and their feedback, for the
 frontend's exam history and feedback screens.
 
-list_submission_summaries_for_student() returns every finished exam (submitted_at is set) for one Student, newest first.
+list_submission_summaries_for_student() returns every finished exam (status is SUBMITTED) for one Student, newest first.
 Each exam has its two tasks, and for each task the latest grade: the task's overall band and its four criteria bands.
 
 get_submission_detail_for_student() returns one finished exam with everything needed to show its feedback: the task
 questions, the Student's writing, and for each task the latest grade's feedback summary, criteria comments and annotations.
 An exam that does not exist, belongs to another Student, or has not been submitted yet raises SubmissionResultsNotFoundError,
-so the route can answer 404 without revealing whether the exam exists.
+so the route can answer 404 without revealing whether the exam exists. The detail also includes the exam's active teacher 
+review request, if there is one (see services/review_requests.py).
+
+list_submission_summaries_for_teacher() and get_submission_detail_for_teacher() are the Teacher's versions of the same two
+screens. They work on every Student's exams, and each exam also carries who the Student is. The list can be narrowed to one
+Student and is paged (limit/offset), and each row carries the exam's review request status. The detail carries the Teacher's
+version of the review request, which also says which teacher has each task (see services/teacher_reviews.py).
 
 The procedure for both is the same:
 
-1) Load the Student's submitted exams.
+1) Load the submitted exams (the Student's own, or for a Teacher, everyone's).
 2) Load their responses, together with each response's task, task type and grading job.
 3) Load every result revision for those responses, and keep only the latest revision for each response. Grades are never
 overwritten: a teacher's review is saved as a new revision, so the latest revision is always the one to show.
@@ -25,7 +31,7 @@ so one bad exam cannot break a Student's whole dashboard. For the detail view, i
 
 import logging
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, fields, replace
 from datetime import datetime
 from decimal import Decimal
 
@@ -34,10 +40,20 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.models.tables import ResultsDetail, ResultsOverall, SubmissionResponses, Submissions, Tasks
 from app.schemas.grading import CRITERIA_IDS
-from app.schemas.submission import ExamType
+from app.schemas.review_requests import ReviewRequestStatus
+from app.schemas.submission import ExamType, SubmissionStatusEnum
 from app.schemas.submission_results import SubmissionGradingState, TaskGradingState
 from app.services.grading import round_to_half_band
 from app.services.submissions import TASK_TYPE_IDS_BY_EXAM_TYPE
+from app.services.review_requests import ReviewRequestSummary, get_active_review_request
+from app.services.teacher_reviews import (
+    TeacherReviewRequestSummary,
+    UserSummary,
+    get_review_request_for_teacher,
+    get_review_request_statuses,
+    to_user_summary
+)
+
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -138,6 +154,18 @@ class SubmissionDetail:
     overall_band: float | None
     task_1: TaskDetail
     task_2: TaskDetail
+    review_request: ReviewRequestSummary | None = None
+
+@dataclass(frozen=True)
+class TeacherSubmissionSummary(SubmissionSummary):
+    student: UserSummary
+    review_request_status: ReviewRequestStatus | None
+
+@dataclass(frozen=True)
+class TeacherSubmissionDetail(SubmissionDetail):
+    # Replaces the Student's version of the review request, adding which teacher has each task
+    review_request: TeacherReviewRequestSummary | None = None
+    student: UserSummary | None = None
 
 # EXAM HISTORY PROCEDURE
 
@@ -146,11 +174,49 @@ def list_submission_summaries_for_student(db: Session, *, student_id: int) -> li
         select(Submissions)
         .where(
             Submissions.user_id == student_id,
-            Submissions.submitted_at.is_not(None)
+            Submissions.status == SubmissionStatusEnum.SUBMITTED
         )
         .order_by(Submissions.submitted_at.desc(), Submissions.id.desc())
     ).all()
 
+    return _build_summaries(db, submissions)
+
+def list_submission_summaries_for_teacher(
+        db: Session,
+        *,
+        student_id: int | None = None,
+        limit: int = 50,
+        offset: int = 0
+) -> list[TeacherSubmissionSummary]:
+    query = (
+        select(Submissions)
+        .options(joinedload(Submissions.user))
+        .where(Submissions.status == SubmissionStatusEnum.SUBMITTED)
+    )
+    if student_id is not None:
+        query = query.where(Submissions.user_id == student_id)
+
+    submissions = db.scalars(
+        query
+        .order_by(Submissions.submitted_at.desc(), Submissions.id.desc())
+        .limit(limit)
+        .offset(offset)
+    ).all()
+
+    summaries = _build_summaries(db, submissions)
+    students = {submission.id: to_user_summary(submission.user) for submission in submissions}
+    review_statuses = get_review_request_statuses(db, [summary.submission_id for summary in summaries])
+
+    return [
+        TeacherSubmissionSummary(
+            **_field_values(summary),
+            student=students[summary.submission_id],
+            review_request_status=review_statuses.get(summary.submission_id)
+        )
+        for summary in summaries
+    ]
+
+def _build_summaries(db: Session, submissions: list[Submissions]) -> list[SubmissionSummary]:
     if not submissions:
         return []
 
@@ -192,13 +258,46 @@ def get_submission_detail_for_student(db: Session, *, student_id: int, submissio
         .where(
             Submissions.id == submission_id,
             Submissions.user_id == student_id,
-            Submissions.submitted_at.is_not(None)
+            Submissions.status == SubmissionStatusEnum.SUBMITTED
         )
     )
 
     if submission is None:
         raise SubmissionResultsNotFoundError()
 
+    detail = _build_detail(db, submission)
+    review_request = get_active_review_request(
+        db,
+        submission_id=submission.id,
+        response_1_id=detail.task_1.response_id,
+        response_2_id=detail.task_2.response_id
+    )
+
+    return replace(detail, review_request=review_request)
+
+def get_submission_detail_for_teacher(db: Session, *, submission_id: int) -> TeacherSubmissionDetail:
+    submission = db.scalar(
+        select(Submissions)
+        .options(joinedload(Submissions.user))
+        .where(
+            Submissions.id == submission_id,
+            Submissions.status == SubmissionStatusEnum.SUBMITTED
+        )
+    )
+
+    if submission is None:
+        raise SubmissionResultsNotFoundError()
+
+    detail = _build_detail(db, submission)
+
+    return TeacherSubmissionDetail(
+        **_field_values(detail, exclude={"review_request"}),
+        review_request=get_review_request_for_teacher(db, submission_id=submission.id),
+        student=to_user_summary(submission.user)
+    )
+
+def _build_detail(db: Session, submission: Submissions) -> SubmissionDetail:
+    # Everything on the feedback screen except the review request, which differs between the Student's and Teacher's views
     responses = _load_responses(db, [submission.id]).get(submission.id, [])
     response_1, response_2 = _split_by_task_number(responses)
     latest_results = _load_latest_results(db, [response_1.id, response_2.id], with_feedback=True)
@@ -214,7 +313,8 @@ def get_submission_detail_for_student(db: Session, *, student_id: int, submissio
         grading_state=_submission_grading_state(task_1.grading_state, task_2.grading_state),
         overall_band=_exam_overall_band(task_1.overall_band, task_2.overall_band),
         task_1=task_1,
-        task_2=task_2
+        task_2=task_2,
+        review_request=None
     )
 
 # LOADING HELPERS
@@ -269,6 +369,10 @@ def _split_by_task_number(responses: list[SubmissionResponses]) -> tuple[Submiss
     return by_task_number[1], by_task_number[2]
 
 # CONVERSION HELPERS
+
+def _field_values(obj, *, exclude: set[str] = frozenset()) -> dict:
+    # A dataclass's fields as a dict, without converting nested dataclasses (unlike dataclasses.asdict)
+    return {field.name: getattr(obj, field.name) for field in fields(obj) if field.name not in exclude}
 
 def _to_task_summary(response: SubmissionResponses, result: ResultsOverall | None) -> TaskSummary:
     return TaskSummary(**_task_summary_fields(response, result))

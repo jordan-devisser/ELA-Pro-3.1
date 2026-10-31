@@ -184,6 +184,7 @@ class Users(Base):
     tasks_updated_by: Mapped[list['Tasks']] = relationship('Tasks', foreign_keys='[Tasks.updated_by]', back_populates='users_')
     user_identities: Mapped[list['UserIdentities']] = relationship('UserIdentities', back_populates='user')
     results_overall: Mapped[list['ResultsOverall']] = relationship('ResultsOverall', back_populates='users')
+    review_requests: Mapped[list['ReviewRequests']] = relationship('ReviewRequests', back_populates='users')
 
 
 class AuditLog(Base):
@@ -231,15 +232,19 @@ class Sessions(Base):
 class Submissions(Base):
     __tablename__ = 'submissions'
     __table_args__ = (
+        CheckConstraint("status::text = 'submitted'::text AND submitted_at IS NOT NULL OR (status::text = ANY (ARRAY['open'::character varying, 'abandoned'::character varying]::text[])) AND submitted_at IS NULL", name='ck_submissions_status'),
+        CheckConstraint("status::text = ANY (ARRAY['open'::character varying, 'submitted'::character varying, 'abandoned'::character varying]::text[])", name='submissions_status_check'),
         CheckConstraint('submitted_at IS NULL OR submitted_at >= started_at', name='ck_submissions_order'),
         ForeignKeyConstraint(['user_id'], ['users.id'], name='submissions_user_id_fkey'),
         PrimaryKeyConstraint('id', name='submissions_pkey'),
-        Index('ix_submissions_user', 'user_id', 'started_at')
+        Index('ix_submissions_user', 'user_id', 'started_at'),
+        Index('ux_submissions_one_open', 'user_id', postgresql_where="((status)::text = 'open'::text)", unique=True)
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True, start=1, increment=1, minvalue=1, maxvalue=9223372036854775807, cycle=False, cache=1), primary_key=True, autoincrement=True)
     user_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
     started_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, server_default=text('now()'))
+    status: Mapped[str] = mapped_column(String(20), nullable=False, server_default=text("'open'::character varying"))
     submitted_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
 
     user: Mapped['Users'] = relationship('Users', back_populates='submissions')
@@ -333,7 +338,6 @@ class SubmissionDrafts(Base):
     task_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     draft_text: Mapped[str] = mapped_column(Text, nullable=False)
     word_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text('0'))
-    client_saved_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False)
     server_saved_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, server_default=text('now()'))
 
     submission: Mapped['Submissions'] = relationship('Submissions', back_populates='submission_drafts')
@@ -364,6 +368,7 @@ class SubmissionResponses(Base):
     task: Mapped['Tasks'] = relationship('Tasks', back_populates='submission_responses')
     grading_jobs: Mapped['GradingJobs'] = relationship('GradingJobs', uselist=False, back_populates='response')
     results_overall: Mapped[list['ResultsOverall']] = relationship('ResultsOverall', back_populates='response')
+    review_requests: Mapped[list['ReviewRequests']] = relationship('ReviewRequests', back_populates='response')
 
 
 class GradingJobs(Base):
@@ -419,6 +424,7 @@ class ResultsOverall(Base):
     users: Mapped[Optional['Users']] = relationship('Users', back_populates='results_overall')
     response: Mapped['SubmissionResponses'] = relationship('SubmissionResponses', back_populates='results_overall')
     results_detail: Mapped[list['ResultsDetail']] = relationship('ResultsDetail', back_populates='overall')
+    review_requests: Mapped[list['ReviewRequests']] = relationship('ReviewRequests', back_populates='result')
 
 
 class ResultsDetail(Base):
@@ -464,6 +470,36 @@ class RetrievalLog(Base):
 
     exemplar: Mapped['Exemplars'] = relationship('Exemplars', back_populates='retrieval_log')
     job: Mapped['GradingJobs'] = relationship('GradingJobs', back_populates='retrieval_log')
+
+
+class ReviewRequests(Base):
+    __tablename__ = 'review_requests'
+    __table_args__ = (
+        CheckConstraint('closed_at IS NULL OR closed_at >= requested_at', name='ck_review_requests_order'),
+        CheckConstraint("status::text = 'pending'::text AND closed_at IS NULL AND result_id IS NULL OR status::text = 'completed'::text AND closed_at IS NOT NULL AND result_id IS NOT NULL OR status::text = 'cancelled'::text AND closed_at IS NOT NULL AND result_id IS NULL", name='ck_review_requests_state'),
+        CheckConstraint("status::text = ANY (ARRAY['pending'::character varying, 'completed'::character varying, 'cancelled'::character varying]::text[])", name='review_requests_status_check'),
+        CheckConstraint('student_comment IS NULL OR char_length(btrim(student_comment)) >= 1 AND char_length(btrim(student_comment)) <= 1000', name='ck_review_requests_comment'),
+        ForeignKeyConstraint(['assigned_to'], ['users.id'], name='review_requests_assigned_to_fkey'),
+        ForeignKeyConstraint(['response_id'], ['submission_responses.id'], ondelete='CASCADE', name='review_requests_response_id_fkey'),
+        ForeignKeyConstraint(['result_id'], ['results_overall.id'], name='review_requests_result_id_fkey'),
+        PrimaryKeyConstraint('id', name='review_requests_pkey'),
+        Index('ix_review_requests_queue', 'assigned_to', 'requested_at', postgresql_where="((status)::text = 'pending'::text)"),
+        Index('ix_review_requests_response', 'response_id', 'requested_at'),
+        Index('ux_review_requests_one_active', 'response_id', postgresql_where="((status)::text <> 'cancelled'::text)", unique=True)
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True, start=1, increment=1, minvalue=1, maxvalue=9223372036854775807, cycle=False, cache=1), primary_key=True, autoincrement=True)
+    response_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    assigned_to: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, server_default=text("'pending'::character varying"))
+    requested_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, server_default=text('now()'))
+    student_comment: Mapped[Optional[str]] = mapped_column(Text)
+    closed_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
+    result_id: Mapped[Optional[int]] = mapped_column(BigInteger)
+
+    users: Mapped['Users'] = relationship('Users', back_populates='review_requests')
+    response: Mapped['SubmissionResponses'] = relationship('SubmissionResponses', back_populates='review_requests')
+    result: Mapped[Optional['ResultsOverall']] = relationship('ResultsOverall', back_populates='review_requests')
 
 
 class ResultsAnnotations(Base):
