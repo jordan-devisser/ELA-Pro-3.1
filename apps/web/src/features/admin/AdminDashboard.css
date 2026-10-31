@@ -274,6 +274,52 @@
   font-size: 13px;
 }
 
+.admin-modal-description {
+  margin: 8px 0 20px;
+  color: #6b7280;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.admin-add-user-form {
+  display: grid;
+  gap: 14px;
+}
+
+.admin-form-field {
+  display: grid;
+  gap: 6px;
+  color: #4b5563;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.admin-form-field input,
+.admin-form-field select {
+  width: 100%;
+  min-width: 0;
+  padding: 9px 10px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #1f2937;
+  font: inherit;
+  font-weight: 400;
+}
+
+.admin-form-field input:focus,
+.admin-form-field select:focus {
+  border-color: #7c3aed;
+  outline: 3px solid #c4b5fd;
+  outline-offset: 1px;
+}
+
+.admin-modal-error {
+  margin: 0;
+  color: #b91c1c;
+  font-size: 13px;
+}
+
 .admin-modal-field {
   display: grid;
   grid-template-columns: 90px 1fr auto;

@@ -1,5 +1,8 @@
-import { useState } from 'react'
+import { useState, type FormEvent } from 'react'
+import { InteractionRequiredAuthError } from '@azure/msal-browser'
+import { useMsal } from '@azure/msal-react'
 
+import { tokenRequest } from '../../auth/msalConfig'
 import './AdminDashboard.css'
 
 interface AdminDashboardProps {
@@ -8,7 +11,8 @@ interface AdminDashboardProps {
 }
 
 type AdminTab = 'users' | 'subscriptions' | 'metrics' | 'audit'
-type UserRole = 'Student' | 'Teacher'
+type UserRole = 'Student' | 'Teacher' | 'Admin'
+type PreregisteredRole = 'teacher' | 'admin'
 type SubscriptionPlan = 'Premium' | 'Standard' | 'Free'
 type SubscriptionStatus = 'Active' | 'Inactive'
 type SubscriptionPlanFilter = 'All' | SubscriptionPlan
@@ -22,6 +26,20 @@ interface AdminUser {
   plan: string
   status: 'Active' | 'Inactive'
   joined: string
+}
+
+interface PreregisteredUserResponse {
+  id: number
+  email: string
+  first_name: string
+  last_name: string
+  role: PreregisteredRole
+  is_active: boolean
+  entra_identity_linked: false
+}
+
+interface ApiErrorBody {
+  detail?: string | { message?: string }
 }
 
 interface AdminSubscription {
@@ -45,7 +63,7 @@ interface AuditEntry {
   type: 'user' | 'billing' | 'data' | 'auth'
 }
 
-const users: AdminUser[] = [
+const initialUsers: AdminUser[] = [
   { id: 'USR-001', name: 'Maya Okafor', role: 'Student', email: 'maya.o@email.com', plan: 'Premium', status: 'Active', joined: 'Jan 12, 2026' },
   { id: 'USR-002', name: 'Dr. Liang Chen', role: 'Teacher', email: 'l.chen@elapro.com', plan: ' ', status: 'Active', joined: 'Sep 1, 2025' },
   { id: 'USR-003', name: 'James Fitzgerald', role: 'Student', email: 'james.f@email.com', plan: 'Standard', status: 'Active', joined: 'Mar 3, 2026' },
@@ -54,6 +72,16 @@ const users: AdminUser[] = [
   { id: 'USR-006', name: 'Carlos Mendez', role: 'Student', email: 'c.mendez@email.com', plan: 'Standard', status: 'Inactive', joined: 'Apr 7, 2026' },
   { id: 'USR-007', name: 'Ava Patel', role: 'Student', email: 'ava.patel@email.com', plan: 'Free', status: 'Active', joined: 'Oct 31, 2026' },
 ]
+
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000'
+const ADMIN_USERS_PATH = '/api/v1/admin/users'
+
+async function getApiError(response: Response): Promise<string> {
+  const body = (await response.json().catch(() => null)) as ApiErrorBody | null
+  if (typeof body?.detail === 'string') return body.detail
+  if (typeof body?.detail?.message === 'string') return body.detail.message
+  return `The request failed (${response.status}). Please try again.`
+}
 
 const initialSubscriptions: AdminSubscription[] = [
   { id: 'USR-001', name: 'Maya Okafor', plan: 'Premium', status: 'Active', expiryDate: 'Aug 22, 2026', cycle: 'Monthly', amount: '$29.99' },
@@ -180,8 +208,17 @@ function Chart({ data, color, formatValue }: {
 }
 
 function AdminDashboard({ firstName, userID }: AdminDashboardProps) {
+  const { instance, accounts } = useMsal()
   const [activeTab, setActiveTab] = useState<AdminTab>('users')
   const [filterRole, setFilterRole] = useState<'All' | UserRole>('All')
+  const [users, setUsers] = useState(initialUsers)
+  const [isAddUserOpen, setIsAddUserOpen] = useState(false)
+  const [newUserFirstName, setNewUserFirstName] = useState('')
+  const [newUserLastName, setNewUserLastName] = useState('')
+  const [newUserEmail, setNewUserEmail] = useState('')
+  const [newUserRole, setNewUserRole] = useState<PreregisteredRole>('teacher')
+  const [isCreatingUser, setIsCreatingUser] = useState(false)
+  const [createUserError, setCreateUserError] = useState<string | null>(null)
   const [subscriptions, setSubscriptions] = useState(initialSubscriptions)
   const [editingSubscriptionId, setEditingSubscriptionId] = useState<string | null>(null)
   const [draftPlan, setDraftPlan] = useState<SubscriptionPlan>('Standard')
@@ -233,6 +270,90 @@ function AdminDashboard({ firstName, userID }: AdminDashboardProps) {
       }
     }))
     setEditingSubscriptionId(null)
+  }
+
+  const closeAddUserDialog = () => {
+    if (isCreatingUser) return
+
+    setIsAddUserOpen(false)
+    setCreateUserError(null)
+  }
+
+  const handleAddUserSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setCreateUserError(null)
+
+    const account = instance.getActiveAccount() ?? accounts[0]
+    if (!account) {
+      setCreateUserError('Your signed-in account could not be found. Please sign in again.')
+      return
+    }
+
+    setIsCreatingUser(true)
+    try {
+      let accessToken: string
+      try {
+        const token = await instance.acquireTokenSilent({ ...tokenRequest, account })
+        accessToken = token.accessToken
+      } catch (tokenError) {
+        if (tokenError instanceof InteractionRequiredAuthError) {
+          void instance.acquireTokenRedirect({ ...tokenRequest, account })
+        }
+        throw new Error('Unable to get an access token for the admin API. Please sign in again.', {
+          cause: tokenError,
+        })
+      }
+
+      const response = await fetch(`${API_BASE_URL}${ADMIN_USERS_PATH}`, {
+        method: 'POST',
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify({
+          email: newUserEmail.trim(),
+          first_name: newUserFirstName.trim(),
+          last_name: newUserLastName.trim(),
+          role: newUserRole,
+        }),
+      })
+      if (!response.ok) throw new Error(await getApiError(response))
+
+      const createdUser = (await response.json()) as PreregisteredUserResponse
+      if (
+        typeof createdUser.id !== 'number' ||
+        typeof createdUser.email !== 'string' ||
+        typeof createdUser.first_name !== 'string' ||
+        typeof createdUser.last_name !== 'string'
+      ) {
+        throw new Error('The admin API returned an unexpected response when creating the user.')
+      }
+
+      const joined = new Intl.DateTimeFormat(undefined, {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+      }).format(new Date())
+      setUsers(current => [{
+        id: `USR-${String(createdUser.id).padStart(3, '0')}`,
+        name: `${createdUser.first_name} ${createdUser.last_name}`,
+        role: createdUser.role === 'teacher' ? 'Teacher' : 'Admin',
+        email: createdUser.email,
+        plan: ' ',
+        status: createdUser.is_active ? 'Active' : 'Inactive',
+        joined,
+      }, ...current])
+      setNewUserFirstName('')
+      setNewUserLastName('')
+      setNewUserEmail('')
+      setNewUserRole('teacher')
+      setIsAddUserOpen(false)
+    } catch (error) {
+      setCreateUserError(error instanceof Error ? error.message : 'Unable to create user.')
+    } finally {
+      setIsCreatingUser(false)
+    }
   }
 
   return (
@@ -304,6 +425,7 @@ function AdminDashboard({ firstName, userID }: AdminDashboardProps) {
               <option>All</option>
               <option>Student</option>
               <option>Teacher</option>
+              <option>Admin</option>
             </select>
             <label className="admin-filter-label" htmlFor="admin-user-search">Search users</label>
             <input
@@ -315,7 +437,14 @@ function AdminDashboard({ firstName, userID }: AdminDashboardProps) {
               value={userSearch}
             />
             <span className="admin-user-count">{filteredUsers.length} users</span>
-            <button className="admin-primary-button" disabled title="User creation is not connected in this preview" type="button">
+            <button
+              className="admin-primary-button"
+              onClick={() => {
+                setCreateUserError(null)
+                setIsAddUserOpen(true)
+              }}
+              type="button"
+            >
               + Add User
             </button>
           </div>
@@ -357,6 +486,90 @@ function AdminDashboard({ firstName, userID }: AdminDashboardProps) {
             </table>
           </div>
         </section>
+      )}
+
+      {isAddUserOpen && (
+        <div
+          className="admin-modal-backdrop"
+          onKeyDown={event => {
+            if (event.key === 'Escape') closeAddUserDialog()
+          }}
+          onClick={event => {
+            if (event.target === event.currentTarget) closeAddUserDialog()
+          }}
+        >
+          <section
+            aria-labelledby="admin-add-user-dialog-title"
+            aria-modal="true"
+            className="admin-modal"
+            role="dialog"
+          >
+            <h2 id="admin-add-user-dialog-title">Add user</h2>
+            <p className="admin-modal-description">
+              Preregister a Teacher or Admin. They can link their account by signing in with this email address.
+            </p>
+            <form className="admin-add-user-form" onSubmit={event => void handleAddUserSubmit(event)}>
+              <label className="admin-form-field" htmlFor="admin-new-user-first-name">
+                First name
+                <input
+                  autoComplete="given-name"
+                  id="admin-new-user-first-name"
+                  maxLength={50}
+                  onChange={event => setNewUserFirstName(event.target.value)}
+                  required
+                  value={newUserFirstName}
+                />
+              </label>
+              <label className="admin-form-field" htmlFor="admin-new-user-last-name">
+                Last name
+                <input
+                  autoComplete="family-name"
+                  id="admin-new-user-last-name"
+                  maxLength={50}
+                  onChange={event => setNewUserLastName(event.target.value)}
+                  required
+                  value={newUserLastName}
+                />
+              </label>
+              <label className="admin-form-field" htmlFor="admin-new-user-email">
+                Email address
+                <input
+                  autoComplete="email"
+                  id="admin-new-user-email"
+                  onChange={event => setNewUserEmail(event.target.value)}
+                  required
+                  type="email"
+                  value={newUserEmail}
+                />
+              </label>
+              <label className="admin-form-field" htmlFor="admin-new-user-role">
+                Role
+                <select
+                  id="admin-new-user-role"
+                  onChange={event => setNewUserRole(event.target.value as PreregisteredRole)}
+                  value={newUserRole}
+                >
+                  <option value="teacher">Teacher</option>
+                  <option value="admin">Admin</option>
+                </select>
+              </label>
+              {createUserError && <p className="admin-modal-error" role="alert">{createUserError}</p>}
+              <div className="admin-modal-actions">
+                <button
+                  className="admin-text-button"
+                  disabled={isCreatingUser}
+                  onClick={closeAddUserDialog}
+                  type="button"
+                >
+                  Cancel
+                </button>
+                <button className="admin-primary-button" disabled={isCreatingUser} type="submit">
+                  {isCreatingUser ? 'Creating...' : 'Create user'}
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
       )}
 
       {activeTab === 'subscriptions' && (
