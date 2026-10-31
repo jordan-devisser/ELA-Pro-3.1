@@ -11,6 +11,8 @@ type AdminTab = 'users' | 'subscriptions' | 'metrics' | 'audit'
 type UserRole = 'Student' | 'Teacher'
 type SubscriptionPlan = 'Premium' | 'Standard' | 'Free'
 type SubscriptionStatus = 'Active' | 'Inactive'
+type SubscriptionPlanFilter = 'All' | SubscriptionPlan
+type SubscriptionCycleFilter = 'All' | SubscriptionCycle
 
 interface AdminUser {
   id: string
@@ -28,7 +30,7 @@ interface AdminSubscription {
   plan: SubscriptionPlan
   status: SubscriptionStatus
   expiryDate: string
-  cycle: 'Monthly' | 'Yearly'
+  cycle: 'Monthly' | 'Yearly' | '__'
   amount: string
 }
 
@@ -45,11 +47,12 @@ interface AuditEntry {
 
 const users: AdminUser[] = [
   { id: 'USR-001', name: 'Maya Okafor', role: 'Student', email: 'maya.o@email.com', plan: 'Premium', status: 'Active', joined: 'Jan 12, 2026' },
-  { id: 'USR-002', name: 'Dr. Liang Chen', role: 'Teacher', email: 'l.chen@elapro.com', plan: '—', status: 'Active', joined: 'Sep 1, 2025' },
+  { id: 'USR-002', name: 'Dr. Liang Chen', role: 'Teacher', email: 'l.chen@elapro.com', plan: ' ', status: 'Active', joined: 'Sep 1, 2025' },
   { id: 'USR-003', name: 'James Fitzgerald', role: 'Student', email: 'james.f@email.com', plan: 'Standard', status: 'Active', joined: 'Mar 3, 2026' },
   { id: 'USR-004', name: 'Seo-Yeon Park', role: 'Student', email: 'sy.park@email.com', plan: 'Premium', status: 'Active', joined: 'Feb 18, 2026' },
-  { id: 'USR-005', name: 'Ms. Priya Nair', role: 'Teacher', email: 'p.nair@elapro.com', plan: '—', status: 'Active', joined: 'Sep 1, 2025' },
+  { id: 'USR-005', name: 'Ms. Priya Nair', role: 'Teacher', email: 'p.nair@elapro.com', plan: ' ', status: 'Active', joined: 'Sep 1, 2025' },
   { id: 'USR-006', name: 'Carlos Mendez', role: 'Student', email: 'c.mendez@email.com', plan: 'Standard', status: 'Inactive', joined: 'Apr 7, 2026' },
+  { id: 'USR-007', name: 'Ava Patel', role: 'Student', email: 'ava.patel@email.com', plan: 'Free', status: 'Active', joined: 'Oct 31, 2026' },
 ]
 
 const initialSubscriptions: AdminSubscription[] = [
@@ -57,12 +60,15 @@ const initialSubscriptions: AdminSubscription[] = [
   { id: 'USR-003', name: 'James Fitzgerald', plan: 'Standard', status: 'Active', expiryDate: 'Aug 3, 2026', cycle: 'Monthly', amount: '$9.99' },
   { id: 'USR-004', name: 'Seo-Yeon Park', plan: 'Premium', status: 'Active', expiryDate: 'Aug 18, 2026', cycle: 'Yearly', amount: '$299.00' },
   { id: 'USR-006', name: 'Carlos Mendez', plan: 'Standard', status: 'Inactive', expiryDate: '—', cycle: 'Monthly', amount: '$9.99' },
+  { id: 'USR-007', name: 'Ava Patel', plan: 'Free', status: 'Active', expiryDate: '—', cycle: '__', amount: '__' },
 ]
 
 function getSubscriptionAmount(plan: SubscriptionPlan, cycle: SubscriptionCycle): string {
+  if (plan === 'Free' || cycle === '__') return '__'
+
   const amount = cycle === 'Yearly'
     ? plan === 'Premium' ? 299 : plan === 'Standard' ? 99 : 0
-    : plan === 'Premium' ? 29.99 : plan === 'Standard' ? 9.99 : 0
+    : plan === 'Premium' ? 29.99 : 9.99
 
   return `$${amount.toFixed(2)}`
 }
@@ -179,9 +185,10 @@ function AdminDashboard({ firstName, userID }: AdminDashboardProps) {
   const [subscriptions, setSubscriptions] = useState(initialSubscriptions)
   const [editingSubscriptionId, setEditingSubscriptionId] = useState<string | null>(null)
   const [draftPlan, setDraftPlan] = useState<SubscriptionPlan>('Standard')
-  const [draftStatus, setDraftStatus] = useState<'Active' | 'Inactive'>('Active')
   const [draftCycle, setDraftCycle] = useState<SubscriptionCycle>('Monthly')
   const [draftExpiryDate, setDraftExpiryDate] = useState('')
+  const [filterSubscriptionPlan, setFilterSubscriptionPlan] = useState<SubscriptionPlanFilter>('All')
+  const [filterSubscriptionCycle, setFilterSubscriptionCycle] = useState<SubscriptionCycleFilter>('All')
   const [userSearch, setUserSearch] = useState('')
   const normalizedSearch = userSearch.trim().toLocaleLowerCase()
   const filteredUsers = users.filter(user =>
@@ -199,11 +206,14 @@ function AdminDashboard({ firstName, userID }: AdminDashboardProps) {
   const editingSubscription = subscriptions.find(
     subscription => subscription.id === editingSubscriptionId,
   )
+  const filteredSubscriptions = subscriptions.filter(subscription =>
+    (filterSubscriptionPlan === 'All' || subscription.plan === filterSubscriptionPlan) &&
+    (filterSubscriptionCycle === 'All' || subscription.cycle === filterSubscriptionCycle),
+  )
 
   const openSubscriptionEditor = (subscription: (typeof initialSubscriptions)[number]) => {
     setEditingSubscriptionId(subscription.id)
     setDraftPlan(subscription.plan)
-    setDraftStatus(subscription.status === 'Active' ? 'Active' : 'Inactive')
     setDraftCycle(subscription.cycle)
     setDraftExpiryDate(dateToInputValue(subscription.expiryDate))
   }
@@ -217,7 +227,6 @@ function AdminDashboard({ firstName, userID }: AdminDashboardProps) {
       return {
         ...subscription,
         plan: draftPlan,
-        status: draftStatus,
         cycle: draftCycle,
         expiryDate: formatExpiryDate(draftExpiryDate),
         amount: getSubscriptionAmount(draftPlan, draftCycle),
@@ -330,9 +339,12 @@ function AdminDashboard({ firstName, userID }: AdminDashboardProps) {
                     <td className="admin-muted admin-nowrap">{user.email}</td>
                     <td>{user.plan === '—'
                       ? <span className="admin-empty-value">—</span>
-                      : <Badge label={user.plan} tone={user.plan === 'Premium' ? 'purple' : 'blue'} />}
+                      : <Badge label={user.plan} tone={user.plan === 'Premium' ? 'purple' : user.plan === 'Standard' ? 'blue' : 'gray'} />}
                     </td>
-                    <td><Badge label={user.status} tone={user.status === 'Active' ? 'green' : 'gray'} /></td>
+                    <td>{user.role === 'Student'
+                      ? null
+                      : <Badge label={user.status} tone={user.status === 'Active' ? 'green' : 'gray'} />}
+                    </td>
                     <td className="admin-muted admin-nowrap">{user.joined}</td>
                     <td>
                       <button className="admin-text-button" disabled title="Editing is not connected in this preview" type="button">
@@ -351,22 +363,49 @@ function AdminDashboard({ firstName, userID }: AdminDashboardProps) {
         <div className="admin-section-stack" role="tabpanel" aria-labelledby="admin-tab-subscriptions">
           <section className="admin-panel">
             <div className="admin-panel-heading"><SectionTitle>Student Subscriptions</SectionTitle></div>
+            <div className="admin-panel-toolbar">
+              <label className="admin-filter-label" htmlFor="admin-subscription-plan-filter">Plan</label>
+              <select
+                className="admin-filter"
+                id="admin-subscription-plan-filter"
+                onChange={event => setFilterSubscriptionPlan(event.target.value as SubscriptionPlanFilter)}
+                value={filterSubscriptionPlan}
+              >
+                <option>All</option>
+                <option>Premium</option>
+                <option>Standard</option>
+                <option>Free</option>
+              </select>
+              <label className="admin-filter-label" htmlFor="admin-subscription-cycle-filter">Subscription Cycle</label>
+              <select
+                className="admin-filter"
+                id="admin-subscription-cycle-filter"
+                onChange={event => setFilterSubscriptionCycle(event.target.value as SubscriptionCycleFilter)}
+                value={filterSubscriptionCycle}
+              >
+                <option>All</option>
+                <option>Monthly</option>
+                <option>Yearly</option>
+                <option>__</option>
+              </select>
+            </div>
             <div className="admin-table-scroll">
               <table className="admin-table">
                 <thead>
                   <tr>
-                    {['ID', 'Name', 'Plan', 'Status', 'Expiry Date', 'Subscription Cycle', 'Amount', 'Actions'].map(heading => (
+                    {['ID', 'Name', 'Plan', 'Expiry Date', 'Subscription Cycle', 'Amount', 'Actions'].map(heading => (
                       <th key={heading} scope="col">{heading}</th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
-                  {subscriptions.map(subscription => (
+                  {filteredSubscriptions.length === 0 ? (
+                    <tr><td colSpan={7}>No subscriptions match these filters.</td></tr>
+                  ) : filteredSubscriptions.map(subscription => (
                     <tr key={subscription.id}>
                       <td className="admin-mono">{subscription.id}</td>
                       <td className="admin-strong admin-nowrap">{subscription.name}</td>
-                      <td><Badge label={subscription.plan} tone={subscription.plan === 'Premium' ? 'purple' : 'blue'} /></td>
-                      <td><Badge label={subscription.status} tone={subscription.status === 'Active' ? 'green' : 'gray'} /></td>
+                      <td><Badge label={subscription.plan} tone={subscription.plan === 'Premium' ? 'purple' : subscription.plan === 'Standard' ? 'blue' : 'gray'} /></td>
                       <td className="admin-muted admin-nowrap">{subscription.expiryDate}</td>
                       <td className="admin-muted admin-nowrap">{subscription.cycle}</td>
                       <td className="admin-strong">{subscription.amount}</td>
@@ -442,19 +481,6 @@ function AdminDashboard({ firstName, userID }: AdminDashboardProps) {
                 tone={draftPlan === 'Premium' ? 'purple' : draftPlan === 'Standard' ? 'blue' : 'gray'}
               />
             </label>
-            <label className="admin-modal-field" htmlFor="admin-subscription-status">
-              <span>Status</span>
-              <select
-                className="admin-filter"
-                id="admin-subscription-status"
-                onChange={event => setDraftStatus(event.target.value as 'Active' | 'Inactive')}
-                value={draftStatus}
-              >
-                <option>Active</option>
-                <option>Inactive</option>
-              </select>
-              <Badge label={draftStatus} tone={draftStatus === 'Active' ? 'green' : 'gray'} />
-            </label>
             <label className="admin-modal-field" htmlFor="admin-subscription-expiry-date">
               <span>Expiry Date</span>
               <input
@@ -475,6 +501,7 @@ function AdminDashboard({ firstName, userID }: AdminDashboardProps) {
               >
                 <option>Monthly</option>
                 <option>Yearly</option>
+                <option>__</option>
               </select>
             </label>
             <div className="admin-modal-field admin-modal-amount">
