@@ -1,9 +1,9 @@
 import './WelcomeBanner.css'
 
 export interface StudentSummary {
-  totalSubmissions: number
+  totalSubmissions: number | null
+  monthlySubmissions: number | null
   averageBandScore: number | null
-  personalBest: number | null
 }
 
 export interface TeacherSummary {
@@ -18,25 +18,33 @@ interface WelcomeBannerProps {
   role: string
   // Supply this when dashboard summary data is available; the banner does not fetch it.
   studentSummary?: StudentSummary | null
+  studentSummaryLoading?: boolean
+  studentSummaryError?: boolean
   teacherSummary?: TeacherSummary
 }
 
-// Use explicit empty-history values until a summary is supplied.
 const emptySummary: StudentSummary = {
   totalSubmissions: 0,
+  monthlySubmissions: 0,
   averageBandScore: null,
-  personalBest: null,
 }
 
-// A missing score means there is no graded submission for that statistic yet.
 function formatBand(score: number | null) {
   return score === null ? 'N/A' : score.toFixed(1)
+}
+
+function formatSummaryValue(value: number | null, loading: boolean, error: boolean) {
+  if (loading) return '…'
+  if (error) return '—'
+  return value === null ? 'N/A' : String(value)
 }
 
 function WelcomeBanner({
   firstName,
   role,
   studentSummary,
+  studentSummaryLoading = false,
+  studentSummaryError = false,
   teacherSummary,
 }: WelcomeBannerProps) {
   const now = new Date()
@@ -47,12 +55,11 @@ function WelcomeBanner({
     year: 'numeric',
   }).format(now)
   const greeting = now.getHours() < 12 ? 'Good morning' : 'Good afternoon'
-  // Keep the same display shape for empty history and supplied summary data.
   const summary = studentSummary ?? emptySummary
   const summaryItems = [
-    [String(summary.totalSubmissions), 'Current Submissions'],
-    [formatBand(summary.averageBandScore), 'Remaining Submissions'],
-    [formatBand(summary.personalBest), 'Remaining Reviews'],
+    [formatSummaryValue(summary.monthlySubmissions, studentSummaryLoading, studentSummaryError), 'Current Submissions'],
+    ['', 'Remaining Submissions'],
+    ['', 'Remaining Reviews'],
   ]
   const teacherSummaryItems = teacherSummary
     ? [
@@ -85,8 +92,13 @@ function WelcomeBanner({
         {role === 'student' && (
           <>
             <p className="Date-msg">
-              You've submitted a total of {summary.totalSubmissions} essays. Average band:{' '}
-              {formatBand(summary.averageBandScore)}
+              {studentSummaryError
+                ? 'Submission statistics could not be loaded.'
+                : `You've submitted a total of ${formatSummaryValue(summary.totalSubmissions, studentSummaryLoading, studentSummaryError)} essays. Average band: ${
+                  studentSummaryLoading || studentSummaryError
+                    ? formatSummaryValue(null, studentSummaryLoading, studentSummaryError)
+                    : formatBand(summary.averageBandScore)
+                }`}
             </p>
             <div className="score-summary">
               {summaryItems.map(([value, label]) => (

@@ -1,4 +1,4 @@
-import { Fragment, useState } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import WelcomeBanner from '../../components/WelcomeBanner'
 import ScoreTrend from '../../components/ScoreTrend'
@@ -91,6 +91,32 @@ function StudentDashboard({
     toggleAttemptRow,
     trendPoints,
   } = useSubmissionHistory()
+  const submissionStats = useMemo(() => {
+    const now = new Date()
+    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1)
+    const nextMonthStart = new Date(now.getFullYear(), now.getMonth() + 1, 1)
+    const monthlySubmissions = sortedAttempts.filter(attempt => {
+      if (!attempt.submitted_at) return false
+      const submittedAt = new Date(attempt.submitted_at)
+      return submittedAt >= monthStart && submittedAt < nextMonthStart
+    }).length
+    const scoredSubmissions = sortedAttempts.filter(
+      attempt => typeof attempt.overall_band === 'number',
+    )
+    const averageBand = scoredSubmissions.length
+      ? sortedAttempts.reduce(
+        (total, attempt) => total
+          + (typeof attempt.overall_band === 'number' ? attempt.overall_band : 0),
+        0,
+      ) / scoredSubmissions.length
+      : null
+
+    return {
+      totalSubmissions: sortedAttempts.length,
+      monthlySubmissions,
+      averageBand,
+    }
+  }, [sortedAttempts])
   const [requestCommentSubmission, setRequestCommentSubmission] = useState<number | null>(null)
   const [requestComments, setRequestComments] = useState({ task1: '', task2: '' })
 
@@ -108,7 +134,23 @@ function StudentDashboard({
 
   return (
     <main className="student-dashboard">
-      <WelcomeBanner firstName={firstName} role="student" />
+      <WelcomeBanner
+        firstName={firstName}
+        role="student"
+        studentSummary={{
+          totalSubmissions: isLoadingSubmissions || submissionError
+            ? null
+            : submissionStats.totalSubmissions,
+          monthlySubmissions: isLoadingSubmissions || submissionError
+            ? null
+            : submissionStats.monthlySubmissions,
+          averageBandScore: isLoadingSubmissions || submissionError
+            ? null
+            : submissionStats.averageBand,
+        }}
+        studentSummaryLoading={isLoadingSubmissions}
+        studentSummaryError={Boolean(submissionError)}
+      />
 
       {isLoadingCurrentExam && (
         <section className="exam-attempts-card current-exam-card" aria-label="Current exam">
