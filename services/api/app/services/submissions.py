@@ -64,6 +64,9 @@ class SubmissionPreparationUnavailableError(Exception):
 class SubmissionDraftNotFoundError(Exception):
     pass
 
+class SubmissionAbandonmentNotFoundError(Exception):
+    pass
+
 class SubmissionDraftConflictError(Exception):
     def __init__(self, current_server_saved_at: datetime, current_word_count: int):
         self.current_server_saved_at = current_server_saved_at
@@ -558,3 +561,24 @@ def _finalize_submission(
             for response, job in zip(responses, jobs)
         )
     )
+
+def abandon_submission_for_student(
+        db: Session,
+        *,
+        student_id: int,
+        submission_id: int
+) -> None:
+    submission = db.scalar(
+        select(Submissions)
+        .where(
+            Submissions.id == submission_id,
+            Submissions.user_id == student_id
+        )
+        .with_for_update()
+    )
+
+    if submission is None or submission.status != SubmissionStatusEnum.OPEN:
+        raise SubmissionAbandonmentNotFoundError()
+
+    submission.status = SubmissionStatusEnum.ABANDONED
+    db.flush()
