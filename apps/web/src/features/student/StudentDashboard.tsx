@@ -414,7 +414,7 @@ function StudentDashboard({
                           >
                             {status.label}
                           </span>
-                          {reviewRequest && reviewRequest.status !== 'cancelled' && (
+                          {reviewRequest?.status === 'pending' && (
                             <span
                               className="submission-status submission-status--pending"
                               role="status"

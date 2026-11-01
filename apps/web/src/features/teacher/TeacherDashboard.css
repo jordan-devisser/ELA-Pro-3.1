@@ -97,7 +97,8 @@
   display: flex;
   width: 100%;
   box-sizing: border-box;
-  justify-content: flex-end;
+  flex-direction: column;
+  gap: 10px;
   margin-top: 12px;
 }
 
@@ -111,6 +112,167 @@
   border: 1px solid #d1fae5;
   border-radius: 8px;
   background: #f0fdf4;
+}
+
+.teacher-review-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.teacher-review-form > label,
+.teacher-review-criterion label,
+.teacher-reassign-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: #374151;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.teacher-review-form textarea,
+.teacher-review-criterion input,
+.teacher-review-criterion textarea,
+.teacher-reassign-form input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #1f2937;
+  font: inherit;
+  font-weight: 400;
+}
+
+.teacher-review-form textarea,
+.teacher-review-criterion textarea {
+  resize: vertical;
+}
+
+.teacher-review-criterion {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid #d1fae5;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.teacher-review-criterion legend {
+  padding: 0 6px;
+  color: #065f46;
+  font-weight: 700;
+}
+
+.teacher-review-criterion input {
+  max-width: 120px;
+}
+
+.teacher-review-annotations {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.teacher-review-annotation {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+}
+
+.teacher-review-annotation button {
+  justify-self: start;
+}
+
+.teacher-task-feedback-actions,
+.teacher-reassign-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.teacher-reassign-form {
+  justify-content: flex-start;
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+}
+
+.teacher-reassign-form label {
+  min-width: 220px;
+}
+
+.teacher-reassign-form input {
+  max-width: 180px;
+}
+
+.teacher-review-assignment {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: #4b5563;
+  font-size: 13px;
+}
+
+.teacher-review-assignment p {
+  margin: 0;
+}
+
+.teacher-review-assignment p + p {
+  color: #6b7280;
+  font-style: italic;
+}
+
+.teacher-review-request-details {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 18px;
+  padding: 16px;
+  border: 1px solid #d1fae5;
+  border-radius: 10px;
+  background: #f0fdf4;
+}
+
+.teacher-review-request-details h3 {
+  margin: 0;
+  color: #065f46;
+  font-size: 15px;
+}
+
+.teacher-review-request-task {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #d1fae5;
+}
+
+.teacher-review-assignment span {
+  display: block;
+  margin-top: 3px;
+}
+
+.teacher-api-error {
+  color: #b91c1c;
+}
+
+.teacher-api-error p {
+  margin: 0 0 8px;
 }
 
 .teacher-task-feedback-editor label {
@@ -149,7 +311,8 @@
 
 .teacher-task-feedback-editor input:focus-visible,
 .teacher-task-feedback-editor textarea:focus-visible,
-.teacher-cancel-feedback-button:focus-visible {
+.teacher-cancel-feedback-button:focus-visible,
+.teacher-reassign-form input:focus-visible {
   outline: 3px solid #6ee7b7;
   outline-offset: 2px;
 }
@@ -354,6 +517,17 @@
 .teacher-dashboard .teacher-submission-status.submission-status--pending {
   background: #fff7ed;
   color: #c2410c;
+}
+
+.teacher-assigned-reviewers {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 5px;
+  color: #6b7280;
+  font-size: 11px;
+  line-height: 1.35;
+  white-space: nowrap;
 }
 
 .teacher-type-badge,
@@ -603,5 +777,9 @@
 
   .teacher-score-row {
     grid-template-columns: 70px minmax(0, 1fr) 28px;
+  }
+
+  .teacher-review-annotation {
+    grid-template-columns: 1fr;
   }
 }

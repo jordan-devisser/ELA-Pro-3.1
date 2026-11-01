@@ -1,49 +1,96 @@
-import { Fragment, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
+import { InteractionRequiredAuthError } from '@azure/msal-browser'
+import { useMsal } from '@azure/msal-react'
+import { tokenRequest } from '../../auth/msalConfig'
 import WelcomeBanner from '../../components/WelcomeBanner'
 import SubmissionDetail from '../../components/SubmissionDetail'
 import type {
+  CriterionResult,
   SubmissionDetail as SubmissionDetailData,
   SubmissionGradingState,
+  SubmissionSummary,
   SubmissionTaskDetail,
 } from '../student/useSubmissionHistory'
 import './TeacherDashboard.css'
 
 type TeacherTab = 'submissions' | 'students' | 'metrics'
-type SubmissionStatus = 'Feedback Received' | 'Teacher Requested' | 'Teacher Validated'
-type StudentTrend = 'up' | 'stable' | 'down'
+type ReviewRequestStatus = 'pending' | 'completed'
+type CriterionKey =
+  | 'task_response'
+  | 'coherence_cohesion'
+  | 'lexical_resource'
+  | 'grammatical_range_accuracy'
 
-interface TeacherSubmission {
-  id: string
-  date: string
-  student: string
-  type: 'Academic' | 'General'
-  task1: number
-  task2: number
-  status: SubmissionStatus
-  task1Prompt: string
-  task1Response: string
-  task1Feedback: string
-  task2Prompt: string
-  task2Response: string
-  task2Feedback: string
+interface TeacherUser {
+  user_id: number
+  first_name: string
+  last_name: string
+  email: string
 }
 
-interface TeacherFeedbackDraft {
-  score: string
-  feedback: string
+interface TeacherSubmission extends Omit<SubmissionSummary, 'submitted_at'> {
+  submitted_at: string
+  student: TeacherUser
+  review_request_status: ReviewRequestStatus | null
 }
 
-interface EditingTask {
-  submissionId: string
-  taskNumber: 1 | 2
+interface TeacherReviewRequestTask {
+  request_id: number
+  response_id: number
+  task_number: 1 | 2
+  task_type_name: string
+  status: ReviewRequestStatus
+  student_comment: string | null
+  assigned_to: TeacherUser
+  closed_at: string | null
+  result_id: number | null
 }
 
-interface TeacherStudent {
-  name: string
-  submissions: number
-  averageBand: number
-  lastActive: string
-  trend: StudentTrend
+interface TeacherReviewRequest {
+  submission_id: number
+  student: TeacherUser
+  exam_type: 'academic' | 'general' | null
+  submitted_at: string
+  requested_at: string
+  status: ReviewRequestStatus
+  assigned_to: TeacherUser | null
+  task_1: TeacherReviewRequestTask
+  task_2: TeacherReviewRequestTask
+}
+
+interface TeacherSubmissionDetail extends SubmissionDetailData {
+  student: TeacherUser
+  review_request: TeacherReviewRequest | null
+}
+
+interface CriterionDraft {
+  band: string
+  comment: string
+  annotations: { quote: string; feedback: string }[]
+}
+
+interface ReviewDraft {
+  feedback_summary: string
+  criteria: Record<CriterionKey, CriterionDraft>
+}
+
+interface TeacherReviewCriterionPayload {
+  band: number
+  comment: string
+  annotations: { quote: string; feedback: string }[]
+}
+
+interface TeacherReviewPayload {
+  feedback_summary: string
+  criteria: Record<CriterionKey, TeacherReviewCriterionPayload>
+}
+
+interface ApiErrorBody {
+  detail?: string | {
+    code?: string
+    message?: string
+    quotes?: string[]
+  }
 }
 
 interface TeacherDashboardProps {
@@ -51,220 +98,457 @@ interface TeacherDashboardProps {
   userID: number
 }
 
-const students: TeacherStudent[] = [
-  { name: 'Maya Okafor', submissions: 41, averageBand: 6.8, lastActive: '1h ago', trend: 'up' },
-  { name: 'Seo-Yeon Park', submissions: 38, averageBand: 7.3, lastActive: '3h ago', trend: 'up' },
-  { name: 'Ethan Reyes', submissions: 27, averageBand: 6.4, lastActive: '1d ago', trend: 'stable' },
-  { name: 'Fatima Al-Hassan', submissions: 24, averageBand: 6.9, lastActive: '2d ago', trend: 'up' },
-  { name: 'Carlos Mendez', submissions: 19, averageBand: 5.8, lastActive: '3d ago', trend: 'down' },
-  { name: 'James Fitzgerald', submissions: 14, averageBand: 5.4, lastActive: '5d ago', trend: 'down' },
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000'
+const TEACHER_API = '/api/v1/teacher'
+const PAGE_SIZE = 200
+const CRITERIA: { key: CriterionKey; label: string }[] = [
+  { key: 'task_response', label: 'Task Achievement / Response' },
+  { key: 'coherence_cohesion', label: 'Coherence and Cohesion' },
+  { key: 'lexical_resource', label: 'Lexical Resource' },
+  { key: 'grammatical_range_accuracy', label: 'Grammatical Range and Accuracy' },
 ]
 
-const submissions: TeacherSubmission[] = [
-  {
-    id: 'ELA-1048',
-    date: '21 Oct 2026',
-    student: 'Maya Okafor',
-    type: 'Academic',
-    task1: 7,
-    task2: 7,
-    status: 'Teacher Requested',
-    task1Prompt: 'The maps show the changes in a town between 1990 and 2020. Summarise the main features and make comparisons where relevant.',
-    task1Response: 'The maps illustrate how the town changed over a thirty-year period. Overall, the area became more developed, with new housing and transport links.',
-    task1Feedback: 'The overview is clear. Include more specific comparisons between the changes shown on each map.',
-    task2Prompt: 'Some people think that governments should invest more in public transport than in roads. Discuss both views and give your opinion.',
-    task2Response: 'Investment in public transport can reduce congestion and pollution, while roads remain important for freight and regional communities. In my view, governments should prioritise reliable public transport while maintaining essential roads.',
-    task2Feedback: 'Your position is clear. Develop each supporting point with a more specific example.',
-  },
-  {
-    id: 'ELA-1047',
-    date: '20 Oct 2026',
-    student: 'Seo-Yeon Park',
-    type: 'Academic',
-    task1: 7.5,
-    task2: 8,
-    status: 'Feedback Received',
-    task1Prompt: 'The graph shows the proportion of energy produced from renewable sources in four countries. Summarise the main features and make comparisons.',
-    task1Response: 'The graph compares renewable energy production across four countries. The figures increased in all regions, although the rate of growth varied.',
-    task1Feedback: 'The main trend is identified. Include key figures to support the comparisons.',
-    task2Prompt: 'Many people now choose to work remotely rather than travel to an office. Do the advantages of this trend outweigh the disadvantages?',
-    task2Response: 'Remote work saves commuting time and can improve flexibility, but it may make collaboration more difficult. I believe its advantages outweigh the disadvantages when teams make time for regular communication.',
-    task2Feedback: 'The response addresses both sides. Explain more fully why the advantages outweigh the disadvantages.',
-  },
-  {
-    id: 'ELA-1046',
-    date: '19 Oct 2026',
-    student: 'Ethan Reyes',
-    type: 'General',
-    task1: 6,
-    task2: 6.5,
-    status: 'Teacher Validated',
-    task1Prompt: 'You would like your local council to improve a public space. Write a letter explaining what changes you recommend and why they would benefit the community.',
-    task1Response: 'Dear Sir or Madam, I am writing to suggest several improvements to the park near our neighbourhood. It would benefit from better lighting and additional seating.',
-    task1Feedback: 'The purpose is clear. Add more detail about how the suggested changes would help local residents.',
-    task2Prompt: 'Some people believe that cities should have more green spaces, while others think the land should be used for housing. Discuss both views and give your opinion.',
-    task2Response: 'Green spaces give residents places to exercise and relax, whereas housing is needed as cities grow. I believe urban planning should provide both by building housing efficiently and protecting accessible parks.',
-    task2Feedback: 'A balanced response with a clear opinion. Support the proposed compromise with specific examples.',
-  },
-  {
-    id: 'ELA-1045',
-    date: '18 Oct 2026',
-    student: 'Fatima Al-Hassan',
-    type: 'Academic',
-    task1: 7,
-    task2: 7,
-    status: 'Feedback Received',
-    task1Prompt: 'The table gives information about household spending on food, housing and transport in five countries. Summarise the main features and make comparisons.',
-    task1Response: 'The table presents the percentage of household income spent on food, housing and transport in five countries.',
-    task1Feedback: 'Summarise the main comparisons and use figures from the table to support them.',
-    task2Prompt: 'Some people think that children should learn practical skills at school in addition to academic subjects. To what extent do you agree or disagree?',
-    task2Response: 'Practical skills such as budgeting and communication are useful throughout life. Schools already have demanding academic programmes, but I believe practical lessons can complement these subjects and prepare students for adulthood.',
-    task2Feedback: 'The position is clear. Add examples to develop your reasons.',
-  },
-  {
-    id: 'ELA-1044',
-    date: '17 Oct 2026',
-    student: 'Carlos Mendez',
-    type: 'General',
-    task1: 5.5,
-    task2: 6,
-    status: 'Teacher Requested',
-    task1Prompt: 'You recently bought an item from a shop and discovered a problem with it. Write a letter to the shop manager explaining the problem and what you would like them to do.',
-    task1Response: 'Dear Manager, I bought a desk lamp from your shop last week, but the switch stopped working after two days. I would be grateful if you could replace it or arrange a refund.',
-    task1Feedback: 'The issue and requested action are clear. Include the purchase date or order details.',
-    task2Prompt: 'Some people prefer to work from home, while others prefer an office. Discuss both views and give your opinion.',
-    task2Response: 'Working from home can be convenient and quiet, while an office helps colleagues communicate and share ideas. In my opinion, a combination of both arrangements offers the best balance.',
-    task2Feedback: 'Both views are mentioned. Develop the reasons behind your preferred arrangement.',
-  },
-  {
-    id: 'ELA-1043',
-    date: '16 Oct 2026',
-    student: 'James Fitzgerald',
-    type: 'Academic',
-    task1: 5.5,
-    task2: 5.5,
-    status: 'Feedback Received',
-    task1Prompt: 'The diagram shows the stages in the production of bottled water. Describe the process by selecting and reporting the main features.',
-    task1Response: 'The diagram explains how water is collected, treated and prepared for sale in bottles.',
-    task1Feedback: 'The process is introduced clearly. Describe each stage in sequence and include key details.',
-    task2Prompt: 'Some people believe that individuals should reduce plastic use, while others think governments and businesses should lead this effort. Discuss both views and give your opinion.',
-    task2Response: 'Individuals can make a difference by reusing bags and bottles, but widespread change requires accessible alternatives. Governments and businesses should lead by reducing unnecessary packaging, with individuals supporting these efforts through their choices.',
-    task2Feedback: 'The response gives a clear position. Add a specific example to support the proposed actions.',
-  },
-]
+const fullName = (user: Pick<TeacherUser, 'first_name' | 'last_name'>) =>
+  `${user.first_name} ${user.last_name}`.trim()
 
-const scoreClass = (score: number) =>
-  score >= 7.5 ? 'band-score--excellent' : score >= 6 ? 'band-score--developing' : 'band-score--needs-work'
+const formatDate = (date: string) => new Date(date).toLocaleDateString('en-AU', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+})
+
+const formatBand = (score: number | null) =>
+  typeof score === 'number' ? score.toFixed(1) : '—'
+
+const scoreClass = (score: number | null) =>
+  score === null
+    ? ''
+    : score >= 7.5
+      ? 'band-score--excellent'
+      : score >= 6
+        ? 'band-score--developing'
+        : 'band-score--needs-work'
 
 const teacherScoreClass = (score: number) =>
   score >= 7.5 ? 'teacher-score--high' : score >= 6 ? 'teacher-score--mid' : 'teacher-score--low'
 
-const statusClass: Record<SubmissionStatus, string> = {
-  'Feedback Received': 'submission-status--feedback',
-  'Teacher Requested': 'submission-status--pending',
-  'Teacher Validated': 'submission-status--feedback',
+const statusDetails = (submission: TeacherSubmission) => {
+  if (submission.review_request_status === 'pending') {
+    return {
+      label: submission.grading_state === 'partially_reviewed'
+        ? 'Review in Progress'
+        : 'Review Requested',
+      className: 'submission-status--pending',
+    }
+  }
+  if (submission.review_request_status === 'completed') {
+    return { label: 'Teacher Feedback', className: 'submission-status--feedback' }
+  }
+
+  const labels: Record<SubmissionGradingState, { label: string; className: string }> = {
+    pending: { label: 'Pending', className: 'submission-status--pending' },
+    failed: { label: 'Grading Failed', className: 'submission-status--failed' },
+    ai_graded: { label: 'AI Feedback', className: 'submission-status--feedback' },
+    partially_reviewed: { label: 'Review in Progress', className: 'submission-status--pending' },
+    human_reviewed: { label: 'Teacher Feedback', className: 'submission-status--feedback' },
+  }
+  return labels[submission.grading_state]
 }
 
-const trendLabel: Record<StudentTrend, string> = {
-  up: 'Improving',
-  stable: 'Stable',
-  down: 'Needs support',
-}
-
-const getSubmissionTaskDetails = (submission: TeacherSubmission): SubmissionDetailData => {
-  const overallBand = Math.round((submission.task1 * 0.33 + submission.task2 * 0.67) * 10) / 10
-  const submissionId = Number(submission.id.replace('ELA-', ''))
-  const gradingState: SubmissionGradingState = submission.status === 'Teacher Validated'
-    ? 'human_reviewed'
-    : submission.status === 'Teacher Requested'
-      ? 'pending'
-      : 'ai_graded'
-  const startedAt = new Date(submission.date).toISOString()
-
-  const makeTaskDetail = (
-    taskNumber: 1 | 2,
-    overallTaskBand: number,
-    instruction: string,
-    responseText: string,
-    feedback: string,
-  ): SubmissionTaskDetail => ({
-    response_id: submissionId * 10 + taskNumber,
-    task_id: submissionId * 10 + taskNumber,
-    task_type_id: taskNumber,
-    task_type_name: `${submission.type} Task ${taskNumber}`,
-    task_number: taskNumber,
-    word_count: responseText.trim().split(/\s+/).filter(Boolean).length,
-    grading_state: gradingState,
-    overall_band: overallTaskBand,
-    criteria: null,
-    instruction,
-    image_url: null,
-    min_words: taskNumber === 1 ? 150 : 250,
-    response_text: responseText,
-    result: {
-      revision: 1,
-      grader_type: 'ai',
-      reviewed_by: null,
-      graded_at: startedAt,
-      overall_band: overallTaskBand,
-      feedback_summary: feedback,
-      criteria: [],
-    },
-  })
+function createReviewDraft(task: SubmissionTaskDetail): ReviewDraft {
+  const existing = new Map<string, CriterionResult>(
+    task.result?.criteria.map(criterion => [criterion.criterion, criterion]) ?? [],
+  )
 
   return {
-    submission_id: submissionId,
-    exam_type: submission.type === 'Academic' ? 'academic' : 'general',
-    started_at: startedAt,
-    submitted_at: startedAt,
-    grading_state: gradingState,
-    overall_band: overallBand,
-    task_1: makeTaskDetail(
-      1,
-      submission.task1,
-      submission.task1Prompt,
-      submission.task1Response,
-      submission.task1Feedback,
-    ),
-    task_2: makeTaskDetail(
-      2,
-      submission.task2,
-      submission.task2Prompt,
-      submission.task2Response,
-      submission.task2Feedback,
-    ),
-    review_request: null,
+    feedback_summary: task.result?.feedback_summary ?? '',
+    criteria: Object.fromEntries(CRITERIA.map(({ key }) => {
+      const criterion = existing.get(key)
+      return [key, {
+        band: criterion ? String(criterion.band) : '',
+        comment: criterion?.comment ?? '',
+        annotations: criterion?.annotations.map(({ quoted_text, feedback }) => ({
+          quote: quoted_text,
+          feedback,
+        })) ?? [],
+      }]
+    })) as Record<CriterionKey, CriterionDraft>,
   }
 }
 
-function TeacherDashboard({ firstName}: TeacherDashboardProps) {
+function errorMessage(body: ApiErrorBody | null, status: number) {
+  const detail = body?.detail
+  if (typeof detail === 'string') return detail
+  if (detail?.message) {
+    const quotes = detail.quotes?.length ? ` Unmatched quotes: ${detail.quotes.join(' | ')}` : ''
+    return `${detail.message}${quotes}`
+  }
+  return `The request failed (${status}). Please try again.`
+}
+
+function TeacherDashboard({ firstName, userID }: TeacherDashboardProps) {
+  const { instance, accounts, inProgress } = useMsal()
   const [activeTab, setActiveTab] = useState<TeacherTab>('submissions')
-  const [studentFilter, setStudentFilter] = useState('All students')
-  const [statusFilter, setStatusFilter] = useState('All statuses')
-  const [expandedSubmission, setExpandedSubmission] = useState<string | null>(null)
-  const [expandedStudent, setExpandedStudent] = useState<string | null>(null)
-  const [editingTask, setEditingTask] = useState<EditingTask | null>(null)
-  const [feedbackDraft, setFeedbackDraft] = useState<TeacherFeedbackDraft | null>(null)
+  const [studentFilter, setStudentFilter] = useState('all')
+  const [statusFilter, setStatusFilter] = useState('all')
+  const [expandedSubmission, setExpandedSubmission] = useState<number | null>(null)
+  const [submissions, setSubmissions] = useState<TeacherSubmission[]>([])
+  const [reviewRequests, setReviewRequests] = useState<TeacherReviewRequest[]>([])
+  const [myReviewRequests, setMyReviewRequests] = useState<TeacherReviewRequest[]>([])
+  const [details, setDetails] = useState<Record<number, TeacherSubmissionDetail>>({})
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [assignmentLoadError, setAssignmentLoadError] = useState<string | null>(null)
+  const [loadingDetailId, setLoadingDetailId] = useState<number | null>(null)
+  const [detailError, setDetailError] = useState<{ id: number; message: string } | null>(null)
+  const [savingReview, setSavingReview] = useState<{ submissionId: number; taskNumber: 1 | 2 } | null>(null)
+  const [reviewError, setReviewError] = useState<{ submissionId: number; taskNumber: 1 | 2; message: string } | null>(null)
+  const [editingReview, setEditingReview] = useState<{ submissionId: number; taskNumber: 1 | 2 } | null>(null)
+  const [reviewDraft, setReviewDraft] = useState<ReviewDraft | null>(null)
+  const [reassignTeacherId, setReassignTeacherId] = useState<Record<number, string>>({})
+  const [editingAssignmentId, setEditingAssignmentId] = useState<number | null>(null)
+  const [reassigningId, setReassigningId] = useState<number | null>(null)
+  const [reassignError, setReassignError] = useState<{ id: number; message: string } | null>(null)
 
-  const startEditingFeedback = (submission: TeacherSubmission, taskNumber: 1 | 2) => {
-    setEditingTask({ submissionId: submission.id, taskNumber })
-    setFeedbackDraft({
-      score: taskNumber === 1 ? submission.task1.toString() : submission.task2.toString(),
-      feedback: taskNumber === 1 ? submission.task1Feedback : submission.task2Feedback,
-    })
-  }
+  const requestApi = useCallback(
+    async <T,>(path: string, init?: RequestInit): Promise<T> => {
+      const account = instance.getActiveAccount() ?? accounts[0]
+      if (!account) throw new Error('Your signed-in account could not be found. Please sign in again.')
 
-  const cancelEditingFeedback = () => {
-    setEditingTask(null)
-    setFeedbackDraft(null)
-  }
+      let accessToken: string
+      try {
+        const token = await instance.acquireTokenSilent({ ...tokenRequest, account })
+        accessToken = token.accessToken
+      } catch (tokenError) {
+        if (tokenError instanceof InteractionRequiredAuthError) {
+          void instance.acquireTokenRedirect({ ...tokenRequest, account })
+        }
+        throw new Error('Unable to get an access token for the teacher API. Please sign in again.', {
+          cause: tokenError,
+        })
+      }
 
-  const pendingReviews = submissions.filter(item => item.status === 'Teacher Requested').length
-  const cohortAverage = 6.6
-  const filteredSubmissions = submissions.filter(item =>
-    (studentFilter === 'All students' || item.student === studentFilter) &&
-    (statusFilter === 'All statuses' || item.status === statusFilter),
+      const response = await fetch(`${API_BASE_URL}${path}`, {
+        ...init,
+        headers: {
+          Accept: 'application/json',
+          ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
+          ...init?.headers,
+          Authorization: `Bearer ${accessToken}`,
+        },
+      })
+      if (!response.ok) {
+        const body = await response.json().catch(() => null) as ApiErrorBody | null
+        throw new Error(errorMessage(body, response.status))
+      }
+      if (response.status === 204) return undefined as T
+      return await response.json() as T
+    },
+    [accounts, instance],
   )
+
+  const loadData = useCallback(async () => {
+    setLoading(true)
+    setLoadError(null)
+    try {
+      const allSubmissions: TeacherSubmission[] = []
+      let offset = 0
+      while (true) {
+        const page = await requestApi<TeacherSubmission[]>(
+          `${TEACHER_API}/submissions?limit=${PAGE_SIZE}&offset=${offset}`,
+        )
+        if (!Array.isArray(page)) throw new Error('The teacher submissions API returned an unexpected response.')
+        allSubmissions.push(...page)
+        if (page.length < PAGE_SIZE) break
+        offset += PAGE_SIZE
+      }
+
+      const requests: TeacherReviewRequest[] = []
+      offset = 0
+      while (true) {
+        const page = await requestApi<TeacherReviewRequest[]>(
+          `${TEACHER_API}/review-requests?status=all&limit=${PAGE_SIZE}&offset=${offset}`,
+        )
+        if (!Array.isArray(page)) throw new Error('The review requests API returned an unexpected response.')
+        requests.push(...page)
+        if (page.length < PAGE_SIZE) break
+        offset += PAGE_SIZE
+      }
+      const myRequests: TeacherReviewRequest[] = []
+      offset = 0
+      while (true) {
+        const page = await requestApi<TeacherReviewRequest[]>(
+          `${TEACHER_API}/review-requests?status=pending&assigned_to=${userID}&limit=${PAGE_SIZE}&offset=${offset}`,
+        )
+        if (!Array.isArray(page)) throw new Error('The assigned review requests API returned an unexpected response.')
+        myRequests.push(...page)
+        if (page.length < PAGE_SIZE) break
+        offset += PAGE_SIZE
+      }
+
+      const requestSubmissionIds = new Set(requests.map(request => request.submission_id))
+      const assignmentDetails: Record<number, TeacherSubmissionDetail> = {}
+      const assignmentErrors: string[] = []
+      const submissionsNeedingAssignmentDetails = allSubmissions.filter(submission => (
+        !requestSubmissionIds.has(submission.submission_id)
+        && ['Review in Progress', 'Teacher Feedback'].includes(statusDetails(submission).label)
+      ))
+      for (let index = 0; index < submissionsNeedingAssignmentDetails.length; index += 8) {
+        const batch = submissionsNeedingAssignmentDetails.slice(index, index + 8)
+        const results = await Promise.all(batch.map(async submission => {
+          try {
+            const detail = await requestApi<TeacherSubmissionDetail>(
+              `${TEACHER_API}/submissions/${submission.submission_id}`,
+            )
+            return { submissionId: submission.submission_id, detail }
+          } catch (error) {
+            return {
+              submissionId: submission.submission_id,
+              error: error instanceof Error ? error.message : 'Unable to load review assignment.',
+            }
+          }
+        }))
+        for (const result of results) {
+          if ('error' in result) {
+            assignmentErrors.push(`Submission ${result.submissionId}: ${result.error}`)
+          } else {
+            assignmentDetails[result.submissionId] = result.detail
+          }
+        }
+      }
+      setSubmissions(allSubmissions)
+      setReviewRequests(requests)
+      setMyReviewRequests(myRequests)
+      setDetails(current => ({ ...current, ...assignmentDetails }))
+      setAssignmentLoadError(assignmentErrors.length > 0
+        ? `Some teacher assignments could not be loaded. ${assignmentErrors.join(' ')}`
+        : null)
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : 'Unable to load teacher dashboard data.')
+    } finally {
+      setLoading(false)
+    }
+  }, [requestApi, userID])
+
+  useEffect(() => {
+    if (inProgress !== 'none') return
+    const timer = window.setTimeout(() => void loadData(), 0)
+    return () => window.clearTimeout(timer)
+  }, [inProgress, loadData])
+
+  const loadDetail = useCallback(async (submissionId: number, force = false) => {
+    if (!force && details[submissionId]) return
+    setLoadingDetailId(submissionId)
+    setDetailError(null)
+    try {
+      const detail = await requestApi<TeacherSubmissionDetail>(
+        `${TEACHER_API}/submissions/${submissionId}`,
+      )
+      setDetails(current => ({ ...current, [submissionId]: detail }))
+    } catch (error) {
+      setDetailError({
+        id: submissionId,
+        message: error instanceof Error ? error.message : 'Unable to load submission details.',
+      })
+    } finally {
+      setLoadingDetailId(null)
+    }
+  }, [details, requestApi])
+
+  const students = useMemo(() => {
+    const grouped = new Map<number, TeacherSubmission[]>()
+    for (const submission of submissions) {
+      const group = grouped.get(submission.student.user_id) ?? []
+      group.push(submission)
+      grouped.set(submission.student.user_id, group)
+    }
+    return [...grouped.entries()].map(([id, attempts]) => {
+      const scored = attempts.filter(attempt => typeof attempt.overall_band === 'number')
+      const average = scored.length
+        ? scored.reduce((sum, attempt) => sum + (attempt.overall_band ?? 0), 0) / scored.length
+        : null
+      const latestDate = attempts.reduce(
+        (latest, attempt) => attempt.submitted_at > latest ? attempt.submitted_at : latest,
+        attempts[0].submitted_at,
+      )
+      const orderedScores = [...scored].sort((a, b) => b.submitted_at.localeCompare(a.submitted_at))
+      let trend = 'Not enough data'
+      if (orderedScores.length >= 2) {
+        const delta = (orderedScores[0].overall_band ?? 0) - (orderedScores[1].overall_band ?? 0)
+        trend = delta > 0 ? 'Improving' : delta < 0 ? 'Declining' : 'Stable'
+      }
+      return {
+        id,
+        name: fullName(attempts[0].student),
+        email: attempts[0].student.email,
+        submissions: attempts.length,
+        averageBand: average,
+        lastActive: latestDate,
+        trend,
+        attempts,
+      }
+    }).sort((a, b) => a.name.localeCompare(b.name))
+  }, [submissions])
+
+  const pendingReviews = reviewRequests.filter(request => request.status === 'pending').length
+  const myPendingReviews = myReviewRequests.length
+  const reviewsInProgress = submissions.filter(
+    submission => statusDetails(submission).label === 'Review in Progress',
+  ).length
+  const myPendingSubmissionIds = useMemo(
+    () => new Set(myReviewRequests.map(request => request.submission_id)),
+    [myReviewRequests],
+  )
+  const averageBand = useMemo(() => {
+    const scores = submissions.flatMap(submission => (
+      typeof submission.overall_band === 'number' ? [submission.overall_band] : []
+    ))
+    return scores.length ? scores.reduce((sum, score) => sum + score, 0) / scores.length : null
+  }, [submissions])
+
+  const studentOptions = useMemo(
+    () => [...new Map(submissions.map(submission => [
+      submission.student.user_id,
+      fullName(submission.student),
+    ])).entries()],
+    [submissions],
+  )
+
+  const filteredSubmissions = useMemo(() => submissions.filter(submission => {
+    const matchesStudent = studentFilter === 'all'
+      || submission.student.user_id === Number(studentFilter)
+    const matchesStatus = statusFilter === 'all'
+      || (statusFilter === 'my-pending' && myPendingSubmissionIds.has(submission.submission_id))
+      || statusDetails(submission).label === statusFilter
+    return matchesStudent && matchesStatus
+  }), [myPendingSubmissionIds, statusFilter, studentFilter, submissions])
+
+  const startReview = (submissionId: number, task: SubmissionTaskDetail) => {
+    const taskNumber = task.task_number === 1 ? 1 : 2
+    setEditingReview({ submissionId, taskNumber })
+    setReviewDraft(createReviewDraft(task))
+    setReviewError(null)
+  }
+
+  const updateCriterion = (
+    key: CriterionKey,
+    update: (criterion: CriterionDraft) => CriterionDraft,
+  ) => {
+    setReviewDraft(current => current
+      ? { ...current, criteria: { ...current.criteria, [key]: update(current.criteria[key]) } }
+      : current)
+  }
+
+  const saveReview = async () => {
+    if (!editingReview || !reviewDraft) return
+    const { submissionId, taskNumber } = editingReview
+    const toPayload = (key: CriterionKey): TeacherReviewCriterionPayload => {
+      const criterion = reviewDraft.criteria[key]
+      return {
+        band: Number(criterion.band),
+        comment: criterion.comment.trim(),
+        annotations: criterion.annotations.map(annotation => ({
+          quote: annotation.quote.trim(),
+          feedback: annotation.feedback.trim(),
+        })),
+      }
+    }
+    const reviewPayload: TeacherReviewPayload = {
+      feedback_summary: reviewDraft.feedback_summary.trim(),
+      criteria: {
+        task_response: toPayload('task_response'),
+        coherence_cohesion: toPayload('coherence_cohesion'),
+        lexical_resource: toPayload('lexical_resource'),
+        grammatical_range_accuracy: toPayload('grammatical_range_accuracy'),
+      },
+    }
+
+    setSavingReview(editingReview)
+    setReviewError(null)
+    try {
+      await requestApi(
+        `${TEACHER_API}/review-requests/${submissionId}/tasks/${taskNumber}/review`,
+        {
+          method: 'POST',
+          body: JSON.stringify(reviewPayload),
+        },
+      )
+      setEditingReview(null)
+      setReviewDraft(null)
+      await Promise.all([loadData(), loadDetail(submissionId, true)])
+    } catch (error) {
+      setReviewError({
+        submissionId,
+        taskNumber,
+        message: error instanceof Error ? error.message : 'Unable to save this review.',
+      })
+    } finally {
+      setSavingReview(null)
+    }
+  }
+
+  const reassignRequest = async (submissionId: number) => {
+    const teacherId = Number(reassignTeacherId[submissionId])
+    if (!Number.isInteger(teacherId) || teacherId < 1) {
+      setReassignError({ id: submissionId, message: 'Enter a valid active teacher ID.' })
+      return
+    }
+    setReassigningId(submissionId)
+    setReassignError(null)
+    try {
+      await requestApi(
+        `${TEACHER_API}/review-requests/${submissionId}/assignee`,
+        { method: 'PATCH', body: JSON.stringify({ teacher_id: teacherId }) },
+      )
+      await Promise.all([loadData(), loadDetail(submissionId, true)])
+      setReassignTeacherId(current => ({ ...current, [submissionId]: '' }))
+      setEditingAssignmentId(null)
+    } catch (error) {
+      setReassignError({
+        id: submissionId,
+        message: error instanceof Error ? error.message : 'Unable to reassign this review request.',
+      })
+    } finally {
+      setReassigningId(null)
+    }
+  }
+
+  const bandCounts = useMemo(() => {
+    const ranges = ['< 5', '5–5.9', '6–6.9', '7–7.9', '8+']
+    const counts = [0, 0, 0, 0, 0]
+    submissions.forEach(submission => {
+      const band = submission.overall_band
+      if (band === null) return
+      const index = band < 5 ? 0 : band < 6 ? 1 : band < 7 ? 2 : band < 8 ? 3 : 4
+      counts[index] += 1
+    })
+    return ranges.map((label, index) => ({ label, count: counts[index] }))
+  }, [submissions])
+
+  const weeklyCounts = useMemo(() => {
+    const weeks = new Map<string, number>()
+    submissions.forEach(submission => {
+      const date = new Date(submission.submitted_at)
+      const weekStart = new Date(date)
+      weekStart.setDate(date.getDate() - ((date.getDay() + 6) % 7))
+      const key = weekStart.toISOString().slice(0, 10)
+      weeks.set(key, (weeks.get(key) ?? 0) + 1)
+    })
+    return [...weeks.entries()].sort(([a], [b]) => a.localeCompare(b)).slice(-8)
+  }, [submissions])
+
+  const taskTypeCounts = useMemo(() => {
+    const counts = new Map<string, number>()
+    submissions.forEach(submission => {
+      const label = `${submission.task_1.task_type_name} / ${submission.task_2.task_type_name}`
+      counts.set(label, (counts.get(label) ?? 0) + 1)
+    })
+    return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8)
+  }, [submissions])
+
+  const scoreChartStudents = students.filter(student => student.averageBand !== null)
+    .sort((a, b) => (b.averageBand ?? 0) - (a.averageBand ?? 0))
+    .slice(0, 8)
 
   return (
     <main className="teacher-dashboard">
@@ -273,47 +557,80 @@ function TeacherDashboard({ firstName}: TeacherDashboardProps) {
         role="teacher"
         teacherSummary={{
           activeStudents: students.length,
-          totalSubmissions: 14,
-          averageBandScore: cohortAverage,
-          pendingReviews,
+          totalSubmissions: submissions.length,
+          averageBandScore: averageBand,
+          pendingReviews: myPendingReviews,
         }}
       />
+
+      {loadError && (
+        <div className="teacher-api-error" role="alert">
+          <p>{loadError}</p>
+          <button type="button" onClick={() => void loadData()}>Retry</button>
+        </div>
+      )}
+      {assignmentLoadError && (
+        <div className="teacher-api-error" role="alert">
+          <p>{assignmentLoadError}</p>
+          <button type="button" onClick={() => void loadData()}>Retry</button>
+        </div>
+      )}
 
       <section className="teacher-stat-grid" aria-label="Teacher overview">
         <button
           type="button"
           className="teacher-stat-card teacher-stat-card--actionable"
-          aria-label={`Show ${pendingReviews} disputed results needing review`}
+          aria-label={`Show ${myPendingReviews} pending reviews assigned to you`}
           onClick={() => {
             setActiveTab('submissions')
-            setStudentFilter('All students')
-            setStatusFilter('Teacher Requested')
+            setStudentFilter('all')
+            setStatusFilter('my-pending')
             setExpandedSubmission(null)
           }}
         >
           <span className="teacher-stat-icon teacher-stat-icon--alert" aria-hidden="true">⚑</span>
           <div>
-            <p className="teacher-stat-label">Disputed Results</p>
-            <p className="teacher-stat-value">{pendingReviews}</p>
+            <p className="teacher-stat-label">My Pending Reviews</p>
+            <p className="teacher-stat-value">{loading ? '…' : myPendingReviews}</p>
+            <p className="teacher-stat-note">{myPendingReviews > 0 ? 'Assigned to you' : 'None assigned'}</p>
+          </div>
+        </button>
+        <button
+          type="button"
+          className="teacher-stat-card teacher-stat-card--actionable"
+          aria-label={`Show ${pendingReviews} pending review requests`}
+          onClick={() => {
+            setActiveTab('submissions')
+            setStudentFilter('all')
+            setStatusFilter('Review Requested')
+            setExpandedSubmission(null)
+          }}
+        >
+          <span className="teacher-stat-icon teacher-stat-icon--alert" aria-hidden="true">⚑</span>
+          <div>
+            <p className="teacher-stat-label">Pending Reviews</p>
+            <p className="teacher-stat-value">{loading ? '…' : pendingReviews}</p>
             <p className="teacher-stat-note">{pendingReviews > 0 ? 'Needs review' : 'None pending'}</p>
           </div>
         </button>
-        <article className="teacher-stat-card">
-          <span className="teacher-stat-icon" aria-hidden="true">⚡</span>
+        <button
+          type="button"
+          className="teacher-stat-card teacher-stat-card--actionable"
+          aria-label={`Show ${reviewsInProgress} reviews in progress`}
+          onClick={() => {
+            setActiveTab('submissions')
+            setStudentFilter('all')
+            setStatusFilter('Review in Progress')
+            setExpandedSubmission(null)
+          }}
+        >
+          <span className="teacher-stat-icon teacher-stat-icon--alert" aria-hidden="true">↻</span>
           <div>
-            <p className="teacher-stat-label">Avg Turnaround</p>
-            <p className="teacher-stat-value">4.2h</p>
-            <p className="teacher-stat-note">Last 30 days</p>
+            <p className="teacher-stat-label">Reviews in Progress</p>
+            <p className="teacher-stat-value">{loading ? '…' : reviewsInProgress}</p>
+            <p className="teacher-stat-note">{reviewsInProgress > 0 ? 'One task reviewed' : 'None in progress'}</p>
           </div>
-        </article>
-        <article className="teacher-stat-card">
-          <span className="teacher-stat-icon" aria-hidden="true">↗</span>
-          <div>
-            <p className="teacher-stat-label">Students Improving</p>
-            <p className="teacher-stat-value">4/6</p>
-            <p className="teacher-stat-note">Band score trend</p>
-          </div>
-        </article>
+        </button>
       </section>
 
       <div className="teacher-tabs" role="tablist" aria-label="Teacher dashboard sections">
@@ -348,153 +665,407 @@ function TeacherDashboard({ firstName}: TeacherDashboardProps) {
             <label>
               <span className="teacher-visually-hidden">Filter by student</span>
               <select value={studentFilter} onChange={event => setStudentFilter(event.target.value)}>
-                <option>All students</option>
-                {students.map(student => <option key={student.name}>{student.name}</option>)}
+                <option value="all">All students</option>
+                {studentOptions.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
               </select>
             </label>
             <label>
               <span className="teacher-visually-hidden">Filter by review status</span>
-              <select value={statusFilter} onChange={event => setStatusFilter(event.target.value)}>
-                <option>All statuses</option>
-                {Object.keys(statusClass).map(status => <option key={status}>{status}</option>)}
+              <select
+                value={statusFilter}
+                onChange={event => {
+                  const nextStatus = event.target.value
+                  setStatusFilter(nextStatus)
+                  if (nextStatus === 'all') {
+                    setStudentFilter('all')
+                    setExpandedSubmission(null)
+                  }
+                }}
+              >
+                <option value="all">All statuses</option>
+                <option value="my-pending">My Pending Reviews</option>
+                <option value="Pending">Pending</option>
+                <option value="Grading Failed">Grading Failed</option>
+                <option value="AI Feedback">AI Feedback</option>
+                <option value="Review Requested">Review Requested</option>
+                <option value="Review in Progress">Review in Progress</option>
+                <option value="Teacher Feedback">Teacher Feedback</option>
               </select>
             </label>
-            <span className="teacher-results-count">{filteredSubmissions.length} results</span>
+            <span className="teacher-results-count">{loading ? 'Loading…' : `${filteredSubmissions.length} results`}</span>
           </div>
           <div className="exam-attempt-table-scroll">
             <table className="exam-attempt-table">
               <thead>
                 <tr>
-                  {['Date', 'Student', 'Type', 'Task 1', 'Task 2', 'Overall', 'Status', ''].map(label => (
+                  {['Date', 'Student', 'Teacher', 'Type', 'Task 1', 'Task 2', 'Overall', 'Status', ''].map(label => (
                     <th key={label} scope="col">{label}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
-                {filteredSubmissions.map((submission, index) => {
-                  const overall = Math.round((submission.task1 * 0.33 + submission.task2 * 0.67) * 10) / 10
-                  const expanded = expandedSubmission === submission.id
-                  const detailsId = `${submission.id}-details`
+                {loading && (
+                  <tr><td className="teacher-empty-state" colSpan={9} role="status">Loading submissions…</td></tr>
+                )}
+                {!loading && !loadError && filteredSubmissions.length === 0 && (
+                  <tr><td className="teacher-empty-state" colSpan={9}>No submissions match these filters.</td></tr>
+                )}
+                {!loading && filteredSubmissions.map((submission, index) => {
+                  const expanded = expandedSubmission === submission.submission_id
+                  const detailsId = `${submission.submission_id}-details`
+                  const status = statusDetails(submission)
+                  const detail = details[submission.submission_id]
+                  const reviewRequest = reviewRequests.find(
+                    request => request.submission_id === submission.submission_id,
+                  )
+                  const detailReviewRequest = details[submission.submission_id]?.review_request
+                  const teacherAssignments: { key: number | string; taskNumber: number; teacherName: string }[] =
+                    reviewRequest
+                      ? [reviewRequest.task_1, reviewRequest.task_2].map(task => ({
+                          key: task.request_id,
+                          taskNumber: task.task_number,
+                          teacherName: fullName(task.assigned_to),
+                        }))
+                      : detailReviewRequest
+                        ? [detailReviewRequest.task_1, detailReviewRequest.task_2].map(task => ({
+                            key: task.request_id,
+                            taskNumber: task.task_number,
+                            teacherName: fullName(task.assigned_to),
+                          }))
+                        : status.label === 'Teacher Feedback'
+                          ? [
+                              {
+                                taskNumber: 1,
+                                teacher: details[submission.submission_id]?.task_1.result?.reviewed_by,
+                              },
+                              {
+                                taskNumber: 2,
+                                teacher: details[submission.submission_id]?.task_2.result?.reviewed_by,
+                              },
+                            ].flatMap(task => task.teacher
+                              ? [{
+                                  key: `${submission.submission_id}-${task.taskNumber}`,
+                                  taskNumber: task.taskNumber,
+                                  teacherName: fullName(task.teacher),
+                                }]
+                              : [])
+                          : []
+
                   return (
-                    <Fragment key={submission.id}>
+                    <Fragment key={submission.submission_id}>
                       <tr
                         className={`attempt-row${expanded ? ' is-expanded' : ''}${index === filteredSubmissions.length - 1 && !expanded ? ' is-last' : ''}`}
-                        onClick={() => setExpandedSubmission(expanded ? null : submission.id)}
+                        onClick={() => {
+                          setExpandedSubmission(expanded ? null : submission.submission_id)
+                          if (!expanded) void loadDetail(submission.submission_id)
+                        }}
                         onKeyDown={event => {
                           if (event.key === 'Enter' || event.key === ' ') {
                             event.preventDefault()
-                            setExpandedSubmission(expanded ? null : submission.id)
+                            setExpandedSubmission(expanded ? null : submission.submission_id)
+                            if (!expanded) void loadDetail(submission.submission_id)
                           }
                         }}
                         tabIndex={0}
                         aria-expanded={expanded}
                         aria-controls={detailsId}
                       >
-                        <td>{submission.date}</td>
-                        <td>{submission.student}</td>
-                        <td>{submission.type}</td>
-                        <td className={`band-score ${scoreClass(submission.task1)}`}>{submission.task1.toFixed(1)}</td>
-                        <td className={`band-score ${scoreClass(submission.task2)}`}>{submission.task2.toFixed(1)}</td>
-                        <td className={`band-score ${scoreClass(overall)}`}>{overall.toFixed(1)}</td>
+                        <td>{formatDate(submission.submitted_at)}</td>
+                        <td>{fullName(submission.student)}</td>
                         <td>
-                          <span className={`submission-status teacher-submission-status ${statusClass[submission.status]}`} role="status">
-                            {submission.status}
+                          {teacherAssignments.length > 0 ? (
+                            <div className="teacher-assigned-reviewers">
+                              {teacherAssignments.map(task => (
+                                <span key={task.key}>
+                                  Task {task.taskNumber}: {task.teacherName}
+                                </span>
+                              ))}
+                            </div>
+                          ) : '—'}
+                        </td>
+                        <td>{submission.exam_type ? `${submission.exam_type[0].toUpperCase()}${submission.exam_type.slice(1)}` : '—'}</td>
+                        <td className={`band-score ${scoreClass(submission.task_1.overall_band)}`}>{formatBand(submission.task_1.overall_band)}</td>
+                        <td className={`band-score ${scoreClass(submission.task_2.overall_band)}`}>{formatBand(submission.task_2.overall_band)}</td>
+                        <td className={`band-score ${scoreClass(submission.overall_band)}`}>{formatBand(submission.overall_band)}</td>
+                        <td>
+                          <span className={`submission-status teacher-submission-status ${status.className}`} role="status">
+                            {status.label}
                           </span>
                         </td>
                         <td className="attempt-expand-indicator" aria-hidden="true">{expanded ? '▲' : '▼'}</td>
                       </tr>
                       {expanded && (
                         <tr id={detailsId} className="attempt-details-row">
-                          <td colSpan={8}>
-                            
-                            <SubmissionDetail
-                              detail={getSubmissionTaskDetails(submission)}
-                              responseLabel="Student response"
-                              renderTaskFooter={task => {
-                                const taskNumber = task.task_number === 1 ? 1 : 2
-                                const scoreFloor = task.overall_band ?? 0
-                                const isEditing = editingTask?.submissionId === submission.id
-                                  && editingTask.taskNumber === taskNumber
-
-                                return (
-                                  <div className={`teacher-task-feedback-editor${isEditing ? ' is-editing' : ''}`}>
-                                    {isEditing && feedbackDraft ? (
-                                      <>
-                                        <label>
-                                          Score
-                                          <input
-                                            type="number"
-                                            min={scoreFloor}
-                                            max="9"
-                                            step="0.5"
-                                            value={feedbackDraft.score}
-                                            onChange={event => {
-                                              const enteredScore = Number(event.target.value)
-                                              const score = event.target.value === '' || !Number.isFinite(enteredScore)
-                                                ? scoreFloor
-                                                : Math.max(scoreFloor, enteredScore)
-                                              setFeedbackDraft(current => current
-                                                ? { ...current, score: score.toString() }
-                                                : current)
-                                            }}
-                                          />
-                                        </label>
-                                        <label>
-                                          Feedback
-                                          <textarea
-                                            rows={4}
-                                            value={feedbackDraft.feedback}
-                                            onChange={event => setFeedbackDraft(current => current
-                                              ? { ...current, feedback: event.target.value }
-                                              : current)}
-                                          />
-                                        </label>
-                                        <div className="teacher-task-feedback-actions">
-                                          <button
-                                            type="button"
-                                            className="teacher-edit-feedback-button"
-                                            onClick={() => window.alert('The save function is not yet functional')}
-                                          >
-                                            Save
-                                          </button>
+                          <td colSpan={9}>
+                            {loadingDetailId === submission.submission_id && (
+                              <p role="status">Loading submission details…</p>
+                            )}
+                            {detailError?.id === submission.submission_id && (
+                              <div role="alert">
+                                <p>{detailError.message}</p>
+                                <button type="button" onClick={() => void loadDetail(submission.submission_id, true)}>Retry</button>
+                              </div>
+                            )}
+                            {detail && (
+                              <>
+                                {detail.review_request && (
+                                  <section
+                                    className="teacher-review-request-details"
+                                    aria-label="Review request details"
+                                  >
+                                    <h3>Review request</h3>
+                                    {([detail.review_request.task_1, detail.review_request.task_2]).map(taskRequest => (
+                                      <div className="teacher-review-request-task" key={taskRequest.request_id}>
+                                        <div className="teacher-review-assignment">
+                                          <strong>
+                                            Task {taskRequest.task_number} · {taskRequest.status === 'completed' ? 'Completed' : 'Pending'}
+                                          </strong>
+                                          <span>Assigned to {fullName(taskRequest.assigned_to)}</span>
+                                          <span>
+                                            Student comment: {taskRequest.student_comment || 'No comment provided.'}
+                                          </span>
+                                        </div>
+                                        {taskRequest.status === 'pending'
+                                          && detail.review_request?.status === 'pending' && (
                                           <button
                                             type="button"
                                             className="teacher-cancel-feedback-button"
-                                            onClick={cancelEditingFeedback}
+                                            onClick={() => setEditingAssignmentId(current => (
+                                              current === submission.submission_id ? null : submission.submission_id
+                                            ))}
                                           >
-                                            Cancel
+                                            Change assignment
                                           </button>
-                                        </div>
-                                      </>
-                                    ) : (
-                                      <button
-                                        type="button"
-                                        className="teacher-edit-feedback-button"
-                                        disabled={
-                                          submission.status !== 'Teacher Requested'
-                                          || editingTask?.submissionId === submission.id
-                                        }
-                                        onClick={() => startEditingFeedback(submission, taskNumber)}
-                                      >
-                                        Edit Feedback
-                                      </button>
+                                        )}
+                                      </div>
+                                    ))}
+                                    {editingAssignmentId === submission.submission_id
+                                      && detail.review_request.status === 'pending' && (
+                                      <div className="teacher-reassign-form" aria-label="Change review assignment">
+                                        <label>
+                                          Assign pending tasks to active teacher ID
+                                          <input
+                                            type="number"
+                                            min="1"
+                                            value={reassignTeacherId[submission.submission_id] ?? ''}
+                                            onChange={event => setReassignTeacherId(current => ({
+                                              ...current,
+                                              [submission.submission_id]: event.target.value,
+                                            }))}
+                                          />
+                                        </label>
+                                        <button
+                                          type="button"
+                                          className="teacher-cancel-feedback-button"
+                                          disabled={reassigningId === submission.submission_id}
+                                          onClick={() => void reassignRequest(submission.submission_id)}
+                                        >
+                                          {reassigningId === submission.submission_id ? 'Reassigning…' : 'Save assignment'}
+                                        </button>
+                                        <button
+                                          type="button"
+                                          className="teacher-cancel-feedback-button"
+                                          disabled={reassigningId === submission.submission_id}
+                                          onClick={() => setEditingAssignmentId(null)}
+                                        >
+                                          Cancel
+                                        </button>
+                                      </div>
                                     )}
-                                  </div>
-                                )
-                              }}
-                            />
-                            
+                                    {reassignError?.id === submission.submission_id && (
+                                      <p className="teacher-api-error" role="alert">{reassignError.message}</p>
+                                    )}
+                                  </section>
+                                )}
+                                <SubmissionDetail
+                                  detail={detail}
+                                  responseLabel="Student response"
+                                  renderTaskFooter={task => {
+                                    const taskNumber = task.task_number === 1 ? 1 : 2
+                                    const taskRequest = detail.review_request?.[
+                                      taskNumber === 1 ? 'task_1' : 'task_2'
+                                    ]
+                                    const isEditing = editingReview?.submissionId === submission.submission_id
+                                      && editingReview.taskNumber === taskNumber
+                                    const isSaving = savingReview?.submissionId === submission.submission_id
+                                      && savingReview.taskNumber === taskNumber
+                                    const taskError = reviewError?.submissionId === submission.submission_id
+                                      && reviewError.taskNumber === taskNumber
+                                      ? reviewError.message
+                                      : null
+                                    const canReview = Boolean(
+                                      detail.review_request
+                                      && detail.review_request.status === 'pending'
+                                      && taskRequest?.status === 'pending'
+                                      && task.grading_state === 'ai_graded'
+                                    )
+
+                                    return (
+                                      <section className="teacher-task-feedback-editor">
+                                        {isEditing && reviewDraft ? (
+                                          <div className="teacher-review-form">
+                                            <label>
+                                              Overall comments
+                                              <textarea
+                                                rows={3}
+                                                value={reviewDraft.feedback_summary}
+                                                onChange={event => setReviewDraft(current => current
+                                                  ? { ...current, feedback_summary: event.target.value }
+                                                  : current)}
+                                                required
+                                              />
+                                            </label>
+                                            {CRITERIA.map(({ key, label }) => {
+                                              const criterion = reviewDraft.criteria[key]
+                                              return (
+                                                <fieldset className="teacher-review-criterion" key={key}>
+                                                  <legend>{label}</legend>
+                                                  <label>
+                                                    Score (0–9)
+                                                    <input
+                                                      type="number"
+                                                      min="0"
+                                                      max="9"
+                                                      step="1"
+                                                      value={criterion.band}
+                                                      onChange={event => updateCriterion(key, current => ({
+                                                        ...current,
+                                                        band: event.target.value,
+                                                      }))}
+                                                      required
+                                                    />
+                                                  </label>
+                                                  <label>
+                                                    Criterion comment
+                                                    <textarea
+                                                      rows={3}
+                                                      value={criterion.comment}
+                                                      onChange={event => updateCriterion(key, current => ({
+                                                        ...current,
+                                                        comment: event.target.value,
+                                                      }))}
+                                                      required
+                                                    />
+                                                  </label>
+                                                  <div className="teacher-review-annotations">
+                                                    <strong>Annotations</strong>
+                                                    {criterion.annotations.map((annotation, annotationIndex) => (
+                                                      <div className="teacher-review-annotation" key={annotationIndex}>
+                                                        <label>
+                                                          Quote from response
+                                                          <textarea
+                                                            rows={2}
+                                                            value={annotation.quote}
+                                                            onChange={event => updateCriterion(key, current => ({
+                                                              ...current,
+                                                              annotations: current.annotations.map((item, index) => (
+                                                                index === annotationIndex
+                                                                  ? { ...item, quote: event.target.value }
+                                                                  : item
+                                                              )),
+                                                            }))}
+                                                          />
+                                                        </label>
+                                                        <label>
+                                                          Annotation feedback
+                                                          <textarea
+                                                            rows={2}
+                                                            value={annotation.feedback}
+                                                            onChange={event => updateCriterion(key, current => ({
+                                                              ...current,
+                                                              annotations: current.annotations.map((item, index) => (
+                                                                index === annotationIndex
+                                                                  ? { ...item, feedback: event.target.value }
+                                                                  : item
+                                                              )),
+                                                            }))}
+                                                          />
+                                                        </label>
+                                                        <button
+                                                          type="button"
+                                                          className="teacher-cancel-feedback-button"
+                                                          onClick={() => updateCriterion(key, current => ({
+                                                            ...current,
+                                                            annotations: current.annotations.filter((_, index) => index !== annotationIndex),
+                                                          }))}
+                                                        >
+                                                          Remove annotation
+                                                        </button>
+                                                      </div>
+                                                    ))}
+                                                    {criterion.annotations.length < 4 && (
+                                                      <button
+                                                        type="button"
+                                                        className="teacher-cancel-feedback-button"
+                                                        onClick={() => updateCriterion(key, current => ({
+                                                          ...current,
+                                                          annotations: [...current.annotations, { quote: '', feedback: '' }],
+                                                        }))}
+                                                      >
+                                                        Add annotation
+                                                      </button>
+                                                    )}
+                                                  </div>
+                                                </fieldset>
+                                              )
+                                            })}
+                                            {taskError && <p className="teacher-api-error" role="alert">{taskError}</p>}
+                                            <div className="teacher-task-feedback-actions">
+                                              <button
+                                                type="button"
+                                                className="teacher-edit-feedback-button"
+                                                disabled={Boolean(savingReview)}
+                                                onClick={() => void saveReview()}
+                                              >
+                                                {isSaving ? 'Saving review…' : 'Save review'}
+                                              </button>
+                                              <button
+                                                type="button"
+                                                className="teacher-cancel-feedback-button"
+                                                disabled={Boolean(savingReview)}
+                                                onClick={() => {
+                                                  setEditingReview(null)
+                                                  setReviewDraft(null)
+                                                  setReviewError(null)
+                                                }}
+                                              >
+                                                Cancel
+                                              </button>
+                                            </div>
+                                          </div>
+                                        ) : (
+                                          <>
+                                            {taskError && <p className="teacher-api-error" role="alert">{taskError}</p>}
+                                            <div className="teacher-task-feedback-actions">
+                                              <button
+                                                type="button"
+                                                className="teacher-edit-feedback-button"
+                                                disabled={!canReview}
+                                                title={!canReview
+                                                  ? 'Feedback can only be edited while this task has a pending review request.'
+                                                  : undefined}
+                                                onClick={() => startReview(submission.submission_id, task)}
+                                              >
+                                                Edit Feedback
+                                              </button>
+                                            </div>
+                                          </>
+                                        )}
+                                      </section>
+                                    )
+                                  }}
+                                />
+                                {reviewRequest && !detail.review_request && (
+                                  <p role="status">The review request is in the queue. Reload the details to see its assignment.</p>
+                                )}
+                              </>
+                            )}
                           </td>
                         </tr>
                       )}
                     </Fragment>
                   )
                 })}
-                {filteredSubmissions.length === 0 && (
-                  <tr>
-                    <td className="attempt-empty-state" colSpan={8}>No submissions match these filters.</td>
-                  </tr>
-                )}
               </tbody>
             </table>
           </div>
@@ -509,60 +1080,48 @@ function TeacherDashboard({ firstName}: TeacherDashboardProps) {
           className="teacher-table-card"
         >
           <div className="teacher-table-scroll">
-            <table className="teacher-table teacher-students-table">
+            <table className="teacher-table">
               <thead>
                 <tr>
-                  {['Student', 'Submissions', 'Avg Band', 'Trend', 'Last Active', ''].map(label => (
-                    <th key={label} scope="col">{label}</th>
+                  {['Student', 'Submissions', 'Average Band', 'Recent Trend', 'Last Submission'].map(label => (
+                    <th key={label}>{label}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
-                {students.map(student => {
-                  const expanded = expandedStudent === student.name
-                  const recentSubmissions = submissions.filter(item => item.student === student.name)
-                  return (
-                    <Fragment key={student.name}>
-                      <tr>
-                        <td className="teacher-student-name">{student.name}</td>
-                        <td>{student.submissions}</td>
-                        <td className={teacherScoreClass(student.averageBand)}>{student.averageBand.toFixed(1)}</td>
-                        <td>
-                          <span className={`teacher-trend teacher-trend--${student.trend}`}>
-                            {student.trend === 'up' ? '↑' : student.trend === 'down' ? '↓' : '→'} {trendLabel[student.trend]}
-                          </span>
-                        </td>
-                        <td>{student.lastActive}</td>
-                        <td>
-                          <button
-                            type="button"
-                            className="teacher-expand-button"
-                            aria-expanded={expanded}
-                            aria-label={`${expanded ? 'Hide' : 'Show'} ${student.name}'s recent submissions`}
-                            onClick={() => setExpandedStudent(expanded ? null : student.name)}
-                          >
-                            {expanded ? '▲' : '▼'}
-                          </button>
-                        </td>
-                      </tr>
-                      {expanded && (
-                        <tr className="teacher-detail-row">
-                          <td colSpan={6}>
-                            <div className="teacher-student-detail">
-                              <strong>Recent submissions</strong>
-                              {recentSubmissions.length ? recentSubmissions.map(item => (
-                                <p key={item.id}>
-                                  <span>{item.date} · {item.type}</span>
-                                  <span>{item.task1.toFixed(1)} / {item.task2.toFixed(1)} · {item.status}</span>
-                                </p>
-                              )) : <p>No recent submissions to display.</p>}
-                            </div>
-                          </td>
-                        </tr>
-                      )}
-                    </Fragment>
-                  )
-                })}
+                {!loading && students.length === 0 && (
+                  <tr><td className="teacher-empty-state" colSpan={5}>No students have submitted exams yet.</td></tr>
+                )}
+                {students.map(student => (
+                  <Fragment key={student.id}>
+                    <tr>
+                      <td className="teacher-student-name">{student.name}</td>
+                      <td>{student.submissions}</td>
+                      <td className={student.averageBand === null ? '' : teacherScoreClass(student.averageBand)}>
+                        {formatBand(student.averageBand)}
+                      </td>
+                      <td>{student.trend}</td>
+                      <td>{formatDate(student.lastActive)}</td>
+                    </tr>
+                    <tr>
+                      <td colSpan={5}>
+                        <div className="teacher-student-detail">
+                          <strong>Recent submissions for {student.email}</strong>
+                          {student.attempts.slice(0, 3).map(attempt => (
+                            <p key={attempt.submission_id}>
+                              <span>{formatDate(attempt.submitted_at)} · {attempt.exam_type ?? 'Exam'}</span>
+                              <span>
+                                {formatBand(attempt.task_1.overall_band)} / {formatBand(attempt.task_2.overall_band)}
+                                {' · '}{statusDetails(attempt).label}
+                              </span>
+                            </p>
+                          ))}
+                        </div>
+                      </td>
+                    </tr>
+                  </Fragment>
+                ))}
+                {loading && <tr><td className="teacher-empty-state" colSpan={5}>Loading students…</td></tr>}
               </tbody>
             </table>
           </div>
@@ -578,62 +1137,78 @@ function TeacherDashboard({ firstName}: TeacherDashboardProps) {
         >
           <article className="teacher-metric-card">
             <h2>Band Score Distribution</h2>
-            <div className="teacher-chart teacher-distribution-chart">
-              {[['5.0', 2], ['5.5', 4], ['6.0', 11], ['6.5', 18], ['7.0', 22], ['7.5', 14], ['8.0', 6], ['8.5', 2]].map(([band, count]) => (
-                <div className="teacher-chart-column" key={band}>
-                  <span>{count}</span>
-                  <div style={{ height: `${(Number(count) / 22) * 80}px` }} />
-                  <span>{band}</span>
-                </div>
-              ))}
-            </div>
+            {bandCounts.every(item => item.count === 0) ? (
+              <p className="teacher-empty-state">No overall band scores are available.</p>
+            ) : (
+              <div className="teacher-chart teacher-distribution-chart">
+                {bandCounts.map(item => (
+                  <div className="teacher-chart-column" key={item.label}>
+                    <span>{item.count}</span>
+                    <div style={{ height: `${Math.max(3, (item.count / Math.max(...bandCounts.map(entry => entry.count))) * 80)}px` }} />
+                    <span>{item.label}</span>
+                  </div>
+                ))}
+              </div>
+            )}
           </article>
           <article className="teacher-metric-card">
             <h2>Submissions Per Week</h2>
-            <div className="teacher-chart teacher-weekly-chart">
-              {[[8, 'J2'], [11, 'J9'], [9, 'J16'], [14, 'J23'], [12, 'J30'], [16, 'F6'], [18, 'F13'], [13, 'F20']].map(([count, week]) => (
-                <div className="teacher-chart-column" key={week}>
-                  <span>{count}</span>
-                  <div style={{ height: `${(Number(count) / 18) * 80}px` }} />
-                  <span>{week}</span>
-                </div>
-              ))}
-            </div>
+            {weeklyCounts.length === 0 ? (
+              <p className="teacher-empty-state">No submission dates are available.</p>
+            ) : (
+              <div className="teacher-chart teacher-weekly-chart">
+                {weeklyCounts.map(([week, count]) => (
+                  <div className="teacher-chart-column" key={week}>
+                    <span>{count}</span>
+                    <div style={{ height: `${Math.max(3, (count / Math.max(...weeklyCounts.map(([, value]) => value))) * 80)}px` }} />
+                    <span>{formatDate(week)}</span>
+                  </div>
+                ))}
+              </div>
+            )}
           </article>
           <article className="teacher-metric-card">
-            <h2>Score by Student</h2>
-            <div className="teacher-score-list">
-              {students.map(student => (
-                <div className="teacher-score-row" key={student.name}>
-                  <span>{student.name.split(' ')[0]}</span>
-                  <div className="teacher-progress-track">
-                    <div
-                      className={teacherScoreClass(student.averageBand)}
-                      style={{ width: `${(student.averageBand / 9) * 100}%` }}
-                    />
+            <h2>Average Band by Student</h2>
+            {scoreChartStudents.length === 0 ? (
+              <p className="teacher-empty-state">No student band scores are available.</p>
+            ) : (
+              <div className="teacher-score-list">
+                {scoreChartStudents.map(student => (
+                  <div className="teacher-score-row" key={student.id}>
+                    <span>{student.name.split(' ')[0]}</span>
+                    <div className="teacher-progress-track">
+                      <div
+                        className={teacherScoreClass(student.averageBand ?? 0)}
+                        style={{ width: `${((student.averageBand ?? 0) / 9) * 100}%` }}
+                      />
+                    </div>
+                    <strong className={teacherScoreClass(student.averageBand ?? 0)}>
+                      {(student.averageBand ?? 0).toFixed(1)}
+                    </strong>
                   </div>
-                  <strong className={teacherScoreClass(student.averageBand)}>{student.averageBand.toFixed(1)}</strong>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </article>
           <article className="teacher-metric-card">
-            <h2>Task Type Breakdown</h2>
-            <div className="teacher-task-breakdown">
-              {[
-                ['Task 1 — Academic', 38, 'teacher-progress--green'],
-                ['Task 2 — Academic', 72, 'teacher-progress--blue'],
-                ['Task 1 — General', 21, 'teacher-progress--mint'],
-                ['Task 2 — General', 32, 'teacher-progress--light'],
-              ].map(([label, count, color]) => (
-                <div className="teacher-task-row" key={label}>
-                  <div><span>{label}</span><span>{count}</span></div>
-                  <div className="teacher-progress-track">
-                    <div className={String(color)} style={{ width: `${(Number(count) / 72) * 100}%` }} />
+            <h2>Exam Types</h2>
+            {taskTypeCounts.length === 0 ? (
+              <p className="teacher-empty-state">No exam submissions are available.</p>
+            ) : (
+              <div className="teacher-task-breakdown">
+                {taskTypeCounts.map(([label, count]) => (
+                  <div className="teacher-task-row" key={label}>
+                    <div><span>{label}</span><span>{count}</span></div>
+                    <div className="teacher-progress-track">
+                      <div
+                        className="teacher-progress--green"
+                        style={{ width: `${(count / Math.max(...taskTypeCounts.map(([, value]) => value))) * 100}%` }}
+                      />
+                    </div>
                   </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </article>
         </section>
       )}
