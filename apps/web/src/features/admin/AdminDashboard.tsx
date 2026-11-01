@@ -7,7 +7,6 @@ import './AdminDashboard.css'
 
 interface AdminDashboardProps {
   firstName: string
-  userID: number
 }
 
 type AdminTab = 'users' | 'subscriptions' | 'metrics' | 'audit'
@@ -210,7 +209,7 @@ function Chart({ data, color, formatValue }: {
   )
 }
 
-function AdminDashboard({ firstName, userID }: AdminDashboardProps) {
+function AdminDashboard({ firstName }: AdminDashboardProps) {
   const { instance, accounts } = useMsal()
   const [activeTab, setActiveTab] = useState<AdminTab>('users')
   const [filterRole, setFilterRole] = useState<'All' | UserRole>('All')
@@ -489,10 +488,8 @@ function AdminDashboard({ firstName, userID }: AdminDashboardProps) {
       <section className="admin-hero" aria-label="Platform overview">
         <div className="admin-hero-orb" />
         <p className="admin-hero-date">{currentDate}</p>
-        <h1>ELA Pro — Admin Console</h1>
-        <p className="admin-hero-copy">
-          Welcome, {firstName} (ID: {userID}). Platform health is normal.
-        </p>
+        <h1>Welcome back, {firstName}</h1>
+        <p className="admin-hero-copy">Platform health is normal.</p>
         <div className="admin-hero-summary">
           {[[studentCount?.toLocaleString() ?? '—', 'Total Students'], [teacherCount?.toLocaleString() ?? '—', 'Teachers'], ['$18.4K', 'MRR']].map(([value, label]) => (
             <div key={label}>
