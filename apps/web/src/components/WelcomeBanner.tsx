@@ -9,7 +9,7 @@ export interface StudentSummary {
 export interface TeacherSummary {
   activeStudents: number
   totalSubmissions: number
-  averageBandScore: number
+  averageBandScore: number | null
   pendingReviews: number
 }
 
@@ -60,7 +60,7 @@ function WelcomeBanner({
     ? [
         [String(teacherSummary.activeStudents), 'Active Students'],
         [String(teacherSummary.totalSubmissions), 'Total Submissions'],
-        [teacherSummary.averageBandScore.toFixed(1), 'Cohort Avg Band'],
+        [teacherSummary.averageBandScore?.toFixed(1) ?? 'N/A', 'Cohort Avg Band'],
       ]
     : []
 
