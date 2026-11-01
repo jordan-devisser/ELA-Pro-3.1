@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.orm import Session
 
 from app.core.auth import AuthenticatedUser, require_role
@@ -32,6 +32,8 @@ from app.services.submissions import (
     SubmissionFinalizationUnavailableError,
     SubmissionAlreadyFinalizedError,
     SubmissionExpiredError,
+    SubmissionAbandonmentNotFoundError,
+    abandon_submission_for_student,
     begin_submission_for_student,
     get_current_submission_for_student,
     get_submission_task_draft_for_student,
@@ -217,6 +219,37 @@ def autosave_submission_draft(
         word_count=saved.word_count,
         server_saved_at=saved.server_saved_at
     )
+
+@router.post(
+        "/{submission_id}/abandon",
+        status_code=status.HTTP_204_NO_CONTENT,
+        response_class=Response
+)
+def abandon_submission(
+    submission_id: int,
+    current: AuthenticatedUser = Depends(require_role(UserRoleEnum.STUDENT)),
+    db: Session = Depends(get_db)
+) -> Response:
+    try:
+        abandon_submission_for_student(
+            db,
+            student_id=current.user.id,
+            submission_id=submission_id
+        )
+        db.commit()
+
+    except SubmissionAbandonmentNotFoundError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Open submission not found"
+        ) from exc
+
+    except Exception:
+        db.rollback()
+        raise
+
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 @router.post(
         "/{submission_id}/submit",

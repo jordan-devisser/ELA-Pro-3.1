@@ -330,3 +330,131 @@ def test_invalid_body_never_calls_service(
     assert response.status_code == 422
     service.assert_not_called()
     api.db.commit.assert_not_called()
+
+# ABANDON SUBMISSION
+
+ABANDON_URL = BASE + "/100/abandon"
+
+
+def test_abandon_submission_returns_no_content(
+    api,
+    monkeypatch,
+):
+    service = Mock(return_value=None)
+    monkeypatch.setattr(
+        routes,
+        "abandon_submission_for_student",
+        service,
+    )
+
+    response = api.client.post(ABANDON_URL)
+
+    assert response.status_code == 204
+    assert response.content == b""
+
+    service.assert_called_once_with(
+        api.db,
+        student_id=42,
+        submission_id=100,
+    )
+    api.db.commit.assert_called_once()
+    api.db.rollback.assert_not_called()
+
+
+def test_abandon_submission_maps_not_found(
+    api,
+    monkeypatch,
+):
+    service = Mock(
+        side_effect=svc.SubmissionAbandonmentNotFoundError()
+    )
+    monkeypatch.setattr(
+        routes,
+        "abandon_submission_for_student",
+        service,
+    )
+
+    response = api.client.post(ABANDON_URL)
+
+    assert response.status_code == 404
+    assert response.json() == {
+        "detail": "Open submission not found"
+    }
+
+    api.db.commit.assert_not_called()
+    api.db.rollback.assert_called_once()
+
+
+@pytest.mark.parametrize(
+    "failure",
+    ["service", "commit"],
+)
+def test_abandon_submission_rolls_back_unexpected_failures(
+    api,
+    monkeypatch,
+    failure,
+):
+    service = Mock(return_value=None)
+    monkeypatch.setattr(
+        routes,
+        "abandon_submission_for_student",
+        service,
+    )
+
+    if failure == "service":
+        service.side_effect = RuntimeError("write failed")
+    else:
+        api.db.commit.side_effect = RuntimeError(
+            "write failed"
+        )
+
+    with pytest.raises(
+        RuntimeError,
+        match="write failed",
+    ):
+        api.client.post(ABANDON_URL)
+
+    api.db.rollback.assert_called_once()
+
+
+@pytest.mark.parametrize(
+    "role",
+    [UserRoleEnum.TEACHER, UserRoleEnum.ADMIN],
+)
+def test_abandon_submission_requires_student_role(
+    api,
+    monkeypatch,
+    role,
+):
+    api.current.user.role_id = role.database_id
+    service = Mock()
+    monkeypatch.setattr(
+        routes,
+        "abandon_submission_for_student",
+        service,
+    )
+
+    response = api.client.post(ABANDON_URL)
+
+    assert response.status_code == 403
+    service.assert_not_called()
+
+
+def test_abandon_submission_requires_authentication(
+    api,
+    monkeypatch,
+):
+    main.app.dependency_overrides.pop(get_current_user)
+
+    service = Mock()
+    monkeypatch.setattr(
+        routes,
+        "abandon_submission_for_student",
+        service,
+    )
+
+    response = api.client.post(ABANDON_URL)
+
+    assert response.status_code == 401
+    assert response.headers["www-authenticate"] == "Bearer"
+    service.assert_not_called()
