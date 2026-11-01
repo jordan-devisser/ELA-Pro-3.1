@@ -23,6 +23,7 @@ function ExamPage({ userID, preview = false, onReturnToDashboard }: ExamPageProp
   const accent = '#2563EB'
   const [activeTask, setActiveTask] = useState<ExamTaskKey>('task1')
   const [showSubmitConfirmation, setShowSubmitConfirmation] = useState(false)
+  const [showAbandonConfirmation, setShowAbandonConfirmation] = useState(false)
   const {
     exam,
     responses,
@@ -31,10 +32,12 @@ function ExamPage({ userID, preview = false, onReturnToDashboard }: ExamPageProp
     error,
     isLoading,
     isSubmitting,
+    isAbandoning,
     isSubmitted,
     startExam,
     updateResponse,
     submitExam,
+    abandonExam,
   } = useExamSubmission({ preview })
 
   const task1Words = useMemo(() => wordCount(responses.task1), [responses.task1])
@@ -165,6 +168,14 @@ function ExamPage({ userID, preview = false, onReturnToDashboard }: ExamPageProp
           <div className="save-status" role="status">{saveStatus}</div>
           <button
             type="button"
+            onClick={() => setShowAbandonConfirmation(true)}
+            className="exam-abandon-button"
+            disabled={isSubmitting || isSubmitted}
+          >
+            Abandon
+          </button>
+          <button
+            type="button"
             onClick={() => setShowSubmitConfirmation(true)}
             className="submit-button"
             style={{ background: accent }}
@@ -174,6 +185,46 @@ function ExamPage({ userID, preview = false, onReturnToDashboard }: ExamPageProp
           </button>
         </div>
       </footer>
+
+      {showAbandonConfirmation && !isSubmitted && (
+        <div className="submit-confirm-backdrop">
+          <section
+            className="submit-confirm-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="abandon-confirm-title"
+          >
+            <h2 id="abandon-confirm-title">Abandon this exam?</h2>
+            <p>
+              Are you sure you want to abandon this exam? This cannot be undone, and all your work will be lost.
+            </p>
+            {error && <p className="exam-api-error" role="alert">{error}</p>}
+            <div className="submit-confirm-actions">
+              <button
+                type="button"
+                className="save-button"
+                onClick={() => setShowAbandonConfirmation(false)}
+                disabled={isAbandoning}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="exam-abandon-button"
+                onClick={() => void abandonExam().then(abandoned => {
+                  if (abandoned) {
+                    setShowAbandonConfirmation(false)
+                    onReturnToDashboard()
+                  }
+                })}
+                disabled={isAbandoning}
+              >
+                {isAbandoning ? 'Abandoning…' : 'Abandon exam'}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
 
       {showSubmitConfirmation && !isSubmitted && (
         <div className="submit-confirm-backdrop">

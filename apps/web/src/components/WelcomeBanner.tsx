@@ -1,10 +1,21 @@
 import './WelcomeBanner.css'
 
 export interface StudentSummary {
-  totalSubmissions: number
+  totalSubmissions: number | null
+  monthlySubmissions: number | null
+  monthlyReviewRequests?: number | null
   averageBandScore: number | null
-  personalBest: number | null
 }
+
+type SubscriptionTier = 'free' | 'standard' | 'premium'
+
+const subscriptionLimits: Record<SubscriptionTier, { submissions: number; reviews: number }> = {
+  free: { submissions: 2, reviews: 0 },
+  standard: { submissions: 30, reviews: 0 },
+  premium: { submissions: 100, reviews: 3 },
+}
+
+const studentSubscriptionTier: SubscriptionTier = 'free'
 
 export interface TeacherSummary {
   activeStudents: number
@@ -16,29 +27,35 @@ export interface TeacherSummary {
 interface WelcomeBannerProps {
   firstName: string
   role: string
-  userID: number
   // Supply this when dashboard summary data is available; the banner does not fetch it.
   studentSummary?: StudentSummary | null
+  studentSummaryLoading?: boolean
+  studentSummaryError?: boolean
   teacherSummary?: TeacherSummary
 }
 
-// Use explicit empty-history values until a summary is supplied.
 const emptySummary: StudentSummary = {
   totalSubmissions: 0,
+  monthlySubmissions: 0,
   averageBandScore: null,
-  personalBest: null,
 }
 
-// A missing score means there is no graded submission for that statistic yet.
 function formatBand(score: number | null) {
   return score === null ? 'N/A' : score.toFixed(1)
+}
+
+function formatSummaryValue(value: number | null, loading: boolean, error: boolean) {
+  if (loading) return '…'
+  if (error) return '—'
+  return value === null ? 'N/A' : String(value)
 }
 
 function WelcomeBanner({
   firstName,
   role,
-  userID,
   studentSummary,
+  studentSummaryLoading = false,
+  studentSummaryError = false,
   teacherSummary,
 }: WelcomeBannerProps) {
   const now = new Date()
@@ -49,12 +66,17 @@ function WelcomeBanner({
     year: 'numeric',
   }).format(now)
   const greeting = now.getHours() < 12 ? 'Good morning' : 'Good afternoon'
-  // Keep the same display shape for empty history and supplied summary data.
   const summary = studentSummary ?? emptySummary
+  const limits = subscriptionLimits[studentSubscriptionTier]
+  const remainingSubmissions = summary.monthlySubmissions === null
+    ? null
+    : Math.max(0, limits.submissions - summary.monthlySubmissions)
+  const remainingReviews = summary.monthlyReviewRequests == null
+    ? null
+    : Math.max(0, limits.reviews - summary.monthlyReviewRequests)
   const summaryItems = [
-    [String(summary.totalSubmissions), 'Current Submissions'],
-    [formatBand(summary.averageBandScore), 'Remaining Submissions'],
-    [formatBand(summary.personalBest), 'Remaining Reviews'],
+    [formatSummaryValue(summary.monthlySubmissions, studentSummaryLoading, studentSummaryError), 'Current Submissions'],
+    [formatSummaryValue(remainingSubmissions, studentSummaryLoading, studentSummaryError), 'Remaining Submissions'],
   ]
   const teacherSummaryItems = teacherSummary
     ? [
@@ -81,14 +103,19 @@ function WelcomeBanner({
         />
         <p className="Date-msg">{currentDate}</p>
         <h1 className="Welcome-msg">
-            {role === 'teacher' ? `Welcome back, ${firstName}.` : `${greeting}, ${firstName} ${userID}.`}
+            {role === 'teacher' ? `Welcome back, ${firstName}.` : `${greeting}, ${firstName}.`}
         </h1>
         {/* Student specific details */}
         {role === 'student' && (
           <>
             <p className="Date-msg">
-              You've submitted a total of {summary.totalSubmissions} essays. Average band:{' '}
-              {formatBand(summary.averageBandScore)}
+              {studentSummaryError
+                ? 'Submission statistics could not be loaded.'
+                : `You've submitted a total of ${formatSummaryValue(summary.totalSubmissions, studentSummaryLoading, studentSummaryError)} essays. Average band: ${
+                  studentSummaryLoading || studentSummaryError
+                    ? formatSummaryValue(null, studentSummaryLoading, studentSummaryError)
+                    : formatBand(summary.averageBandScore)
+                }`}
             </p>
             <div className="score-summary">
               {summaryItems.map(([value, label]) => (
@@ -97,6 +124,26 @@ function WelcomeBanner({
                   <p className="Date-msg">{label}</p>
                 </div>
               ))}
+              <div>
+                <p className="Welcome-msg">
+                  {limits.reviews === 0
+                    ? (
+                      <span
+                        title="Upgrade subscription tier to get reviews."
+                        aria-label="Not included. Upgrade subscription tier to get reviews."
+                        tabIndex={0}
+                      >
+                        N/A
+                      </span>
+                    )
+                    : formatSummaryValue(
+                      remainingReviews,
+                      studentSummaryLoading,
+                      studentSummaryError,
+                    )}
+                </p>
+                <p className="Date-msg">Remaining Reviews</p>
+              </div>
             </div>
           </>
         )}
