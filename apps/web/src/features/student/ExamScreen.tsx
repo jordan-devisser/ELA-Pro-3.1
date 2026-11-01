@@ -32,10 +32,12 @@ function ExamPage({ userID, preview = false, onReturnToDashboard }: ExamPageProp
     error,
     isLoading,
     isSubmitting,
+    isAbandoning,
     isSubmitted,
     startExam,
     updateResponse,
     submitExam,
+    abandonExam,
   } = useExamSubmission({ preview })
 
   const task1Words = useMemo(() => wordCount(responses.task1), [responses.task1])
@@ -196,26 +198,28 @@ function ExamPage({ userID, preview = false, onReturnToDashboard }: ExamPageProp
             <p>
               Are you sure you want to abandon this exam? This cannot be undone, and all your work will be lost.
             </p>
-            <p className="abandon-unavailable-note">
-              Abandoning an exam is not available yet, so your exam and work will remain unchanged.
-            </p>
+            {error && <p className="exam-api-error" role="alert">{error}</p>}
             <div className="submit-confirm-actions">
               <button
                 type="button"
                 className="save-button"
                 onClick={() => setShowAbandonConfirmation(false)}
+                disabled={isAbandoning}
               >
                 Cancel
               </button>
               <button
                 type="button"
                 className="exam-abandon-button"
-                onClick={() => {
-                  setShowAbandonConfirmation(false)
-                  window.alert('Abandon exam is not available yet. Your exam and work have not been changed.')
-                }}
+                onClick={() => void abandonExam().then(abandoned => {
+                  if (abandoned) {
+                    setShowAbandonConfirmation(false)
+                    onReturnToDashboard()
+                  }
+                })}
+                disabled={isAbandoning}
               >
-                Abandon exam
+                {isAbandoning ? 'Abandoning…' : 'Abandon exam'}
               </button>
             </div>
           </section>

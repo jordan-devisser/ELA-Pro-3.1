@@ -80,6 +80,7 @@ export function useExamSubmission({
   const [error, setError] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(!preview)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [isAbandoning, setIsAbandoning] = useState(false)
   const [isSubmitted, setIsSubmitted] = useState(false)
   const responsesRef = useRef(responses)
   const examRef = useRef<SubmissionExam | null>(null)
@@ -119,6 +120,7 @@ export function useExamSubmission({
         },
       })
       if (!response.ok) throw new Error(await getApiError(response))
+      if (response.status === 204) return undefined as T
       return (await response.json()) as T
     },
     [accounts, instance],
@@ -365,6 +367,38 @@ export function useExamSubmission({
     }
   }, [isSubmitted, preview, requestApi])
 
+  const abandonExam = useCallback(async () => {
+    const currentExam = examRef.current
+    if (!currentExam || submittingRef.current || isAbandoning || isSubmitted) return false
+
+    submittingRef.current = true
+    setIsAbandoning(true)
+    setError(null)
+    try {
+      if (!preview) {
+        await requestApi<void>(
+          `/api/v1/student/me/submissions/${currentExam.submission_id}/abandon`,
+          { method: 'POST' },
+        )
+      }
+
+      examRef.current = null
+      const emptyResponses = { task1: '', task2: '' }
+      responsesRef.current = emptyResponses
+      setExam(null)
+      setResponses(emptyResponses)
+      setTimeRemaining(0)
+      setSaveStatus('Exam abandoned')
+      return true
+    } catch (abandonError) {
+      setError(abandonError instanceof Error ? abandonError.message : 'Unable to abandon your exam.')
+      return false
+    } finally {
+      submittingRef.current = false
+      setIsAbandoning(false)
+    }
+  }, [isAbandoning, isSubmitted, preview, requestApi])
+
   useEffect(() => {
     if (
       autoSubmitOnTimeout
@@ -392,9 +426,11 @@ export function useExamSubmission({
     error,
     isLoading,
     isSubmitting,
+    isAbandoning,
     isSubmitted,
     startExam,
     updateResponse,
     submitExam,
+    abandonExam,
   }
 }

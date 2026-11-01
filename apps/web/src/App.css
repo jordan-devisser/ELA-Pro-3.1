@@ -387,6 +387,13 @@ h1 {
   padding-top: 12px;
   border-top: 1px solid #dbeafe;
 }
+.attempt-task-writing-response > p,
+.attempt-task-result-feedback,
+.attempt-task-criteria li > p {
+  line-height: 1.25;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .attempt-task-image {
   display: block;
   max-width: 100%;

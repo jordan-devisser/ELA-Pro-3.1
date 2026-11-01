@@ -69,11 +69,14 @@ function StudentDashboard({
   const navigate = useNavigate()
   const accent = '#2563EB'
   const [showCurrentExamDialog, setShowCurrentExamDialog] = useState(false)
+  const [showAbandonCurrentExamDialog, setShowAbandonCurrentExamDialog] = useState(false)
   const {
     exam: currentExam,
     timeRemaining,
     isLoading: isLoadingCurrentExam,
     error: currentExamError,
+    isAbandoning,
+    abandonExam,
   } = useExamSubmission({ autoSubmitOnTimeout: false })
   const {
     detailError,
@@ -141,6 +144,19 @@ function StudentDashboard({
     navigate('exam')
   }
 
+  const abandonAndStartNewExam = async () => {
+    if (await abandonExam()) {
+      setShowCurrentExamDialog(false)
+      navigate('exam')
+    }
+  }
+
+  const confirmCurrentExamAbandon = async () => {
+    if (await abandonExam()) {
+      setShowAbandonCurrentExamDialog(false)
+    }
+  }
+
   return (
     <main className="student-dashboard">
       <WelcomeBanner
@@ -204,7 +220,8 @@ function StudentDashboard({
                       <button
                         type="button"
                         className="current-exam-abandon-button"
-                        onClick={() => window.alert('Abandon exam is not available yet.')}
+                        onClick={() => setShowAbandonCurrentExamDialog(true)}
+                        disabled={isAbandoning}
                       >
                         Abandon
                       </button>
@@ -250,9 +267,10 @@ function StudentDashboard({
               <button
                 type="button"
                 className="current-exam-abandon-button"
-                onClick={() => window.alert('Abandon exam is not available yet.')}
+                onClick={() => void abandonAndStartNewExam()}
+                disabled={isAbandoning}
               >
-                Abandon &amp; Start New
+                {isAbandoning ? 'Abandoning…' : 'Abandon & Start New'}
               </button>
               <button
                 type="button"
@@ -270,6 +288,39 @@ function StudentDashboard({
                 onClick={() => setShowCurrentExamDialog(false)}
               >
                 Cancel
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
+
+      {showAbandonCurrentExamDialog && currentExam && (
+        <div className="current-exam-dialog-backdrop">
+          <section
+            className="current-exam-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="abandon-current-exam-title"
+          >
+            <h2 id="abandon-current-exam-title">Abandon this exam?</h2>
+            <p>This cannot be undone, and all work in this exam will be lost.</p>
+            {currentExamError && <p role="alert">{currentExamError}</p>}
+            <div className="current-exam-dialog-actions">
+              <button
+                type="button"
+                className="current-exam-abandon-button"
+                onClick={() => void confirmCurrentExamAbandon()}
+                disabled={isAbandoning}
+              >
+                {isAbandoning ? 'Abandoning…' : 'Abandon exam'}
+              </button>
+              <button
+                type="button"
+                className="current-exam-dialog-cancel"
+                onClick={() => setShowAbandonCurrentExamDialog(false)}
+                disabled={isAbandoning}
+              >
+                Keep exam
               </button>
             </div>
           </section>
