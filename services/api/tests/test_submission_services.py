@@ -614,3 +614,73 @@ def test_abandoned_submission_cannot_be_saved_or_finalized(state, operation, err
     assert state.submission.status == "abandoned"
     assert state.added == []
     state.db.execute.assert_not_called()
+
+# ABANDON SUBMISSION
+
+
+def test_abandon_open_submission_marks_it_abandoned(state):
+    result = svc.abandon_submission_for_student(
+        state.db,
+        student_id=42,
+        submission_id=100,
+    )
+
+    assert result is None
+    assert state.submission.status == "abandoned"
+    assert state.submission.submitted_at is None
+
+    state.db.flush.assert_called_once()
+    state.db.commit.assert_not_called()
+
+    assert_sql(
+        state.db.scalar.call_args.args[0],
+        "submissions.id = 100",
+        "submissions.user_id = 42",
+        "FOR UPDATE",
+    )
+
+
+@pytest.mark.parametrize(
+    "existing_status",
+    ["submitted", "abandoned"],
+)
+def test_abandon_rejects_non_open_submission(
+    state,
+    existing_status,
+):
+    state.submission.status = existing_status
+
+    with pytest.raises(
+        svc.SubmissionAbandonmentNotFoundError
+    ):
+        svc.abandon_submission_for_student(
+            state.db,
+            student_id=42,
+            submission_id=100,
+        )
+
+    assert state.submission.status == existing_status
+    state.db.flush.assert_not_called()
+
+
+def test_abandon_rejects_missing_or_non_owned_submission(state):
+    # A non-owned submission is also absent from the owner-scoped query.
+    state.db.scalar.return_value = None
+
+    with pytest.raises(
+        svc.SubmissionAbandonmentNotFoundError
+    ):
+        svc.abandon_submission_for_student(
+            state.db,
+            student_id=42,
+            submission_id=100,
+        )
+
+    state.db.flush.assert_not_called()
+
+    assert_sql(
+        state.db.scalar.call_args.args[0],
+        "submissions.id = 100",
+        "submissions.user_id = 42",
+        "FOR UPDATE",
+    )

@@ -79,9 +79,28 @@ export interface SubmissionTaskDetail extends SummaryTask {
   result: TaskResult | null
 }
 
+export type ReviewRequestStatus = 'pending' | 'completed' | 'cancelled'
+
+export interface ReviewRequestTask {
+  response_id: number
+  task_number: number
+  status: ReviewRequestStatus
+  student_comment: string | null
+  closed_at: string | null
+}
+
+export interface ReviewRequest {
+  submission_id: number
+  requested_at: string
+  status: ReviewRequestStatus
+  task_1: ReviewRequestTask
+  task_2: ReviewRequestTask
+}
+
 export interface SubmissionDetail extends Omit<SubmissionSummary, 'task_1' | 'task_2'> {
   task_1: SubmissionTaskDetail
   task_2: SubmissionTaskDetail
+  review_request: ReviewRequest | null
 }
 
 type ScoredSubmissionSummary = SubmissionSummary & {
@@ -92,7 +111,7 @@ type ScoredSubmissionSummary = SubmissionSummary & {
 }
 
 interface ApiErrorBody {
-  detail?: string | { message?: string }
+  detail?: string | { code?: string; message?: string }
 }
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000'
@@ -124,11 +143,13 @@ export function useSubmissionHistory() {
   const [submissionError, setSubmissionError] = useState<string | null>(null)
   const [loadingDetailId, setLoadingDetailId] = useState<number | null>(null)
   const [detailError, setDetailError] = useState<{ id: number; message: string } | null>(null)
+  const [reviewActionError, setReviewActionError] = useState<{ id: number; message: string } | null>(null)
+  const [reviewActionLoadingId, setReviewActionLoadingId] = useState<number | null>(null)
   const [listRetry, setListRetry] = useState(0)
   const [detailRetry, setDetailRetry] = useState(0)
 
   const requestApi = useCallback(
-    async <T,>(path: string): Promise<T> => {
+    async <T,>(path: string, init?: RequestInit): Promise<T> => {
       const account = instance.getActiveAccount() ?? accounts[0]
       if (!account) {
         throw new Error('Your signed-in account could not be found. Please sign in again.')
@@ -148,8 +169,11 @@ export function useSubmissionHistory() {
       }
 
       const response = await fetch(`${API_BASE_URL}${path}`, {
+        ...init,
         headers: {
           Accept: 'application/json',
+          ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
+          ...init?.headers,
           Authorization: `Bearer ${accessToken}`,
         },
       })
@@ -159,9 +183,90 @@ export function useSubmissionHistory() {
         if (typeof body?.detail?.message === 'string') throw new Error(body.detail.message)
         throw new Error(`The request failed (${response.status}). Please try again.`)
       }
+      if (response.status === 204) return undefined as T
       return (await response.json()) as T
     },
     [accounts, instance],
+  )
+
+  const refreshSubmissionDetail = useCallback(async (submissionId: number) => {
+    const detail = await requestApi<SubmissionDetail>(`${SUBMISSIONS_PATH}/${submissionId}`)
+    setSubmissionDetails(current => ({ ...current, [submissionId]: detail }))
+  }, [requestApi])
+
+  const requestTeacherReview = useCallback(
+    async (submissionId: number, task1Comment: string, task2Comment: string) => {
+      setReviewActionLoadingId(submissionId)
+      setReviewActionError(null)
+      try {
+        const reviewRequest = await requestApi<ReviewRequest>(
+          `${SUBMISSIONS_PATH}/${submissionId}/review-request`,
+          {
+            method: 'POST',
+            body: JSON.stringify({
+              task_1_comment: task1Comment.trim() || null,
+              task_2_comment: task2Comment.trim() || null,
+            }),
+          },
+        )
+        setSubmissionDetails(current => current[submissionId]
+          ? { ...current, [submissionId]: { ...current[submissionId], review_request: reviewRequest } }
+          : current)
+        return true
+      } catch (error) {
+        let message = error instanceof Error ? error.message : 'Unable to request teacher review.'
+        try {
+          await refreshSubmissionDetail(submissionId)
+        } catch (refreshError) {
+          const refreshMessage = refreshError instanceof Error
+            ? refreshError.message
+            : 'Unable to refresh the submission details.'
+          message = `${message} ${refreshMessage}`
+        }
+        setReviewActionError({
+          id: submissionId,
+          message,
+        })
+        return false
+      } finally {
+        setReviewActionLoadingId(null)
+      }
+    },
+    [refreshSubmissionDetail, requestApi],
+  )
+
+  const cancelTeacherReview = useCallback(
+    async (submissionId: number) => {
+      setReviewActionLoadingId(submissionId)
+      setReviewActionError(null)
+      try {
+        await requestApi<void>(`${SUBMISSIONS_PATH}/${submissionId}/review-request`, {
+          method: 'DELETE',
+        })
+        setSubmissionDetails(current => current[submissionId]
+          ? { ...current, [submissionId]: { ...current[submissionId], review_request: null } }
+          : current)
+        return true
+      } catch (error) {
+        let message = error instanceof Error ? error.message : 'Unable to cancel teacher review.'
+        try {
+          await refreshSubmissionDetail(submissionId)
+        } catch (refreshError) {
+          const refreshMessage = refreshError instanceof Error
+            ? refreshError.message
+            : 'Unable to refresh the submission details.'
+          message = `${message} ${refreshMessage}`
+        }
+        setReviewActionError({
+          id: submissionId,
+          message,
+        })
+        return false
+      } finally {
+        setReviewActionLoadingId(null)
+      }
+    },
+    [refreshSubmissionDetail, requestApi],
   )
 
   useEffect(() => {
@@ -254,10 +359,14 @@ export function useSubmissionHistory() {
   }
 
   return {
+    cancelTeacherReview,
     detailError,
     expandedRow,
     isLoadingSubmissions,
     loadingDetailId,
+    requestTeacherReview,
+    reviewActionError,
+    reviewActionLoadingId,
     retrySubmissionDetail: () => setDetailRetry(value => value + 1),
     retrySubmissions: () => setListRetry(value => value + 1),
     sortedAttempts,

@@ -1,8 +1,9 @@
-import { Fragment } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import WelcomeBanner from '../../components/WelcomeBanner'
 import ScoreTrend from '../../components/ScoreTrend'
 import SubmissionDetail from '../../components/SubmissionDetail'
+import { useExamSubmission } from './useExamSubmission'
 import {
   type SubmissionGradingState,
   useSubmissionHistory,
@@ -35,6 +36,15 @@ const formatDate = (date: string | null) =>
       })
     : '—'
 
+const formatCountdown = (seconds: number) => {
+  const hours = Math.floor(seconds / 3600)
+  const minutes = Math.floor((seconds % 3600) / 60)
+  const remainingSeconds = seconds % 60
+  return [hours, minutes, remainingSeconds]
+    .map(value => value.toString().padStart(2, '0'))
+    .join(':')
+}
+
 const formatLabel = (value: string) =>
   value.replaceAll('_', ' ').replace(/\b\w/g, character => character.toUpperCase())
 
@@ -55,15 +65,28 @@ const gradingStatus = (state: SubmissionGradingState) => {
 
 function StudentDashboard({
   firstName,
-  userID,
 }: StudentDashboardProps) {
   const navigate = useNavigate()
   const accent = '#2563EB'
+  const [showCurrentExamDialog, setShowCurrentExamDialog] = useState(false)
+  const [showAbandonCurrentExamDialog, setShowAbandonCurrentExamDialog] = useState(false)
+  const {
+    exam: currentExam,
+    timeRemaining,
+    isLoading: isLoadingCurrentExam,
+    error: currentExamError,
+    isAbandoning,
+    abandonExam,
+  } = useExamSubmission({ autoSubmitOnTimeout: false })
   const {
     detailError,
     expandedRow,
     isLoadingSubmissions,
     loadingDetailId,
+    cancelTeacherReview,
+    requestTeacherReview,
+    reviewActionError,
+    reviewActionLoadingId,
     retrySubmissionDetail,
     retrySubmissions,
     sortedAttempts,
@@ -72,24 +95,237 @@ function StudentDashboard({
     toggleAttemptRow,
     trendPoints,
   } = useSubmissionHistory()
-  const requestReview = () => {
-    window.alert('Requesting teacher review is not available yet.')
+  const submissionStats = useMemo(() => {
+    const now = new Date()
+    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1)
+    const nextMonthStart = new Date(now.getFullYear(), now.getMonth() + 1, 1)
+    const monthlySubmissions = sortedAttempts.filter(attempt => {
+      if (!attempt.submitted_at) return false
+      const submittedAt = new Date(attempt.submitted_at)
+      return submittedAt >= monthStart && submittedAt < nextMonthStart
+    }).length
+    const scoredSubmissions = sortedAttempts.filter(
+      attempt => typeof attempt.overall_band === 'number',
+    )
+    const averageBand = scoredSubmissions.length
+      ? sortedAttempts.reduce(
+        (total, attempt) => total
+          + (typeof attempt.overall_band === 'number' ? attempt.overall_band : 0),
+        0,
+      ) / scoredSubmissions.length
+      : null
+
+    return {
+      totalSubmissions: sortedAttempts.length,
+      monthlySubmissions,
+      averageBand,
+    }
+  }, [sortedAttempts])
+  const [requestCommentSubmission, setRequestCommentSubmission] = useState<number | null>(null)
+  const [requestComments, setRequestComments] = useState({ task1: '', task2: '' })
+
+  const submitReviewRequest = async (submissionId: number) => {
+    const requested = await requestTeacherReview(
+      submissionId,
+      requestComments.task1,
+      requestComments.task2,
+    )
+    if (requested) {
+      setRequestCommentSubmission(null)
+      setRequestComments({ task1: '', task2: '' })
+    }
+  }
+
+  const startNewExam = () => {
+    if (currentExam) {
+      setShowCurrentExamDialog(true)
+      return
+    }
+    navigate('exam')
+  }
+
+  const abandonAndStartNewExam = async () => {
+    if (await abandonExam()) {
+      setShowCurrentExamDialog(false)
+      navigate('exam')
+    }
+  }
+
+  const confirmCurrentExamAbandon = async () => {
+    if (await abandonExam()) {
+      setShowAbandonCurrentExamDialog(false)
+    }
   }
 
   return (
     <main className="student-dashboard">
-      <WelcomeBanner firstName={firstName} role="student" userID={userID} />
+      <WelcomeBanner
+        firstName={firstName}
+        role="student"
+        studentSummary={{
+          totalSubmissions: isLoadingSubmissions || submissionError
+            ? null
+            : submissionStats.totalSubmissions,
+          monthlySubmissions: isLoadingSubmissions || submissionError
+            ? null
+            : submissionStats.monthlySubmissions,
+          averageBandScore: isLoadingSubmissions || submissionError
+            ? null
+            : submissionStats.averageBand,
+        }}
+        studentSummaryLoading={isLoadingSubmissions}
+        studentSummaryError={Boolean(submissionError)}
+      />
+
+      {isLoadingCurrentExam && (
+        <section className="exam-attempts-card current-exam-card" aria-label="Current exam">
+          <p className="current-exam-message" role="status">Checking for an in-progress exam...</p>
+        </section>
+      )}
+      {!isLoadingCurrentExam && currentExamError && (
+        <section className="exam-attempts-card current-exam-card" aria-label="Current exam">
+          <p className="current-exam-message" role="alert">{currentExamError}</p>
+        </section>
+      )}
+      {!isLoadingCurrentExam && currentExam && (
+        <section className="exam-attempts-card current-exam-card" aria-labelledby="current-exam-heading">
+          <h2 id="current-exam-heading" className="current-exam-heading">Current Exam</h2>
+          <div className="exam-attempt-table-scroll">
+            <table className="exam-attempt-table current-exam-table">
+              <thead>
+                <tr>
+                  {['DATE', 'TYPE', 'TASK 1 WORDS', 'TASK 2 WORDS', 'TIME REMAINING', 'STATUS'].map(heading => (
+                    <th key={heading} scope="col">{heading}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>{formatDate(currentExam.started_at)}</td>
+                  <td>{currentExam.exam_type ? formatLabel(currentExam.exam_type) : '—'}</td>
+                  <td>{currentExam.task_1.word_count}</td>
+                  <td>{currentExam.task_2.word_count}</td>
+                  <td>
+                    <span
+                      className="current-exam-countdown"
+                      role="timer"
+                      aria-label={`${formatCountdown(timeRemaining)} remaining`}
+                      aria-live="off"
+                    >
+                      {formatCountdown(timeRemaining)}
+                    </span>
+                  </td>
+                  <td>
+                    <div className="current-exam-actions">
+                      <button
+                        type="button"
+                        className="current-exam-abandon-button"
+                        onClick={() => setShowAbandonCurrentExamDialog(true)}
+                        disabled={isAbandoning}
+                      >
+                        Abandon
+                      </button>
+                      <button
+                        type="button"
+                        className="current-exam-resume-button"
+                        onClick={() => navigate('exam')}
+                      >
+                        Resume
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
 
       <div className="student-dashboard-header">
         <h2 className="past-submissions-heading">Past Submissions</h2>
         <button
-          onClick={() => navigate('exam')}
+          onClick={startNewExam}
           className="start-exam-button"
           style={{ background: accent }}
+          disabled={isLoadingCurrentExam}
         >
           <span>✏️</span> Start New Exam
         </button>
       </div>
+
+      {showCurrentExamDialog && currentExam && (
+        <div className="current-exam-dialog-backdrop">
+          <section
+            className="current-exam-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="current-exam-dialog-title"
+          >
+            <h2 id="current-exam-dialog-title">You have an exam in progress</h2>
+            <p>Would you like to continue your previous exam or abandon it and start a new one?</p>
+            <div className="current-exam-dialog-actions">
+              <button
+                type="button"
+                className="current-exam-abandon-button"
+                onClick={() => void abandonAndStartNewExam()}
+                disabled={isAbandoning}
+              >
+                {isAbandoning ? 'Abandoning…' : 'Abandon & Start New'}
+              </button>
+              <button
+                type="button"
+                className="current-exam-resume-button"
+                onClick={() => {
+                  setShowCurrentExamDialog(false)
+                  navigate('exam')
+                }}
+              >
+                Continue Previous Exam
+              </button>
+              <button
+                type="button"
+                className="current-exam-dialog-cancel"
+                onClick={() => setShowCurrentExamDialog(false)}
+              >
+                Cancel
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
+
+      {showAbandonCurrentExamDialog && currentExam && (
+        <div className="current-exam-dialog-backdrop">
+          <section
+            className="current-exam-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="abandon-current-exam-title"
+          >
+            <h2 id="abandon-current-exam-title">Abandon this exam?</h2>
+            <p>This cannot be undone, and all work in this exam will be lost.</p>
+            {currentExamError && <p role="alert">{currentExamError}</p>}
+            <div className="current-exam-dialog-actions">
+              <button
+                type="button"
+                className="current-exam-abandon-button"
+                onClick={() => void confirmCurrentExamAbandon()}
+                disabled={isAbandoning}
+              >
+                {isAbandoning ? 'Abandoning…' : 'Abandon exam'}
+              </button>
+              <button
+                type="button"
+                className="current-exam-dialog-cancel"
+                onClick={() => setShowAbandonCurrentExamDialog(false)}
+                disabled={isAbandoning}
+              >
+                Keep exam
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
 
       <div className="student-history">
         <div className="exam-attempts-card">
@@ -134,8 +370,15 @@ function StudentDashboard({
                   const detailsId = `${attempt.submission_id}-details`
                   const isLast = index === sortedAttempts.length - 1
                   const status = gradingStatus(attempt.grading_state)
-                  const canRequestReview = attempt.grading_state === 'ai_graded'
                   const detail = submissionDetails[attempt.submission_id]
+                  const reviewRequest = detail?.review_request
+                  const canRequestReview = detail !== undefined
+                    && !reviewRequest
+                    && detail.task_1.grading_state !== 'pending'
+                    && detail.task_2.grading_state !== 'pending'
+                  const canCancelReview = reviewRequest?.status === 'pending'
+                    && reviewRequest.task_1.status === 'pending'
+                    && reviewRequest.task_2.status === 'pending'
 
                   return (
                     <Fragment key={attempt.submission_id}>
@@ -171,6 +414,14 @@ function StudentDashboard({
                           >
                             {status.label}
                           </span>
+                          {reviewRequest && reviewRequest.status !== 'cancelled' && (
+                            <span
+                              className="submission-status submission-status--pending"
+                              role="status"
+                            >
+                              Review Requested
+                            </span>
+                          )}
                         </td>
                         <td className="attempt-expand-indicator" aria-hidden="true">{isExpanded ? '▲' : '▼'}</td>
                       </tr>
@@ -192,32 +443,133 @@ function StudentDashboard({
                             {detail && (
                               <>
                                 <SubmissionDetail detail={detail} />
-                                <div className="review-button-container">
-                                  <span
-                                    className="review-button-tooltip"
-                                    tabIndex={0}
-                                    aria-describedby={`${attempt.submission_id}-review-tooltip`}
-                                  >
-                                    <button
-                                      type="button"
-                                      disabled={!canRequestReview}
-                                      onClick={event => {
-                                        event.stopPropagation()
-                                        requestReview()
-                                      }}
-                                      className={`review-button${canRequestReview ? '' : ' is-disabled'}`}
-                                    >
-                                      Request Teacher Review
-                                    </button>
-                                    <span
-                                      id={`${attempt.submission_id}-review-tooltip`}
-                                      className="review-button-tooltip-text"
-                                      role="tooltip"
-                                    >
-                                      Teacher reviews are only available on AI Feedback and can only be requested once.
-                                    </span>
-                                  </span>
-                                </div>
+                                {reviewRequest ? (
+                                  <section className="student-review-request" aria-label="Teacher review request">
+                                    <div className="student-review-request-heading">
+                                      <h3>Teacher review request</h3>
+                                      <span
+                                        className={`submission-status ${reviewRequest.status === 'completed' ? 'submission-status--feedback' : 'submission-status--pending'}`}
+                                        role="status"
+                                      >
+                                        {reviewRequest.status === 'completed' ? 'Review complete' : 'Review requested'}
+                                      </span>
+                                    </div>
+                                    <div className="student-review-request-tasks">
+                                      <p>
+                                        <strong>Task 1 ({reviewRequest.task_1.status}) comment:</strong>{' '}
+                                        {reviewRequest.task_1.student_comment || 'No comment added.'}
+                                      </p>
+                                      <p>
+                                        <strong>Task 2 ({reviewRequest.task_2.status}) comment:</strong>{' '}
+                                        {reviewRequest.task_2.student_comment || 'No comment added.'}
+                                      </p>
+                                    </div>
+                                    {canCancelReview ? (
+                                      <button
+                                        type="button"
+                                        className="review-button review-button--cancel"
+                                        disabled={reviewActionLoadingId === attempt.submission_id}
+                                        onClick={() => void cancelTeacherReview(attempt.submission_id)}
+                                      >
+                                        {reviewActionLoadingId === attempt.submission_id
+                                          ? 'Cancelling...'
+                                          : 'Cancel Review Request'}
+                                      </button>
+                                    ) : reviewRequest.status === 'pending' ? (
+                                      <p className="student-review-request-note">
+                                        A teacher has started correcting this submission; the request can no longer be cancelled.
+                                      </p>
+                                    ) : null}
+                                  </section>
+                                ) : (
+                                  <div className="review-button-container">
+                                    {requestCommentSubmission === attempt.submission_id ? (
+                                      <form
+                                        className="review-request-form"
+                                        onSubmit={event => {
+                                          event.preventDefault()
+                                          void submitReviewRequest(attempt.submission_id)
+                                        }}
+                                      >
+                                        <h3>Request Teacher Review</h3>
+                                        <label>
+                                          Task 1 comment <span>(optional)</span>
+                                          <textarea
+                                            maxLength={1000}
+                                            rows={3}
+                                            value={requestComments.task1}
+                                            onChange={event => setRequestComments(current => ({
+                                              ...current,
+                                              task1: event.target.value,
+                                            }))}
+                                          />
+                                        </label>
+                                        <label>
+                                          Task 2 comment <span>(optional)</span>
+                                          <textarea
+                                            maxLength={1000}
+                                            rows={3}
+                                            value={requestComments.task2}
+                                            onChange={event => setRequestComments(current => ({
+                                              ...current,
+                                              task2: event.target.value,
+                                            }))}
+                                          />
+                                        </label>
+                                        <div className="review-request-form-actions">
+                                          <button
+                                            type="submit"
+                                            className="review-button"
+                                            disabled={reviewActionLoadingId === attempt.submission_id}
+                                          >
+                                            {reviewActionLoadingId === attempt.submission_id
+                                              ? 'Submitting...'
+                                              : 'Submit Review Request'}
+                                          </button>
+                                          <button
+                                            type="button"
+                                            className="review-request-cancel-button"
+                                            onClick={() => {
+                                              setRequestCommentSubmission(null)
+                                              setRequestComments({ task1: '', task2: '' })
+                                            }}
+                                          >
+                                            Cancel
+                                          </button>
+                                        </div>
+                                      </form>
+                                    ) : (
+                                      <div>
+                                        <button
+                                          type="button"
+                                          disabled={!canRequestReview}
+                                          onClick={() => {
+                                            setRequestComments({ task1: '', task2: '' })
+                                            setRequestCommentSubmission(attempt.submission_id)
+                                          }}
+                                          className={`review-button${canRequestReview ? '' : ' is-disabled'}`}
+                                          title={
+                                            canRequestReview
+                                              ? 'Request a teacher review'
+                                              : 'Teacher review is available after AI grading has finished.'
+                                          }
+                                        >
+                                          Request Teacher Review
+                                        </button>
+                                        {!canRequestReview && (
+                                          <p className="student-review-request-note">
+                                            Teacher review can be requested once AI grading has finished.
+                                          </p>
+                                        )}
+                                      </div>
+                                    )}
+                                  </div>
+                                )}
+                                {reviewActionError?.id === attempt.submission_id && (
+                                  <p className="student-review-request-error" role="alert">
+                                    {reviewActionError.message}
+                                  </p>
+                                )}
                               </>
                             )}
                           </td>

@@ -519,7 +519,6 @@ function TeacherDashboard({ firstName, userID }: TeacherDashboardProps) {
       <WelcomeBanner
         firstName={firstName}
         role="teacher"
-        userID={userID}
         teacherSummary={{
           activeStudents: students.length,
           totalSubmissions: submissions.length,
