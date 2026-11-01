@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { InteractionRequiredAuthError } from '@azure/msal-browser'
 import { useMsal } from '@azure/msal-react'
 
@@ -36,6 +36,10 @@ interface PreregisteredUserResponse {
   role: PreregisteredRole
   is_active: boolean
   entra_identity_linked: false
+}
+
+interface AdminUserCountResponse {
+  role: string
 }
 
 interface ApiErrorBody {
@@ -212,6 +216,9 @@ function AdminDashboard({ firstName, userID }: AdminDashboardProps) {
   const [activeTab, setActiveTab] = useState<AdminTab>('users')
   const [filterRole, setFilterRole] = useState<'All' | UserRole>('All')
   const [users, setUsers] = useState(initialUsers)
+  const [studentCount, setStudentCount] = useState<number | null>(null)
+  const [teacherCount, setTeacherCount] = useState<number | null>(null)
+  const [studentCountError, setStudentCountError] = useState<string | null>(null)
   const [editingUserId, setEditingUserId] = useState<string | null>(null)
   const [draftUserName, setDraftUserName] = useState('')
   const [draftUserRole, setDraftUserRole] = useState<UserRole>('Student')
@@ -258,6 +265,61 @@ function AdminDashboard({ firstName, userID }: AdminDashboardProps) {
       subscription.id.toLocaleLowerCase().includes(normalizedStudentSearch) ||
       subscription.name.toLocaleLowerCase().includes(normalizedStudentSearch)),
   )
+
+  useEffect(() => {
+    let isCurrent = true
+
+    async function loadStudentCount() {
+      const account = instance.getActiveAccount() ?? accounts[0]
+      if (!account) {
+        setStudentCountError('Unable to load the student count: signed-in account not found.')
+        return
+      }
+
+      try {
+        let accessToken: string
+        try {
+          const token = await instance.acquireTokenSilent({ ...tokenRequest, account })
+          accessToken = token.accessToken
+        } catch (tokenError) {
+          if (tokenError instanceof InteractionRequiredAuthError) {
+            void instance.acquireTokenRedirect({ ...tokenRequest, account })
+          }
+          throw new Error('Unable to get an access token for the admin API. Please sign in again.', {
+            cause: tokenError,
+          })
+        }
+
+        const response = await fetch(`${API_BASE_URL}${ADMIN_USERS_PATH}`, {
+          headers: {
+            Accept: 'application/json',
+            Authorization: `Bearer ${accessToken}`,
+          },
+        })
+        if (!response.ok) throw new Error(await getApiError(response))
+
+        const adminUsers = (await response.json()) as AdminUserCountResponse[]
+        if (!Array.isArray(adminUsers) || adminUsers.some(user => typeof user?.role !== 'string')) {
+          throw new Error('The admin API returned an unexpected users response.')
+        }
+
+        if (isCurrent) {
+          setStudentCount(adminUsers.filter(user => user.role === 'student').length)
+          setTeacherCount(adminUsers.filter(user => user.role === 'teacher').length)
+          setStudentCountError(null)
+        }
+      } catch (error) {
+        if (isCurrent) {
+          setStudentCountError(error instanceof Error ? error.message : 'Unable to load the student count.')
+        }
+      }
+    }
+
+    void loadStudentCount()
+    return () => {
+      isCurrent = false
+    }
+  }, [accounts, instance])
 
   const openSubscriptionEditor = (subscription: (typeof initialSubscriptions)[number]) => {
     setEditingSubscriptionId(subscription.id)
@@ -408,13 +470,14 @@ function AdminDashboard({ firstName, userID }: AdminDashboardProps) {
           Welcome, {firstName} (ID: {userID}). Platform health is normal.
         </p>
         <div className="admin-hero-summary">
-          {[['1,397', 'Total Students'], ['14', 'Teachers'], ['$18.4K', 'MRR']].map(([value, label]) => (
+          {[[studentCount?.toLocaleString() ?? '—', 'Total Students'], [teacherCount?.toLocaleString() ?? '—', 'Teachers'], ['$18.4K', 'MRR']].map(([value, label]) => (
             <div key={label}>
               <p className="admin-hero-value">{value}</p>
               <p className="admin-hero-label">{label}</p>
             </div>
           ))}
         </div>
+        {studentCountError && <p className="admin-hero-label" role="alert">{studentCountError}</p>}
       </section>
 
       <section className="admin-stat-grid" aria-label="Key platform statistics">
