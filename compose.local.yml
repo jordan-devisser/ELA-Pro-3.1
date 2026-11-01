@@ -1,0 +1,154 @@
+x-api-runtime: &api-runtime
+  build:
+    context: ./services/api
+  image: "${COMPOSE_PROJECT_NAME:-elapro-local}-api:dev"
+
+services:
+  db:
+    # Version-pinned PostgreSQL 16 image with the vector extension installed.
+    image: pgvector/pgvector:0.8.7-pg16-bookworm
+    environment:
+      POSTGRES_DB: elapro
+      POSTGRES_USER: elapro
+      POSTGRES_PASSWORD: local-only-password
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"
+        ]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
+
+  migrate:
+    <<: *api-runtime
+    working_dir: /workspace
+    environment:
+      DATABASE_URL: postgresql://elapro:local-only-password@db:5432/elapro
+    volumes:
+      - ./database/migrations:/workspace/database/migrations:ro
+      - ./dev/local:/workspace/dev/local:ro
+    command: ["python", "/workspace/dev/local/migrate.py"]
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  seed:
+    <<: *api-runtime
+    working_dir: /workspace
+    environment:
+      DATABASE_URL: postgresql://elapro:local-only-password@db:5432/elapro
+    volumes:
+      - ./database:/workspace/database:ro
+      - ./dev/local:/workspace/dev/local:ro
+    command: ["python", "/workspace/dev/local/seed_if_empty.py"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: "no"
+
+  api:
+    <<: *api-runtime
+    environment:
+      DATABASE_URL: postgresql://elapro:local-only-password@db:5432/elapro
+
+      # Required by the production Settings object, but deliberately unusable.
+      # The local dependency override means these are never contacted.
+      ENTRA_ISSUER: http://local-auth.invalid
+      ENTRA_JWKS_URL: http://127.0.0.1:9/local-auth-disabled
+      ENTRA_API_AUDIENCE: local-auth-disabled
+      ENTRA_REQUIRED_SCOPE: local-auth-disabled
+
+      CORS_ORIGINS: '["http://localhost:5173","http://127.0.0.1:5173"]'
+      ENVIRONMENT: local
+
+      GEMINI_API_KEY: "${GEMINI_API_KEY:?Set GEMINI_API_KEY in .env.local}"
+      GEMINI_MODEL: "${GEMINI_MODEL:-gemini-3.5-flash-lite}"
+
+      LOCAL_AUTH_ENABLED: "true"
+      LOCAL_AUTH_USERS: >-
+        {"local-student":"student01@example.com","local-teacher":"teacher01@example.com","local-admin":"admin@example.com"}
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      # Backend changes are hot-reloaded.
+      - ./services/api/app:/app/app:ro
+      - ./dev/local:/workspace/dev/local:ro
+    command:
+      - uvicorn
+      - local_api:app
+      - --app-dir
+      - /workspace/dev/local
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --reload
+      - --reload-dir
+      - /app/app
+      - --reload-dir
+      - /workspace/dev/local
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/ready', timeout=2)"
+        ]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
+
+  web:
+    build:
+      context: .
+      dockerfile: dev/local/web.Dockerfile
+    image: "${COMPOSE_PROJECT_NAME:-elapro-local}-web:dev"
+    environment:
+      VITE_API_BASE_URL: http://localhost:8000
+
+      # These prevent the application's existing configuration guard from
+      # rejecting login. The mock modules never contact these addresses.
+      VITE_ENTRA_CLIENT_ID: local-development
+      VITE_ENTRA_AUTHORITY: http://local-auth.invalid
+      VITE_ENTRA_API_SCOPE: local.access
+      VITE_ENTRA_REDIRECT_URI: http://localhost:5173/auth/callback
+    ports:
+      - "127.0.0.1:5173:5173"
+    volumes:
+      # Frontend source changes are visible immediately through Vite HMR.
+      - ./apps/web/src:/workspace/apps/web/src:ro
+      - ./apps/web/public:/workspace/apps/web/public:ro
+      - ./apps/web/index.html:/workspace/apps/web/index.html:ro
+
+      # Local MSAL replacements remain outside apps/web.
+      - ./dev/local:/workspace/dev/local:ro
+
+      # Mount the local config beside package.json so Node resolves the
+      # frontend's installed Vite and React plugin correctly.
+      - ./dev/local/vite.config.ts:/workspace/apps/web/vite.local.config.ts:ro
+    command:
+      [
+        "npm",
+        "exec",
+        "vite",
+        "--",
+        "--config",
+        "vite.local.config.ts"
+      ]
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
