@@ -108,7 +108,8 @@ const CRITERIA: { key: CriterionKey; label: string }[] = [
   { key: 'grammatical_range_accuracy', label: 'Grammatical Range and Accuracy' },
 ]
 
-const fullName = (user: TeacherUser) => `${user.first_name} ${user.last_name}`.trim()
+const fullName = (user: Pick<TeacherUser, 'first_name' | 'last_name'>) =>
+  `${user.first_name} ${user.last_name}`.trim()
 
 const formatDate = (date: string) => new Date(date).toLocaleDateString('en-AU', {
   day: 'numeric',
@@ -197,6 +198,7 @@ function TeacherDashboard({ firstName, userID }: TeacherDashboardProps) {
   const [details, setDetails] = useState<Record<number, TeacherSubmissionDetail>>({})
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
+  const [assignmentLoadError, setAssignmentLoadError] = useState<string | null>(null)
   const [loadingDetailId, setLoadingDetailId] = useState<number | null>(null)
   const [detailError, setDetailError] = useState<{ id: number; message: string } | null>(null)
   const [savingReview, setSavingReview] = useState<{ submissionId: number; taskNumber: 1 | 2 } | null>(null)
@@ -265,7 +267,7 @@ function TeacherDashboard({ firstName, userID }: TeacherDashboardProps) {
       offset = 0
       while (true) {
         const page = await requestApi<TeacherReviewRequest[]>(
-          `${TEACHER_API}/review-requests?status=pending&limit=${PAGE_SIZE}&offset=${offset}`,
+          `${TEACHER_API}/review-requests?status=all&limit=${PAGE_SIZE}&offset=${offset}`,
         )
         if (!Array.isArray(page)) throw new Error('The review requests API returned an unexpected response.')
         requests.push(...page)
@@ -283,9 +285,44 @@ function TeacherDashboard({ firstName, userID }: TeacherDashboardProps) {
         if (page.length < PAGE_SIZE) break
         offset += PAGE_SIZE
       }
+
+      const requestSubmissionIds = new Set(requests.map(request => request.submission_id))
+      const assignmentDetails: Record<number, TeacherSubmissionDetail> = {}
+      const assignmentErrors: string[] = []
+      const submissionsNeedingAssignmentDetails = allSubmissions.filter(submission => (
+        !requestSubmissionIds.has(submission.submission_id)
+        && ['Review in Progress', 'Teacher Feedback'].includes(statusDetails(submission).label)
+      ))
+      for (let index = 0; index < submissionsNeedingAssignmentDetails.length; index += 8) {
+        const batch = submissionsNeedingAssignmentDetails.slice(index, index + 8)
+        const results = await Promise.all(batch.map(async submission => {
+          try {
+            const detail = await requestApi<TeacherSubmissionDetail>(
+              `${TEACHER_API}/submissions/${submission.submission_id}`,
+            )
+            return { submissionId: submission.submission_id, detail }
+          } catch (error) {
+            return {
+              submissionId: submission.submission_id,
+              error: error instanceof Error ? error.message : 'Unable to load review assignment.',
+            }
+          }
+        }))
+        for (const result of results) {
+          if ('error' in result) {
+            assignmentErrors.push(`Submission ${result.submissionId}: ${result.error}`)
+          } else {
+            assignmentDetails[result.submissionId] = result.detail
+          }
+        }
+      }
       setSubmissions(allSubmissions)
       setReviewRequests(requests)
       setMyReviewRequests(myRequests)
+      setDetails(current => ({ ...current, ...assignmentDetails }))
+      setAssignmentLoadError(assignmentErrors.length > 0
+        ? `Some teacher assignments could not be loaded. ${assignmentErrors.join(' ')}`
+        : null)
     } catch (error) {
       setLoadError(error instanceof Error ? error.message : 'Unable to load teacher dashboard data.')
     } finally {
@@ -353,7 +390,7 @@ function TeacherDashboard({ firstName, userID }: TeacherDashboardProps) {
     }).sort((a, b) => a.name.localeCompare(b.name))
   }, [submissions])
 
-  const pendingReviews = reviewRequests.length
+  const pendingReviews = reviewRequests.filter(request => request.status === 'pending').length
   const myPendingReviews = myReviewRequests.length
   const reviewsInProgress = submissions.filter(
     submission => statusDetails(submission).label === 'Review in Progress',
@@ -381,7 +418,6 @@ function TeacherDashboard({ firstName, userID }: TeacherDashboardProps) {
     const matchesStudent = studentFilter === 'all'
       || submission.student.user_id === Number(studentFilter)
     const matchesStatus = statusFilter === 'all'
-      || (statusFilter === 'pending-queue' && submission.review_request_status === 'pending')
       || (statusFilter === 'my-pending' && myPendingSubmissionIds.has(submission.submission_id))
       || statusDetails(submission).label === statusFilter
     return matchesStudent && matchesStatus
@@ -523,13 +559,19 @@ function TeacherDashboard({ firstName, userID }: TeacherDashboardProps) {
           activeStudents: students.length,
           totalSubmissions: submissions.length,
           averageBandScore: averageBand,
-          pendingReviews,
+          pendingReviews: myPendingReviews,
         }}
       />
 
       {loadError && (
         <div className="teacher-api-error" role="alert">
           <p>{loadError}</p>
+          <button type="button" onClick={() => void loadData()}>Retry</button>
+        </div>
+      )}
+      {assignmentLoadError && (
+        <div className="teacher-api-error" role="alert">
+          <p>{assignmentLoadError}</p>
           <button type="button" onClick={() => void loadData()}>Retry</button>
         </div>
       )}
@@ -560,7 +602,7 @@ function TeacherDashboard({ firstName, userID }: TeacherDashboardProps) {
           onClick={() => {
             setActiveTab('submissions')
             setStudentFilter('all')
-            setStatusFilter('pending-queue')
+            setStatusFilter('Review Requested')
             setExpandedSubmission(null)
           }}
         >
@@ -629,8 +671,19 @@ function TeacherDashboard({ firstName, userID }: TeacherDashboardProps) {
             </label>
             <label>
               <span className="teacher-visually-hidden">Filter by review status</span>
-              <select value={statusFilter} onChange={event => setStatusFilter(event.target.value)}>
+              <select
+                value={statusFilter}
+                onChange={event => {
+                  const nextStatus = event.target.value
+                  setStatusFilter(nextStatus)
+                  if (nextStatus === 'all') {
+                    setStudentFilter('all')
+                    setExpandedSubmission(null)
+                  }
+                }}
+              >
                 <option value="all">All statuses</option>
+                <option value="my-pending">My Pending Reviews</option>
                 <option value="Pending">Pending</option>
                 <option value="Grading Failed">Grading Failed</option>
                 <option value="AI Feedback">AI Feedback</option>
@@ -645,26 +698,58 @@ function TeacherDashboard({ firstName, userID }: TeacherDashboardProps) {
             <table className="exam-attempt-table">
               <thead>
                 <tr>
-                  {['Date', 'Student', 'Type', 'Task 1', 'Task 2', 'Overall', 'Status', ''].map(label => (
+                  {['Date', 'Student', 'Teacher', 'Type', 'Task 1', 'Task 2', 'Overall', 'Status', ''].map(label => (
                     <th key={label} scope="col">{label}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
                 {loading && (
-                  <tr><td className="teacher-empty-state" colSpan={8} role="status">Loading submissions…</td></tr>
+                  <tr><td className="teacher-empty-state" colSpan={9} role="status">Loading submissions…</td></tr>
                 )}
                 {!loading && !loadError && filteredSubmissions.length === 0 && (
-                  <tr><td className="teacher-empty-state" colSpan={8}>No submissions match these filters.</td></tr>
+                  <tr><td className="teacher-empty-state" colSpan={9}>No submissions match these filters.</td></tr>
                 )}
                 {!loading && filteredSubmissions.map((submission, index) => {
                   const expanded = expandedSubmission === submission.submission_id
                   const detailsId = `${submission.submission_id}-details`
                   const status = statusDetails(submission)
                   const detail = details[submission.submission_id]
-                  const pendingRequest = reviewRequests.find(
+                  const reviewRequest = reviewRequests.find(
                     request => request.submission_id === submission.submission_id,
                   )
+                  const detailReviewRequest = details[submission.submission_id]?.review_request
+                  const teacherAssignments: { key: number | string; taskNumber: number; teacherName: string }[] =
+                    reviewRequest
+                      ? [reviewRequest.task_1, reviewRequest.task_2].map(task => ({
+                          key: task.request_id,
+                          taskNumber: task.task_number,
+                          teacherName: fullName(task.assigned_to),
+                        }))
+                      : detailReviewRequest
+                        ? [detailReviewRequest.task_1, detailReviewRequest.task_2].map(task => ({
+                            key: task.request_id,
+                            taskNumber: task.task_number,
+                            teacherName: fullName(task.assigned_to),
+                          }))
+                        : status.label === 'Teacher Feedback'
+                          ? [
+                              {
+                                taskNumber: 1,
+                                teacher: details[submission.submission_id]?.task_1.result?.reviewed_by,
+                              },
+                              {
+                                taskNumber: 2,
+                                teacher: details[submission.submission_id]?.task_2.result?.reviewed_by,
+                              },
+                            ].flatMap(task => task.teacher
+                              ? [{
+                                  key: `${submission.submission_id}-${task.taskNumber}`,
+                                  taskNumber: task.taskNumber,
+                                  teacherName: fullName(task.teacher),
+                                }]
+                              : [])
+                          : []
 
                   return (
                     <Fragment key={submission.submission_id}>
@@ -687,6 +772,17 @@ function TeacherDashboard({ firstName, userID }: TeacherDashboardProps) {
                       >
                         <td>{formatDate(submission.submitted_at)}</td>
                         <td>{fullName(submission.student)}</td>
+                        <td>
+                          {teacherAssignments.length > 0 ? (
+                            <div className="teacher-assigned-reviewers">
+                              {teacherAssignments.map(task => (
+                                <span key={task.key}>
+                                  Task {task.taskNumber}: {task.teacherName}
+                                </span>
+                              ))}
+                            </div>
+                          ) : '—'}
+                        </td>
                         <td>{submission.exam_type ? `${submission.exam_type[0].toUpperCase()}${submission.exam_type.slice(1)}` : '—'}</td>
                         <td className={`band-score ${scoreClass(submission.task_1.overall_band)}`}>{formatBand(submission.task_1.overall_band)}</td>
                         <td className={`band-score ${scoreClass(submission.task_2.overall_band)}`}>{formatBand(submission.task_2.overall_band)}</td>
@@ -695,23 +791,12 @@ function TeacherDashboard({ firstName, userID }: TeacherDashboardProps) {
                           <span className={`submission-status teacher-submission-status ${status.className}`} role="status">
                             {status.label}
                           </span>
-                          {pendingRequest && (
-                            <div className="teacher-assigned-reviewers">
-                              {[pendingRequest.task_1, pendingRequest.task_2]
-                                .filter(task => task.status === 'pending')
-                                .map(task => (
-                                  <span key={task.request_id}>
-                                    Task {task.task_number}: {fullName(task.assigned_to)}
-                                  </span>
-                                ))}
-                            </div>
-                          )}
                         </td>
                         <td className="attempt-expand-indicator" aria-hidden="true">{expanded ? '▲' : '▼'}</td>
                       </tr>
                       {expanded && (
                         <tr id={detailsId} className="attempt-details-row">
-                          <td colSpan={8}>
+                          <td colSpan={9}>
                             {loadingDetailId === submission.submission_id && (
                               <p role="status">Loading submission details…</p>
                             )}
@@ -732,7 +817,9 @@ function TeacherDashboard({ firstName, userID }: TeacherDashboardProps) {
                                     {([detail.review_request.task_1, detail.review_request.task_2]).map(taskRequest => (
                                       <div className="teacher-review-request-task" key={taskRequest.request_id}>
                                         <div className="teacher-review-assignment">
-                                          <strong>Task {taskRequest.task_number} · {taskRequest.status}</strong>
+                                          <strong>
+                                            Task {taskRequest.task_number} · {taskRequest.status === 'completed' ? 'Completed' : 'Pending'}
+                                          </strong>
                                           <span>Assigned to {fullName(taskRequest.assigned_to)}</span>
                                           <span>
                                             Student comment: {taskRequest.student_comment || 'No comment provided.'}
@@ -968,7 +1055,7 @@ function TeacherDashboard({ firstName, userID }: TeacherDashboardProps) {
                                     )
                                   }}
                                 />
-                                {pendingRequest && !detail.review_request && (
+                                {reviewRequest && !detail.review_request && (
                                   <p role="status">The review request is in the queue. Reload the details to see its assignment.</p>
                                 )}
                               </>
