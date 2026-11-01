@@ -3,8 +3,19 @@ import './WelcomeBanner.css'
 export interface StudentSummary {
   totalSubmissions: number | null
   monthlySubmissions: number | null
+  monthlyReviewRequests?: number | null
   averageBandScore: number | null
 }
+
+type SubscriptionTier = 'free' | 'standard' | 'premium'
+
+const subscriptionLimits: Record<SubscriptionTier, { submissions: number; reviews: number }> = {
+  free: { submissions: 2, reviews: 0 },
+  standard: { submissions: 30, reviews: 0 },
+  premium: { submissions: 100, reviews: 3 },
+}
+
+const studentSubscriptionTier: SubscriptionTier = 'free'
 
 export interface TeacherSummary {
   activeStudents: number
@@ -56,10 +67,16 @@ function WelcomeBanner({
   }).format(now)
   const greeting = now.getHours() < 12 ? 'Good morning' : 'Good afternoon'
   const summary = studentSummary ?? emptySummary
+  const limits = subscriptionLimits[studentSubscriptionTier]
+  const remainingSubmissions = summary.monthlySubmissions === null
+    ? null
+    : Math.max(0, limits.submissions - summary.monthlySubmissions)
+  const remainingReviews = summary.monthlyReviewRequests == null
+    ? null
+    : Math.max(0, limits.reviews - summary.monthlyReviewRequests)
   const summaryItems = [
     [formatSummaryValue(summary.monthlySubmissions, studentSummaryLoading, studentSummaryError), 'Current Submissions'],
-    ['', 'Remaining Submissions'],
-    ['', 'Remaining Reviews'],
+    [formatSummaryValue(remainingSubmissions, studentSummaryLoading, studentSummaryError), 'Remaining Submissions'],
   ]
   const teacherSummaryItems = teacherSummary
     ? [
@@ -107,6 +124,26 @@ function WelcomeBanner({
                   <p className="Date-msg">{label}</p>
                 </div>
               ))}
+              <div>
+                <p className="Welcome-msg">
+                  {limits.reviews === 0
+                    ? (
+                      <span
+                        title="Upgrade subscription tier to get reviews."
+                        aria-label="Not included. Upgrade subscription tier to get reviews."
+                        tabIndex={0}
+                      >
+                        N/A
+                      </span>
+                    )
+                    : formatSummaryValue(
+                      remainingReviews,
+                      studentSummaryLoading,
+                      studentSummaryError,
+                    )}
+                </p>
+                <p className="Date-msg">Remaining Reviews</p>
+              </div>
             </div>
           </>
         )}

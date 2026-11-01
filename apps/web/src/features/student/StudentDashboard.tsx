@@ -169,7 +169,7 @@ function StudentDashboard({
             <table className="exam-attempt-table current-exam-table">
               <thead>
                 <tr>
-                  {['Date started', 'Exam type', 'Task 1 words', 'Task 2 words', 'Time remaining', 'Status'].map(heading => (
+                  {['DATE', 'TYPE', 'TASK 1 WORDS', 'TASK 2 WORDS', 'TIME REMAINING', 'STATUS'].map(heading => (
                     <th key={heading} scope="col">{heading}</th>
                   ))}
                 </tr>

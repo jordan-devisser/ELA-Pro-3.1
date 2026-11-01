@@ -121,7 +121,7 @@ h1 {
   color: #dc2626;
   font-variant-numeric: tabular-nums;
   font-weight: 700;
-  animation: current-exam-countdown-flash 1s steps(2, start) infinite;
+  animation: current-exam-countdown-flash 0.5s steps(2, start) infinite;
 }
 .current-exam-actions {
   display: flex;

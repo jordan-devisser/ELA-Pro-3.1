@@ -114,12 +114,31 @@
 }
 
 .save-button,
-.submit-button {
+.submit-button,
+.exam-abandon-button {
   padding: 10px 20px;
   border: none;
   border-radius: 8px;
   cursor: pointer;
   color: white;
+}
+
+.exam-abandon-button {
+  background: #dc2626;
+}
+
+.exam-abandon-button:hover:not(:disabled) {
+  background: #b91c1c;
+}
+
+.exam-abandon-button:focus-visible {
+  outline: 3px solid #fca5a5;
+  outline-offset: 2px;
+}
+
+.exam-abandon-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
 }
 
 .save-button {

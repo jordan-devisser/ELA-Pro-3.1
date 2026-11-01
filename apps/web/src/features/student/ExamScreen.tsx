@@ -165,6 +165,14 @@ function ExamPage({ userID, preview = false, onReturnToDashboard }: ExamPageProp
           <div className="save-status" role="status">{saveStatus}</div>
           <button
             type="button"
+            onClick={() => window.alert('Abandon exam is not available yet.')}
+            className="exam-abandon-button"
+            disabled={isSubmitting || isSubmitted}
+          >
+            Abandon
+          </button>
+          <button
+            type="button"
             onClick={() => setShowSubmitConfirmation(true)}
             className="submit-button"
             style={{ background: accent }}
