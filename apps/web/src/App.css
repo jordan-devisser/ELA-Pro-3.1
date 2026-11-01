@@ -158,6 +158,54 @@ h1 {
   outline: 3px solid #93c5fd;
   outline-offset: 2px;
 }
+.current-exam-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgb(15 23 42 / 55%);
+}
+.current-exam-dialog {
+  width: min(100%, 520px);
+  padding: 28px;
+  border-radius: 12px;
+  background: #ffffff;
+  box-shadow: 0 20px 50px rgb(15 23 42 / 25%);
+}
+.current-exam-dialog h2 {
+  margin: 0 0 12px;
+  color: #111827;
+}
+.current-exam-dialog p {
+  color: #4b5563;
+}
+.current-exam-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 10px;
+  margin-top: 24px;
+}
+.current-exam-dialog-cancel {
+  margin-left: auto;
+}
+.current-exam-dialog-cancel {
+  padding: 7px 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #374151;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.current-exam-dialog-cancel:focus-visible {
+  outline: 3px solid #93c5fd;
+  outline-offset: 2px;
+}
 @keyframes current-exam-countdown-flash {
   to {
     visibility: hidden;

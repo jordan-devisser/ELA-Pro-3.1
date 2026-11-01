@@ -173,6 +173,10 @@
   font-size: 0.9rem;
 }
 
+.submit-confirm-dialog .abandon-unavailable-note {
+  color: #9a3412;
+}
+
 .submit-confirm-actions {
   display: flex;
   justify-content: flex-end;

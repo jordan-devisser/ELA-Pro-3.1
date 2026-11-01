@@ -68,6 +68,7 @@ function StudentDashboard({
 }: StudentDashboardProps) {
   const navigate = useNavigate()
   const accent = '#2563EB'
+  const [showCurrentExamDialog, setShowCurrentExamDialog] = useState(false)
   const {
     exam: currentExam,
     timeRemaining,
@@ -130,6 +131,14 @@ function StudentDashboard({
       setRequestCommentSubmission(null)
       setRequestComments({ task1: '', task2: '' })
     }
+  }
+
+  const startNewExam = () => {
+    if (currentExam) {
+      setShowCurrentExamDialog(true)
+      return
+    }
+    navigate('exam')
   }
 
   return (
@@ -218,13 +227,54 @@ function StudentDashboard({
       <div className="student-dashboard-header">
         <h2 className="past-submissions-heading">Past Submissions</h2>
         <button
-          onClick={() => navigate('exam')}
+          onClick={startNewExam}
           className="start-exam-button"
           style={{ background: accent }}
+          disabled={isLoadingCurrentExam}
         >
           <span>✏️</span> Start New Exam
         </button>
       </div>
+
+      {showCurrentExamDialog && currentExam && (
+        <div className="current-exam-dialog-backdrop">
+          <section
+            className="current-exam-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="current-exam-dialog-title"
+          >
+            <h2 id="current-exam-dialog-title">You have an exam in progress</h2>
+            <p>Would you like to continue your previous exam or abandon it and start a new one?</p>
+            <div className="current-exam-dialog-actions">
+              <button
+                type="button"
+                className="current-exam-abandon-button"
+                onClick={() => window.alert('Abandon exam is not available yet.')}
+              >
+                Abandon &amp; Start New
+              </button>
+              <button
+                type="button"
+                className="current-exam-resume-button"
+                onClick={() => {
+                  setShowCurrentExamDialog(false)
+                  navigate('exam')
+                }}
+              >
+                Continue Previous Exam
+              </button>
+              <button
+                type="button"
+                className="current-exam-dialog-cancel"
+                onClick={() => setShowCurrentExamDialog(false)}
+              >
+                Cancel
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
 
       <div className="student-history">
         <div className="exam-attempts-card">
@@ -313,6 +363,14 @@ function StudentDashboard({
                           >
                             {status.label}
                           </span>
+                          {reviewRequest && reviewRequest.status !== 'cancelled' && (
+                            <span
+                              className="submission-status submission-status--pending"
+                              role="status"
+                            >
+                              Review Requested
+                            </span>
+                          )}
                         </td>
                         <td className="attempt-expand-indicator" aria-hidden="true">{isExpanded ? '▲' : '▼'}</td>
                       </tr>

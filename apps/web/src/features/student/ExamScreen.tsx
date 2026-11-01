@@ -23,6 +23,7 @@ function ExamPage({ userID, preview = false, onReturnToDashboard }: ExamPageProp
   const accent = '#2563EB'
   const [activeTask, setActiveTask] = useState<ExamTaskKey>('task1')
   const [showSubmitConfirmation, setShowSubmitConfirmation] = useState(false)
+  const [showAbandonConfirmation, setShowAbandonConfirmation] = useState(false)
   const {
     exam,
     responses,
@@ -165,7 +166,7 @@ function ExamPage({ userID, preview = false, onReturnToDashboard }: ExamPageProp
           <div className="save-status" role="status">{saveStatus}</div>
           <button
             type="button"
-            onClick={() => window.alert('Abandon exam is not available yet.')}
+            onClick={() => setShowAbandonConfirmation(true)}
             className="exam-abandon-button"
             disabled={isSubmitting || isSubmitted}
           >
@@ -182,6 +183,44 @@ function ExamPage({ userID, preview = false, onReturnToDashboard }: ExamPageProp
           </button>
         </div>
       </footer>
+
+      {showAbandonConfirmation && !isSubmitted && (
+        <div className="submit-confirm-backdrop">
+          <section
+            className="submit-confirm-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="abandon-confirm-title"
+          >
+            <h2 id="abandon-confirm-title">Abandon this exam?</h2>
+            <p>
+              Are you sure you want to abandon this exam? This cannot be undone, and all your work will be lost.
+            </p>
+            <p className="abandon-unavailable-note">
+              Abandoning an exam is not available yet, so your exam and work will remain unchanged.
+            </p>
+            <div className="submit-confirm-actions">
+              <button
+                type="button"
+                className="save-button"
+                onClick={() => setShowAbandonConfirmation(false)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="exam-abandon-button"
+                onClick={() => {
+                  setShowAbandonConfirmation(false)
+                  window.alert('Abandon exam is not available yet. Your exam and work have not been changed.')
+                }}
+              >
+                Abandon exam
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
 
       {showSubmitConfirmation && !isSubmitted && (
         <div className="submit-confirm-backdrop">
