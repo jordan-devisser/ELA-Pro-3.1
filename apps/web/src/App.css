@@ -99,6 +99,75 @@ h1 {
 .start-exam-button:hover {
   opacity: 0.9;
 }
+.current-exam-card {
+  margin-bottom: 4px;
+}
+.current-exam-heading {
+  margin: 0;
+  padding: 16px 18px 0;
+  color: #172554;
+  font-size: 18px;
+  font-weight: 600;
+}
+.current-exam-message {
+  margin: 0;
+  padding: 20px;
+  color: #64748b;
+}
+.current-exam-table {
+  min-width: 760px;
+}
+.current-exam-countdown {
+  color: #dc2626;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  animation: current-exam-countdown-flash 1s steps(2, start) infinite;
+}
+.current-exam-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.current-exam-abandon-button,
+.current-exam-resume-button {
+  padding: 7px 12px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: #ffffff;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.current-exam-abandon-button {
+  border-color: #dc2626;
+  background: #dc2626;
+}
+.current-exam-abandon-button:hover {
+  background: #b91c1c;
+}
+.current-exam-resume-button {
+  border-color: #2563eb;
+  background: #2563eb;
+}
+.current-exam-resume-button:hover {
+  background: #1d4ed8;
+}
+.current-exam-abandon-button:focus-visible,
+.current-exam-resume-button:focus-visible {
+  outline: 3px solid #93c5fd;
+  outline-offset: 2px;
+}
+@keyframes current-exam-countdown-flash {
+  to {
+    visibility: hidden;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .current-exam-countdown {
+    animation: none;
+  }
+}
 /* Exam attempt table */
 .student-history {
   display: flex;

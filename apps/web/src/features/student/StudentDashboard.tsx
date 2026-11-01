@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import WelcomeBanner from '../../components/WelcomeBanner'
 import ScoreTrend from '../../components/ScoreTrend'
 import SubmissionDetail from '../../components/SubmissionDetail'
+import { useExamSubmission } from './useExamSubmission'
 import {
   type SubmissionGradingState,
   useSubmissionHistory,
@@ -35,6 +36,15 @@ const formatDate = (date: string | null) =>
       })
     : '—'
 
+const formatCountdown = (seconds: number) => {
+  const hours = Math.floor(seconds / 3600)
+  const minutes = Math.floor((seconds % 3600) / 60)
+  const remainingSeconds = seconds % 60
+  return [hours, minutes, remainingSeconds]
+    .map(value => value.toString().padStart(2, '0'))
+    .join(':')
+}
+
 const formatLabel = (value: string) =>
   value.replaceAll('_', ' ').replace(/\b\w/g, character => character.toUpperCase())
 
@@ -58,6 +68,12 @@ function StudentDashboard({
 }: StudentDashboardProps) {
   const navigate = useNavigate()
   const accent = '#2563EB'
+  const {
+    exam: currentExam,
+    timeRemaining,
+    isLoading: isLoadingCurrentExam,
+    error: currentExamError,
+  } = useExamSubmission({ autoSubmitOnTimeout: false })
   const {
     detailError,
     expandedRow,
@@ -93,6 +109,69 @@ function StudentDashboard({
   return (
     <main className="student-dashboard">
       <WelcomeBanner firstName={firstName} role="student" />
+
+      {isLoadingCurrentExam && (
+        <section className="exam-attempts-card current-exam-card" aria-label="Current exam">
+          <p className="current-exam-message" role="status">Checking for an in-progress exam...</p>
+        </section>
+      )}
+      {!isLoadingCurrentExam && currentExamError && (
+        <section className="exam-attempts-card current-exam-card" aria-label="Current exam">
+          <p className="current-exam-message" role="alert">{currentExamError}</p>
+        </section>
+      )}
+      {!isLoadingCurrentExam && currentExam && (
+        <section className="exam-attempts-card current-exam-card" aria-labelledby="current-exam-heading">
+          <h2 id="current-exam-heading" className="current-exam-heading">Current Exam</h2>
+          <div className="exam-attempt-table-scroll">
+            <table className="exam-attempt-table current-exam-table">
+              <thead>
+                <tr>
+                  {['Date started', 'Exam type', 'Task 1 words', 'Task 2 words', 'Time remaining', 'Status'].map(heading => (
+                    <th key={heading} scope="col">{heading}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>{formatDate(currentExam.started_at)}</td>
+                  <td>{currentExam.exam_type ? formatLabel(currentExam.exam_type) : '—'}</td>
+                  <td>{currentExam.task_1.word_count}</td>
+                  <td>{currentExam.task_2.word_count}</td>
+                  <td>
+                    <span
+                      className="current-exam-countdown"
+                      role="timer"
+                      aria-label={`${formatCountdown(timeRemaining)} remaining`}
+                      aria-live="off"
+                    >
+                      {formatCountdown(timeRemaining)}
+                    </span>
+                  </td>
+                  <td>
+                    <div className="current-exam-actions">
+                      <button
+                        type="button"
+                        className="current-exam-abandon-button"
+                        onClick={() => window.alert('Abandon exam is not available yet.')}
+                      >
+                        Abandon
+                      </button>
+                      <button
+                        type="button"
+                        className="current-exam-resume-button"
+                        onClick={() => navigate('exam')}
+                      >
+                        Resume
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
 
       <div className="student-dashboard-header">
         <h2 className="past-submissions-heading">Past Submissions</h2>

@@ -65,7 +65,10 @@ async function getApiError(response: Response): Promise<string> {
   return `The request failed (${response.status}). Please try again.`
 }
 
-export function useExamSubmission({ preview = false }: { preview?: boolean } = {}) {
+export function useExamSubmission({
+  preview = false,
+  autoSubmitOnTimeout = true,
+}: { preview?: boolean; autoSubmitOnTimeout?: boolean } = {}) {
   const { instance, accounts, inProgress } = useMsal()
   const [exam, setExam] = useState<SubmissionExam | null>(null)
   const [responses, setResponses] = useState<Record<ExamTaskKey, string>>({
@@ -363,11 +366,17 @@ export function useExamSubmission({ preview = false }: { preview?: boolean } = {
   }, [isSubmitted, preview, requestApi])
 
   useEffect(() => {
-    if (exam && timeRemaining === 0 && !isSubmitted && !timeoutSubmitStartedRef.current) {
+    if (
+      autoSubmitOnTimeout
+      && exam
+      && timeRemaining === 0
+      && !isSubmitted
+      && !timeoutSubmitStartedRef.current
+    ) {
       timeoutSubmitStartedRef.current = true
       void submitExam()
     }
-  }, [exam, isSubmitted, submitExam, timeRemaining])
+  }, [autoSubmitOnTimeout, exam, isSubmitted, submitExam, timeRemaining])
 
   const updateResponse = (taskKey: ExamTaskKey, value: string) => {
     const nextResponses = { ...responsesRef.current, [taskKey]: value }
