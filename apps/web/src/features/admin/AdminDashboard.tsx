@@ -38,8 +38,17 @@ interface PreregisteredUserResponse {
   entra_identity_linked: false
 }
 
-interface AdminUserCountResponse {
-  role: string
+interface AdminUserResponse {
+  id: number
+  email: string
+  first_name: string
+  last_name: string
+  role: 'student' | 'teacher' | 'admin'
+  is_active: boolean
+  created_at: string
+  subscription: {
+    plan_name: string
+  } | null
 }
 
 interface ApiErrorBody {
@@ -66,16 +75,6 @@ interface AuditEntry {
   time: string
   type: 'user' | 'billing' | 'data' | 'auth'
 }
-
-const initialUsers: AdminUser[] = [
-  { id: 'USR-001', name: 'Maya Okafor', role: 'Student', email: 'maya.o@email.com', plan: 'Premium', status: 'Active', joined: 'Jan 12, 2026' },
-  { id: 'USR-002', name: 'Dr. Liang Chen', role: 'Teacher', email: 'l.chen@elapro.com', plan: ' ', status: 'Active', joined: 'Sep 1, 2025' },
-  { id: 'USR-003', name: 'James Fitzgerald', role: 'Student', email: 'james.f@email.com', plan: 'Standard', status: 'Active', joined: 'Mar 3, 2026' },
-  { id: 'USR-004', name: 'Seo-Yeon Park', role: 'Student', email: 'sy.park@email.com', plan: 'Premium', status: 'Active', joined: 'Feb 18, 2026' },
-  { id: 'USR-005', name: 'Ms. Priya Nair', role: 'Teacher', email: 'p.nair@elapro.com', plan: ' ', status: 'Active', joined: 'Sep 1, 2025' },
-  { id: 'USR-006', name: 'Carlos Mendez', role: 'Student', email: 'c.mendez@email.com', plan: 'Standard', status: 'Inactive', joined: 'Apr 7, 2026' },
-  { id: 'USR-007', name: 'Ava Patel', role: 'Student', email: 'ava.patel@email.com', plan: 'Free', status: 'Active', joined: 'Oct 31, 2026' },
-]
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000'
 const ADMIN_USERS_PATH = '/api/v1/admin/users'
@@ -215,10 +214,10 @@ function AdminDashboard({ firstName, userID }: AdminDashboardProps) {
   const { instance, accounts } = useMsal()
   const [activeTab, setActiveTab] = useState<AdminTab>('users')
   const [filterRole, setFilterRole] = useState<'All' | UserRole>('All')
-  const [users, setUsers] = useState(initialUsers)
+  const [users, setUsers] = useState<AdminUser[] | null>(null)
   const [studentCount, setStudentCount] = useState<number | null>(null)
   const [teacherCount, setTeacherCount] = useState<number | null>(null)
-  const [studentCountError, setStudentCountError] = useState<string | null>(null)
+  const [userLoadError, setUserLoadError] = useState<string | null>(null)
   const [editingUserId, setEditingUserId] = useState<string | null>(null)
   const [draftUserName, setDraftUserName] = useState('')
   const [draftUserRole, setDraftUserRole] = useState<UserRole>('Student')
@@ -242,7 +241,7 @@ function AdminDashboard({ firstName, userID }: AdminDashboardProps) {
   const [studentSearch, setStudentSearch] = useState('')
   const normalizedSearch = userSearch.trim().toLocaleLowerCase()
   const normalizedStudentSearch = studentSearch.trim().toLocaleLowerCase()
-  const filteredUsers = users.filter(user =>
+  const filteredUsers = (users ?? []).filter(user =>
     (filterRole === 'All' || user.role === filterRole) &&
     (!normalizedSearch ||
       user.id.toLocaleLowerCase().includes(normalizedSearch) ||
@@ -257,7 +256,7 @@ function AdminDashboard({ firstName, userID }: AdminDashboardProps) {
   const editingSubscription = subscriptions.find(
     subscription => subscription.id === editingSubscriptionId,
   )
-  const editingUser = users.find(user => user.id === editingUserId)
+  const editingUser = users?.find(user => user.id === editingUserId)
   const filteredSubscriptions = subscriptions.filter(subscription =>
     (filterSubscriptionPlan === 'All' || subscription.plan === filterSubscriptionPlan) &&
     (filterSubscriptionCycle === 'All' || subscription.cycle === filterSubscriptionCycle) &&
@@ -272,7 +271,7 @@ function AdminDashboard({ firstName, userID }: AdminDashboardProps) {
     async function loadStudentCount() {
       const account = instance.getActiveAccount() ?? accounts[0]
       if (!account) {
-        setStudentCountError('Unable to load the student count: signed-in account not found.')
+        setUserLoadError('Unable to load users: signed-in account not found.')
         return
       }
 
@@ -298,19 +297,44 @@ function AdminDashboard({ firstName, userID }: AdminDashboardProps) {
         })
         if (!response.ok) throw new Error(await getApiError(response))
 
-        const adminUsers = (await response.json()) as AdminUserCountResponse[]
-        if (!Array.isArray(adminUsers) || adminUsers.some(user => typeof user?.role !== 'string')) {
+        const adminUsers = (await response.json()) as AdminUserResponse[]
+        if (
+          !Array.isArray(adminUsers) ||
+          adminUsers.some(user =>
+            typeof user?.id !== 'number' ||
+            typeof user.email !== 'string' ||
+            typeof user.first_name !== 'string' ||
+            typeof user.last_name !== 'string' ||
+            !['student', 'teacher', 'admin'].includes(user.role) ||
+            typeof user.is_active !== 'boolean' ||
+            typeof user.created_at !== 'string' ||
+            (user.subscription !== null && typeof user.subscription?.plan_name !== 'string'),
+          )
+        ) {
           throw new Error('The admin API returned an unexpected users response.')
         }
 
         if (isCurrent) {
           setStudentCount(adminUsers.filter(user => user.role === 'student').length)
           setTeacherCount(adminUsers.filter(user => user.role === 'teacher').length)
-          setStudentCountError(null)
+          setUsers(adminUsers.map(user => ({
+            id: `USR-${String(user.id).padStart(3, '0')}`,
+            name: `${user.first_name} ${user.last_name}`,
+            role: user.role === 'student' ? 'Student' : user.role === 'teacher' ? 'Teacher' : 'Admin',
+            email: user.email,
+            plan: user.subscription?.plan_name ?? '—',
+            status: user.is_active ? 'Active' : 'Inactive',
+            joined: new Intl.DateTimeFormat(undefined, {
+              month: 'short',
+              day: 'numeric',
+              year: 'numeric',
+            }).format(new Date(user.created_at)),
+          })))
+          setUserLoadError(null)
         }
       } catch (error) {
         if (isCurrent) {
-          setStudentCountError(error instanceof Error ? error.message : 'Unable to load the student count.')
+          setUserLoadError(error instanceof Error ? error.message : 'Unable to load users.')
         }
       }
     }
@@ -357,7 +381,7 @@ function AdminDashboard({ firstName, userID }: AdminDashboardProps) {
     event.preventDefault()
     if (!editingUserId) return
 
-    setUsers(current => current.map(user =>
+    setUsers(current => (current ?? []).map(user =>
       user.id === editingUserId
         ? {
           ...user,
@@ -447,7 +471,7 @@ function AdminDashboard({ firstName, userID }: AdminDashboardProps) {
         plan: ' ',
         status: createdUser.is_active ? 'Active' : 'Inactive',
         joined,
-      }, ...current])
+      }, ...(current ?? [])])
       setNewUserFirstName('')
       setNewUserLastName('')
       setNewUserEmail('')
@@ -477,7 +501,7 @@ function AdminDashboard({ firstName, userID }: AdminDashboardProps) {
             </div>
           ))}
         </div>
-        {studentCountError && <p className="admin-hero-label" role="alert">{studentCountError}</p>}
+        {userLoadError && <p className="admin-hero-label" role="alert">{userLoadError}</p>}
       </section>
 
       <section className="admin-stat-grid" aria-label="Key platform statistics">
@@ -541,7 +565,8 @@ function AdminDashboard({ firstName, userID }: AdminDashboardProps) {
               type="search"
               value={userSearch}
             />
-            <span className="admin-user-count">{filteredUsers.length} users</span>
+            <span className="admin-user-count">{users === null ? '—' : filteredUsers.length} users</span>
+            {userLoadError && <span role="alert">{userLoadError}</span>}
             <button
               className="admin-primary-button"
               onClick={() => {
@@ -563,7 +588,9 @@ function AdminDashboard({ firstName, userID }: AdminDashboardProps) {
                 </tr>
               </thead>
               <tbody>
-                {filteredUsers.length === 0 ? (
+                {users === null ? (
+                  <tr><td colSpan={8}>{userLoadError ? 'Users could not be loaded.' : 'Loading users...'}</td></tr>
+                ) : filteredUsers.length === 0 ? (
                   <tr><td colSpan={8}>No users match your search.</td></tr>
                 ) : filteredUsers.map(user => (
                   <tr key={user.id}>
