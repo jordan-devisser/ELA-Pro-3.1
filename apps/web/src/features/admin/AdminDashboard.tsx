@@ -217,6 +217,7 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
   const [users, setUsers] = useState<AdminUser[] | null>(null)
   const [studentCount, setStudentCount] = useState<number | null>(null)
   const [teacherCount, setTeacherCount] = useState<number | null>(null)
+  const [activeSubscriptionCount, setActiveSubscriptionCount] = useState<number | null>(null)
   const [userLoadError, setUserLoadError] = useState<string | null>(null)
   const [subscriptionLoadError, setSubscriptionLoadError] = useState<string | null>(null)
   const [editingUserId, setEditingUserId] = useState<string | null>(null)
@@ -378,6 +379,9 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
         if (isCurrent) {
           setStudentCount(adminUsers.filter(user => user.role === 'student').length)
           setTeacherCount(adminUsers.filter(user => user.role === 'teacher').length)
+          setActiveSubscriptionCount(
+            adminUsers.filter(user => user.subscription?.status_name === 'Active').length,
+          )
           setUsers(adminUsers.map(user => ({
             id: `USR-${String(user.id).padStart(3, '0')}`,
             name: `${user.first_name} ${user.last_name}`,
@@ -641,8 +645,8 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
         <article className="admin-stat-card">
           <span className="admin-stat-icon" aria-hidden="true">💳</span>
           <p className="admin-stat-label">Active Subscriptions</p>
-          <p className="admin-stat-value">1,204</p>
-          <p className="admin-stat-note">+47 this month</p>
+          <p className="admin-stat-value">{activeSubscriptionCount?.toLocaleString() ?? '—'}</p>
+          <p className="admin-stat-note">Currently active</p>
         </article>
         <article className="admin-stat-card">
           <span className="admin-stat-icon admin-stat-icon--green" aria-hidden="true">📉</span>
