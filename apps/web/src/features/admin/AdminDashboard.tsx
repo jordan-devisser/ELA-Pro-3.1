@@ -12,10 +12,10 @@ interface AdminDashboardProps {
 type AdminTab = 'users' | 'subscriptions' | 'metrics' | 'audit'
 type UserRole = 'Student' | 'Teacher' | 'Admin'
 type PreregisteredRole = 'teacher' | 'admin'
-type SubscriptionPlan = 'Premium' | 'Standard' | 'Free'
-type SubscriptionStatus = 'Active' | 'Inactive'
-type SubscriptionPlanFilter = 'All' | SubscriptionPlan
-type SubscriptionCycleFilter = 'All' | SubscriptionCycle
+type SubscriptionPlan = string
+type SubscriptionStatus = 'Active' | 'Cancelled' | 'Expired'
+type SubscriptionPlanFilter = string
+type SubscriptionCycleFilter = string
 
 interface AdminUser {
   id: string
@@ -46,8 +46,22 @@ interface AdminUserResponse {
   is_active: boolean
   created_at: string
   subscription: {
+    id: number
+    plan_id: number
     plan_name: string
+    ended_at: string | null
+    status_name: SubscriptionStatus
   } | null
+}
+
+interface SubscriptionPlanResponse {
+  id: number
+  name: string
+  price: string | number
+  currency: string
+  billing_interval: 'month' | 'year' | 'once'
+  interval_count: number
+  is_active: boolean
 }
 
 interface ApiErrorBody {
@@ -56,15 +70,16 @@ interface ApiErrorBody {
 
 interface AdminSubscription {
   id: string
+  userId: number
+  subscriptionId: number
+  planId: number
   name: string
   plan: SubscriptionPlan
   status: SubscriptionStatus
   expiryDate: string
-  cycle: 'Monthly' | 'Yearly' | '__'
+  cycle: string
   amount: string
 }
-
-type SubscriptionCycle = AdminSubscription['cycle']
 
 interface AuditEntry {
   id: string
@@ -77,6 +92,7 @@ interface AuditEntry {
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000'
 const ADMIN_USERS_PATH = '/api/v1/admin/users'
+const SUBSCRIPTION_PLANS_PATH = '/api/v1/admin/subscription-plans'
 
 async function getApiError(response: Response): Promise<string> {
   const body = (await response.json().catch(() => null)) as ApiErrorBody | null
@@ -85,47 +101,32 @@ async function getApiError(response: Response): Promise<string> {
   return `The request failed (${response.status}). Please try again.`
 }
 
-const initialSubscriptions: AdminSubscription[] = [
-  { id: 'USR-001', name: 'Maya Okafor', plan: 'Premium', status: 'Active', expiryDate: 'Aug 22, 2026', cycle: 'Monthly', amount: '$29.99' },
-  { id: 'USR-003', name: 'James Fitzgerald', plan: 'Standard', status: 'Active', expiryDate: 'Aug 3, 2026', cycle: 'Monthly', amount: '$9.99' },
-  { id: 'USR-004', name: 'Seo-Yeon Park', plan: 'Premium', status: 'Active', expiryDate: 'Aug 18, 2026', cycle: 'Yearly', amount: '$299.00' },
-  { id: 'USR-006', name: 'Carlos Mendez', plan: 'Standard', status: 'Inactive', expiryDate: '—', cycle: 'Monthly', amount: '$9.99' },
-  { id: 'USR-007', name: 'Ava Patel', plan: 'Free', status: 'Active', expiryDate: '—', cycle: '__', amount: '__' },
-]
-
-function getSubscriptionAmount(plan: SubscriptionPlan, cycle: SubscriptionCycle): string {
-  if (plan === 'Free' || cycle === '__') return '__'
-
-  const amount = cycle === 'Yearly'
-    ? plan === 'Premium' ? 299 : plan === 'Standard' ? 99 : 0
-    : plan === 'Premium' ? 29.99 : 9.99
-
-  return `$${amount.toFixed(2)}`
+function formatPlanCycle(interval: SubscriptionPlanResponse['billing_interval'], count: number): string {
+  if (interval === 'once') return 'One-time'
+  const unit = interval === 'month' ? 'month' : 'year'
+  if (count === 1) return interval === 'month' ? 'Monthly' : 'Yearly'
+  return `Every ${count} ${unit}s`
 }
 
-function dateToInputValue(date: string): string {
-  if (date === '—') return ''
-
-  const parsedDate = /^([A-Za-z]{3}) (\d{1,2}), (\d{4})$/.exec(date)
-  if (!parsedDate) return ''
-
-  const month = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-    .indexOf(parsedDate[1]) + 1
-  if (month === 0) return ''
-
-  return `${parsedDate[3]}-${String(month).padStart(2, '0')}-${parsedDate[2].padStart(2, '0')}`
+function formatPlanPrice(plan: SubscriptionPlanResponse): string {
+  const price = typeof plan.price === 'number' ? plan.price : Number(plan.price)
+  if (!Number.isFinite(price)) throw new Error(`The API returned an invalid price for ${plan.name}.`)
+  return new Intl.NumberFormat(undefined, {
+    style: 'currency',
+    currency: plan.currency,
+  }).format(price)
 }
 
-function formatExpiryDate(date: string): string {
+function formatApiDate(date: string | null): string {
   if (!date) return '—'
-
-  const [year, month, day] = date.split('-').map(Number)
+  const parsed = new Date(date)
+  if (Number.isNaN(parsed.getTime())) throw new Error('The API returned an invalid subscription date.')
   return new Intl.DateTimeFormat(undefined, {
     month: 'short',
     day: 'numeric',
     year: 'numeric',
     timeZone: 'UTC',
-  }).format(new Date(Date.UTC(year, month - 1, day)))
+  }).format(parsed)
 }
 
 const auditEntries: AuditEntry[] = [
@@ -217,6 +218,7 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
   const [studentCount, setStudentCount] = useState<number | null>(null)
   const [teacherCount, setTeacherCount] = useState<number | null>(null)
   const [userLoadError, setUserLoadError] = useState<string | null>(null)
+  const [subscriptionLoadError, setSubscriptionLoadError] = useState<string | null>(null)
   const [editingUserId, setEditingUserId] = useState<string | null>(null)
   const [draftUserName, setDraftUserName] = useState('')
   const [draftUserRole, setDraftUserRole] = useState<UserRole>('Student')
@@ -229,11 +231,12 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
   const [newUserRole, setNewUserRole] = useState<PreregisteredRole>('teacher')
   const [isCreatingUser, setIsCreatingUser] = useState(false)
   const [createUserError, setCreateUserError] = useState<string | null>(null)
-  const [subscriptions, setSubscriptions] = useState(initialSubscriptions)
+  const [subscriptionPlans, setSubscriptionPlans] = useState<SubscriptionPlanResponse[]>([])
+  const [subscriptions, setSubscriptions] = useState<AdminSubscription[] | null>(null)
   const [editingSubscriptionId, setEditingSubscriptionId] = useState<string | null>(null)
-  const [draftPlan, setDraftPlan] = useState<SubscriptionPlan>('Standard')
-  const [draftCycle, setDraftCycle] = useState<SubscriptionCycle>('Monthly')
-  const [draftExpiryDate, setDraftExpiryDate] = useState('')
+  const [subscriptionMutationError, setSubscriptionMutationError] = useState<string | null>(null)
+  const [isSavingSubscription, setIsSavingSubscription] = useState(false)
+  const [draftPlan, setDraftPlan] = useState<SubscriptionPlan>('')
   const [filterSubscriptionPlan, setFilterSubscriptionPlan] = useState<SubscriptionPlanFilter>('All')
   const [filterSubscriptionCycle, setFilterSubscriptionCycle] = useState<SubscriptionCycleFilter>('All')
   const [userSearch, setUserSearch] = useState('')
@@ -252,17 +255,28 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
     day: 'numeric',
     year: 'numeric',
   }).format(new Date())
-  const editingSubscription = subscriptions.find(
+  const editingSubscription = subscriptions?.find(
     subscription => subscription.id === editingSubscriptionId,
   )
   const editingUser = users?.find(user => user.id === editingUserId)
-  const filteredSubscriptions = subscriptions.filter(subscription =>
+  const filteredSubscriptions = (subscriptions ?? []).filter(subscription =>
     (filterSubscriptionPlan === 'All' || subscription.plan === filterSubscriptionPlan) &&
     (filterSubscriptionCycle === 'All' || subscription.cycle === filterSubscriptionCycle) &&
     (!normalizedStudentSearch ||
       subscription.id.toLocaleLowerCase().includes(normalizedStudentSearch) ||
       subscription.name.toLocaleLowerCase().includes(normalizedStudentSearch)),
   )
+  const subscriptionPlanNames = Array.from(new Set([
+    ...subscriptionPlans.map(plan => plan.name),
+    ...(subscriptions ?? []).map(subscription => subscription.plan),
+  ]))
+  const subscriptionCycles = Array.from(new Set((subscriptions ?? []).map(subscription => subscription.cycle)))
+  const planDistribution = subscriptionPlanNames.map((name, index) => ({
+    label: name,
+    count: (subscriptions ?? []).filter(subscription => subscription.plan === name).length,
+    color: ['#7c3aed', '#a78bfa', '#ddd6fe', '#059669', '#2563eb'][index % 5],
+  }))
+  const selectedDraftPlan = subscriptionPlans.find(plan => plan.name === draftPlan)
 
   useEffect(() => {
     let isCurrent = true
@@ -271,6 +285,7 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
       const account = instance.getActiveAccount() ?? accounts[0]
       if (!account) {
         setUserLoadError('Unable to load users: signed-in account not found.')
+        setSubscriptionLoadError('Unable to load subscriptions: signed-in account not found.')
         return
       }
 
@@ -296,7 +311,16 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
         })
         if (!response.ok) throw new Error(await getApiError(response))
 
+        const plansResponse = await fetch(`${API_BASE_URL}${SUBSCRIPTION_PLANS_PATH}`, {
+          headers: {
+            Accept: 'application/json',
+            Authorization: `Bearer ${accessToken}`,
+          },
+        })
+        if (!plansResponse.ok) throw new Error(await getApiError(plansResponse))
+
         const adminUsers = (await response.json()) as AdminUserResponse[]
+        const plans = (await plansResponse.json()) as SubscriptionPlanResponse[]
         if (
           !Array.isArray(adminUsers) ||
           adminUsers.some(user =>
@@ -307,11 +331,49 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
             !['student', 'teacher', 'admin'].includes(user.role) ||
             typeof user.is_active !== 'boolean' ||
             typeof user.created_at !== 'string' ||
-            (user.subscription !== null && typeof user.subscription?.plan_name !== 'string'),
+            (user.subscription !== null && (
+              typeof user.subscription?.id !== 'number' ||
+              typeof user.subscription.plan_id !== 'number' ||
+              typeof user.subscription.plan_name !== 'string' ||
+              !['Active', 'Cancelled', 'Expired'].includes(user.subscription.status_name) ||
+              (user.subscription.ended_at !== null && typeof user.subscription.ended_at !== 'string')
+            )),
           )
         ) {
           throw new Error('The admin API returned an unexpected users response.')
         }
+        if (
+          !Array.isArray(plans) ||
+          plans.some(plan =>
+            typeof plan?.id !== 'number' ||
+            typeof plan.name !== 'string' ||
+            !['string', 'number'].includes(typeof plan.price) ||
+            typeof plan.currency !== 'string' ||
+            !['month', 'year', 'once'].includes(plan.billing_interval) ||
+            typeof plan.interval_count !== 'number' ||
+            typeof plan.is_active !== 'boolean',
+          )
+        ) {
+          throw new Error('The subscription plans API returned an unexpected response.')
+        }
+
+        const plansById = new Map(plans.map(plan => [plan.id, plan]))
+        const studentSubscriptions = adminUsers.flatMap(user => {
+          if (user.role !== 'student' || !user.subscription) return []
+          const plan = plansById.get(user.subscription.plan_id)
+          return [{
+            id: `USR-${String(user.id).padStart(3, '0')}`,
+            userId: user.id,
+            subscriptionId: user.subscription.id,
+            planId: user.subscription.plan_id,
+            name: `${user.first_name} ${user.last_name}`,
+            plan: user.subscription.plan_name,
+            status: user.subscription.status_name,
+            expiryDate: formatApiDate(user.subscription.ended_at),
+            cycle: plan ? formatPlanCycle(plan.billing_interval, plan.interval_count) : '—',
+            amount: plan ? formatPlanPrice(plan) : '—',
+          }]
+        })
 
         if (isCurrent) {
           setStudentCount(adminUsers.filter(user => user.role === 'student').length)
@@ -329,11 +391,16 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
               year: 'numeric',
             }).format(new Date(user.created_at)),
           })))
+          setSubscriptionPlans(plans)
+          setSubscriptions(studentSubscriptions)
           setUserLoadError(null)
+          setSubscriptionLoadError(null)
         }
       } catch (error) {
         if (isCurrent) {
-          setUserLoadError(error instanceof Error ? error.message : 'Unable to load users.')
+          const message = error instanceof Error ? error.message : 'Unable to load admin data.'
+          setUserLoadError(message)
+          setSubscriptionLoadError(message)
         }
       }
     }
@@ -344,28 +411,97 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
     }
   }, [accounts, instance])
 
-  const openSubscriptionEditor = (subscription: (typeof initialSubscriptions)[number]) => {
+  const openSubscriptionEditor = (subscription: AdminSubscription) => {
     setEditingSubscriptionId(subscription.id)
     setDraftPlan(subscription.plan)
-    setDraftCycle(subscription.cycle)
-    setDraftExpiryDate(dateToInputValue(subscription.expiryDate))
+    setSubscriptionMutationError(null)
   }
 
-  const saveSubscriptionChanges = () => {
-    if (!editingSubscriptionId) return
+  const saveSubscriptionChanges = async () => {
+    if (!editingSubscription) return
+    const plan = subscriptionPlans.find(option => option.name === draftPlan)
+    if (!plan) {
+      setSubscriptionMutationError('Select an active subscription plan.')
+      return
+    }
 
-    setSubscriptions(current => current.map(subscription => {
-      if (subscription.id !== editingSubscriptionId) return subscription
+    const account = instance.getActiveAccount() ?? accounts[0]
+    if (!account) {
+      setSubscriptionMutationError('Your signed-in account could not be found. Please sign in again.')
+      return
+    }
 
-      return {
-        ...subscription,
-        plan: draftPlan,
-        cycle: draftCycle,
-        expiryDate: formatExpiryDate(draftExpiryDate),
-        amount: getSubscriptionAmount(draftPlan, draftCycle),
+    setIsSavingSubscription(true)
+    setSubscriptionMutationError(null)
+    try {
+      let accessToken: string
+      try {
+        const token = await instance.acquireTokenSilent({ ...tokenRequest, account })
+        accessToken = token.accessToken
+      } catch (tokenError) {
+        if (tokenError instanceof InteractionRequiredAuthError) {
+          void instance.acquireTokenRedirect({ ...tokenRequest, account })
+        }
+        throw new Error('Unable to get an access token for the admin API. Please sign in again.', {
+          cause: tokenError,
+        })
       }
-    }))
-    setEditingSubscriptionId(null)
+
+      const response = await fetch(
+        `${API_BASE_URL}${ADMIN_USERS_PATH}/${editingSubscription.userId}/subscriptions/change-plan`,
+        {
+          method: 'POST',
+          headers: {
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${accessToken}`,
+          },
+          body: JSON.stringify({ plan_id: plan.id }),
+        },
+      )
+      if (!response.ok) throw new Error(await getApiError(response))
+
+      const updated = (await response.json()) as {
+        id: number
+        plan_id: number
+        plan_name: string
+        ended_at: string | null
+        status_name: SubscriptionStatus
+      }
+      if (
+        typeof updated.id !== 'number' ||
+        updated.plan_id !== plan.id ||
+        updated.plan_name !== plan.name ||
+        !['Active', 'Cancelled', 'Expired'].includes(updated.status_name)
+      ) {
+        throw new Error('The admin API returned an unexpected subscription response.')
+      }
+
+      setSubscriptions(current => (current ?? []).map(subscription =>
+        subscription.id === editingSubscription.id
+          ? {
+            ...subscription,
+            subscriptionId: updated.id,
+            planId: updated.plan_id,
+            plan: updated.plan_name,
+            status: updated.status_name,
+            expiryDate: formatApiDate(updated.ended_at),
+            cycle: formatPlanCycle(plan.billing_interval, plan.interval_count),
+            amount: formatPlanPrice(plan),
+          }
+          : subscription,
+      ))
+      setUsers(current => (current ?? []).map(user =>
+        user.id === editingSubscription.id
+          ? { ...user, plan: updated.plan_name }
+          : user,
+      ))
+      setEditingSubscriptionId(null)
+    } catch (error) {
+      setSubscriptionMutationError(error instanceof Error ? error.message : 'Unable to change subscription plan.')
+    } finally {
+      setIsSavingSubscription(false)
+    }
   }
 
   const openUserEditor = (user: AdminUser) => {
@@ -391,7 +527,7 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
         }
         : user,
     ))
-    setSubscriptions(current => current.map(subscription =>
+    setSubscriptions(current => (current ?? []).map(subscription =>
       subscription.id === editingUserId
         ? { ...subscription, name: draftUserName.trim() }
         : subscription,
@@ -796,9 +932,7 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
                 value={filterSubscriptionPlan}
               >
                 <option>All</option>
-                <option>Premium</option>
-                <option>Standard</option>
-                <option>Free</option>
+                {subscriptionPlanNames.map(plan => <option key={plan}>{plan}</option>)}
               </select>
               <label className="admin-filter-label" htmlFor="admin-subscription-cycle-filter">Subscription Cycle</label>
               <select
@@ -808,9 +942,7 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
                 value={filterSubscriptionCycle}
               >
                 <option>All</option>
-                <option>Monthly</option>
-                <option>Yearly</option>
-                <option>__</option>
+                {subscriptionCycles.map(cycle => <option key={cycle}>{cycle}</option>)}
               </select>
               <label className="admin-filter-label" htmlFor="admin-subscription-student-search">Search students</label>
               <input
@@ -826,19 +958,22 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
               <table className="admin-table">
                 <thead>
                   <tr>
-                    {['ID', 'Name', 'Plan', 'Expiry Date', 'Subscription Cycle', 'Amount', 'Actions'].map(heading => (
+                    {['ID', 'Name', 'Plan', 'Status', 'Expiry Date', 'Subscription Cycle', 'Amount', 'Actions'].map(heading => (
                       <th key={heading} scope="col">{heading}</th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredSubscriptions.length === 0 ? (
-                    <tr><td colSpan={7}>No subscriptions match your search and filters.</td></tr>
+                  {subscriptions === null ? (
+                    <tr><td colSpan={8}>{subscriptionLoadError ? 'Subscriptions could not be loaded.' : 'Loading subscriptions...'}</td></tr>
+                  ) : filteredSubscriptions.length === 0 ? (
+                    <tr><td colSpan={8}>No subscriptions match your search and filters.</td></tr>
                   ) : filteredSubscriptions.map(subscription => (
                     <tr key={subscription.id}>
                       <td className="admin-mono">{subscription.id}</td>
                       <td className="admin-strong admin-nowrap">{subscription.name}</td>
                       <td><Badge label={subscription.plan} tone={subscription.plan === 'Premium' ? 'purple' : subscription.plan === 'Standard' ? 'blue' : 'gray'} /></td>
+                      <td><Badge label={subscription.status} tone={subscription.status === 'Active' ? 'green' : 'gray'} /></td>
                       <td className="admin-muted admin-nowrap">{subscription.expiryDate}</td>
                       <td className="admin-muted admin-nowrap">{subscription.cycle}</td>
                       <td className="admin-strong">{subscription.amount}</td>
@@ -846,6 +981,7 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
                         <button
                           className="admin-text-button"
                           onClick={() => openSubscriptionEditor(subscription)}
+                          disabled={subscription.status !== 'Active'}
                           type="button"
                         >
                           Change
@@ -860,21 +996,22 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
 
           <section className="admin-panel admin-plan-panel">
             <SectionTitle>Plan Distribution</SectionTitle>
-            {[
-              { label: 'Premium', count: 782, color: '#7c3aed' },
-              { label: 'Standard', count: 422, color: '#a78bfa' },
-              { label: 'Free', count: 193, color: '#ddd6fe' },
-            ].map(plan => (
+            {planDistribution.map(plan => (
               <div className="admin-plan-row" key={plan.label}>
                 <div className="admin-plan-label">
                   <span>{plan.label}</span>
                   <span className="admin-mono">{plan.count}</span>
                 </div>
-                <div className="admin-progress-track" role="progressbar" aria-label={plan.label} aria-valuemax={1397} aria-valuemin={0} aria-valuenow={plan.count}>
-                  <div style={{ width: `${(plan.count / 1397) * 100}%`, backgroundColor: plan.color }} />
+                <div className="admin-progress-track" role="progressbar" aria-label={plan.label} aria-valuemax={subscriptions?.length || 1} aria-valuemin={0} aria-valuenow={plan.count}>
+                  <div style={{ width: `${subscriptions?.length ? (plan.count / subscriptions.length) * 100 : 0}%`, backgroundColor: plan.color }} />
                 </div>
               </div>
             ))}
+            {subscriptions === null && (
+              <p role={subscriptionLoadError ? 'alert' : 'status'}>
+                {subscriptionLoadError ?? 'Loading subscription plans...'}
+              </p>
+            )}
           </section>
         </div>
       )}
@@ -905,52 +1042,43 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
                 onChange={event => setDraftPlan(event.target.value as SubscriptionPlan)}
                 value={draftPlan}
               >
-                <option>Premium</option>
-                <option>Standard</option>
-                <option>Free</option>
+                {!subscriptionPlans.some(plan => plan.name === editingSubscription.plan) && (
+                  <option value={editingSubscription.plan} disabled>
+                    {editingSubscription.plan} (inactive)
+                  </option>
+                )}
+                {subscriptionPlans.map(plan => (
+                  <option key={plan.id} value={plan.name}>{plan.name}</option>
+                ))}
               </select>
               <Badge
                 label={draftPlan}
                 tone={draftPlan === 'Premium' ? 'purple' : draftPlan === 'Standard' ? 'blue' : 'gray'}
               />
             </label>
-            <label className="admin-modal-field" htmlFor="admin-subscription-expiry-date">
-              <span>Expiry Date</span>
-              <input
-                className="admin-filter"
-                id="admin-subscription-expiry-date"
-                onChange={event => setDraftExpiryDate(event.target.value)}
-                type="date"
-                value={draftExpiryDate}
-              />
-            </label>
-            <label className="admin-modal-field" htmlFor="admin-subscription-cycle">
-              <span>Subscription Cycle</span>
-              <select
-                className="admin-filter"
-                id="admin-subscription-cycle"
-                onChange={event => setDraftCycle(event.target.value as SubscriptionCycle)}
-                value={draftCycle}
-              >
-                <option>Monthly</option>
-                <option>Yearly</option>
-                <option>__</option>
-              </select>
-            </label>
             <div className="admin-modal-field admin-modal-amount">
               <span>Amount</span>
-              <output>{getSubscriptionAmount(draftPlan, draftCycle)}</output>
+              <output>
+                {selectedDraftPlan ? formatPlanPrice(selectedDraftPlan) : '—'}
+              </output>
             </div>
+            {subscriptionMutationError && <p className="admin-modal-error" role="alert">{subscriptionMutationError}</p>}
             <div className="admin-modal-actions">
               <button
                 className="admin-text-button"
                 onClick={() => setEditingSubscriptionId(null)}
+                disabled={isSavingSubscription}
                 type="button"
               >
                 Cancel
               </button>
-              <button className="admin-primary-button" onClick={saveSubscriptionChanges} type="button">
-                Save changes
+              <button
+                className="admin-primary-button"
+                onClick={() => void saveSubscriptionChanges()}
+                disabled={isSavingSubscription || !selectedDraftPlan || selectedDraftPlan.id === editingSubscription.planId}
+                type="button"
+              >
+                {isSavingSubscription ? 'Saving...' : 'Save changes'}
               </button>
             </div>
           </section>
