@@ -11,3 +11,4 @@ pytest-cache-files-*
 legacy
 .env
 .env.*
+.env.local

@@ -3,6 +3,7 @@
 .env.*
 env/
 ENV/
+.env.local
 
 # (Specifically allow example .env files as developer hints)
 !.env.example
