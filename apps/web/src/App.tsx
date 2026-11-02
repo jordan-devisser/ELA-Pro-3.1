@@ -233,6 +233,17 @@ function AppRoutes() {
             }
           />
           <Route
+            path="/__preview/admin"
+            element={
+              <>
+                <TopBanner homePath="/__preview/admin" />
+                <AdminDashboard
+                  firstName={currentUser?.first_name ?? 'Admin_Test'}
+                />
+              </>
+            }
+          />
+          <Route
             path="/__preview/account"
             element={
               <>
@@ -400,7 +411,6 @@ function AppRoutes() {
               <TopBanner homePath="/admin" />
               <AdminDashboard
                 firstName={currentUser?.first_name ?? 'Someone'}
-                userID={currentUser?.id ?? 0}
               />
             </>
           </ProtectedRoute>
