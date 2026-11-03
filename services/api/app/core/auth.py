@@ -1,4 +1,5 @@
 from typing import Any
+from datetime import datetime, timezone
 
 import jwt
 from fastapi import Depends, HTTPException, status
@@ -13,6 +14,7 @@ from typing import Callable
 
 from app.core.settings import get_settings
 from app.db.session import get_db
+from app.services.subscriptions import create_free_subscription
 from app.models.tables import Users, UserIdentities, UserRoles
 from app.schemas.me import (
     CurrentUserResponse,
@@ -205,6 +207,12 @@ def _sync_user_from_entra_claims(db: Session, claims: dict[str, Any]) -> Users:
             provider_subject=provider_subject,
             password_hash=None
         )
+    )
+
+    create_free_subscription(
+        db,
+        user_id=user.id,
+        started_at=datetime.now(timezone.utc)
     )
 
     db.commit()
