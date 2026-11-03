@@ -1,7 +1,6 @@
 from datetime import datetime, timedelta, timezone
-from decimal import Decimal
 from types import SimpleNamespace as NS
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, Mock
 
 import pytest
 from fastapi import HTTPException, status
@@ -98,11 +97,17 @@ def make_subscription_response(
     plan_name="Starter",
     subscription_status=SubscriptionStatusEnum.ACTIVE,
 ):
+    expires_at = (
+        None
+        if plan_name == "Free"
+        else datetime(2026, 11, 18, tzinfo=timezone.utc)
+    )
     return FetchedSubscriptionSummaryResponse(
         id=subscription_id,
         plan_id=plan_id,
         plan_name=plan_name,
         started_at=STARTED,
+        expires_at=expires_at,
         ended_at=None,
         cancelled_at=None,
         status_name=subscription_status,
@@ -130,6 +135,8 @@ def make_summary_row(
         "subscription_id": 456 if include_subscription else None,
         "subscription_plan_id": 2,
         "subscription_plan_name": "Starter",
+        "subscription_billing_interval": "month",
+        "subscription_interval_count": 1,
         "subscription_status_id": subscription_status_id,
         "subscription_started_at": STARTED,
         "subscription_ended_at": None,
@@ -155,24 +162,29 @@ def assert_audit_actor(db, actor_id):
     assert params == {"actor_id": str(actor_id)}
 
 
-def test_set_active_state_deactivates_user_and_subscription(
-    monkeypatch,
-):
+def patch_subscription_lifecycle(monkeypatch, *, user, current):
+    monkeypatch.setattr(
+        service,
+        "lock_user_for_subscription_management",
+        lambda db, user_id: user,
+    )
+    monkeypatch.setattr(
+        service,
+        "find_active_subscription_with_plan",
+        lambda db, user_id, for_update: current,
+    )
+
+
+def test_set_active_state_deactivates_user_and_subscription(monkeypatch):
     db = MagicMock(spec=Session)
     user = make_user()
     subscription = make_subscription()
+    plan = NS(id=2, name="Starter")
     expected = make_user_response(is_active=False)
-
-    monkeypatch.setattr(
-        service,
-        "_lock_user_for_management",
-        lambda db, user_id: user,
-    )
-    patch_status_configuration(monkeypatch)
-    monkeypatch.setattr(
-        service,
-        "_find_active_subscription",
-        lambda db, user_id: subscription,
+    patch_subscription_lifecycle(
+        monkeypatch,
+        user=user,
+        current=(subscription, plan),
     )
     monkeypatch.setattr(
         service,
@@ -192,67 +204,20 @@ def test_set_active_state_deactivates_user_and_subscription(
     assert user.is_active is False
     assert user.updated_at == NOW
     assert user.updated_by == 99
-    assert subscription.status_id == (
-        SubscriptionStatusEnum.CANCELLED.database_id
-    )
+    assert subscription.status_id == SubscriptionStatusEnum.CANCELLED.database_id
     assert subscription.cancelled_at == NOW
     assert subscription.ended_at == NOW
     db.commit.assert_called_once_with()
-    db.rollback.assert_not_called()
     assert_audit_actor(db, 99)
 
 
-def test_set_active_state_cleans_up_legacy_subscription_for_inactive_user(
-    monkeypatch,
-):
+def test_set_active_state_reactivation_creates_free(monkeypatch):
     db = MagicMock(spec=Session)
     user = make_user(is_active=False)
-    subscription = make_subscription()
-    expected = make_user_response(is_active=False)
-
-    monkeypatch.setattr(
-        service,
-        "_lock_user_for_management",
-        lambda db, user_id: user,
-    )
-    patch_status_configuration(monkeypatch)
-    monkeypatch.setattr(
-        service,
-        "_find_active_subscription",
-        lambda db, user_id: subscription,
-    )
-    monkeypatch.setattr(
-        service,
-        "get_user_for_admin",
-        lambda db, user_id: expected,
-    )
-
-    service.set_user_active_state(
-        db=db,
-        user_id=user.id,
-        is_active=False,
-        updated_by_user_id=99,
-        now=NOW,
-    )
-
-    assert subscription.status_id == (
-        SubscriptionStatusEnum.CANCELLED.database_id
-    )
-    assert user.updated_at == STARTED
-    assert user.updated_by is None
-    db.commit.assert_called_once_with()
-
-
-def test_set_active_state_noop_does_not_commit(monkeypatch):
-    db = MagicMock(spec=Session)
-    user = make_user(is_active=True)
-    expected = make_user_response()
-
-    monkeypatch.setattr(
-        service,
-        "_lock_user_for_management",
-        lambda db, user_id: user,
-    )
+    expected = make_user_response(is_active=True)
+    create_free = Mock()
+    patch_subscription_lifecycle(monkeypatch, user=user, current=None)
+    monkeypatch.setattr(service, "create_free_subscription", create_free)
     monkeypatch.setattr(
         service,
         "get_user_for_admin",
@@ -268,93 +233,60 @@ def test_set_active_state_noop_does_not_commit(monkeypatch):
     )
 
     assert result is expected
-    db.execute.assert_not_called()
-    db.commit.assert_not_called()
+    assert user.is_active is True
+    create_free.assert_called_once_with(db, user_id=user.id, started_at=NOW)
+    db.commit.assert_called_once_with()
 
 
-def test_set_active_state_reactivation_does_not_inspect_subscriptions(
-    monkeypatch,
-):
+def test_set_active_state_noop_does_not_commit(monkeypatch):
     db = MagicMock(spec=Session)
-    user = make_user(is_active=False)
-    expected = make_user_response(is_active=True)
-    configured_status = MagicMock()
-    find_subscription = MagicMock()
-
-    monkeypatch.setattr(
-        service,
-        "_lock_user_for_management",
-        lambda db, user_id: user,
-    )
-    monkeypatch.setattr(
-        service,
-        "_configured_subscription_status",
-        configured_status,
-    )
-    monkeypatch.setattr(
-        service,
-        "_find_active_subscription",
-        find_subscription,
-    )
+    user = make_user()
+    current = (make_subscription(), NS(id=2, name="Starter"))
+    expected = make_user_response()
+    patch_subscription_lifecycle(monkeypatch, user=user, current=current)
     monkeypatch.setattr(
         service,
         "get_user_for_admin",
         lambda db, user_id: expected,
     )
 
-    service.set_user_active_state(
+    assert service.set_user_active_state(
         db=db,
         user_id=user.id,
         is_active=True,
         updated_by_user_id=99,
         now=NOW,
-    )
-
-    assert user.is_active is True
-    configured_status.assert_not_called()
-    find_subscription.assert_not_called()
-    db.commit.assert_called_once_with()
+    ) is expected
+    db.execute.assert_not_called()
+    db.commit.assert_not_called()
 
 
 def test_set_active_state_rolls_back_integrity_error(monkeypatch):
     db = MagicMock(spec=Session)
     db.commit.side_effect = integrity_error()
-    user = make_user()
-
-    monkeypatch.setattr(
-        service,
-        "_lock_user_for_management",
-        lambda db, user_id: user,
-    )
-    patch_status_configuration(monkeypatch)
-    monkeypatch.setattr(
-        service,
-        "_find_active_subscription",
-        lambda db, user_id: None,
-    )
+    user = make_user(is_active=False)
+    patch_subscription_lifecycle(monkeypatch, user=user, current=None)
+    monkeypatch.setattr(service, "create_free_subscription", Mock())
 
     with pytest.raises(HTTPException) as exc_info:
         service.set_user_active_state(
             db=db,
             user_id=user.id,
-            is_active=False,
+            is_active=True,
             updated_by_user_id=99,
             now=NOW,
         )
 
-    assert exc_info.value.status_code == 500
-    assert exc_info.value.detail == (
-        "Unable to update user active state"
-    )
+    assert exc_info.value.detail == "Unable to update user active state"
     db.rollback.assert_called_once_with()
 
 
-def test_change_role_rejects_admin_target(monkeypatch):
+def test_change_role_rejects_admin_user(monkeypatch):
     db = MagicMock(spec=Session)
     user = make_user(role=UserRoleEnum.ADMIN)
     monkeypatch.setattr(
         service,
-        "_lock_user_for_management",
+        "lock_user_for_subscription_management",
         lambda db, user_id: user,
     )
 
@@ -367,20 +299,18 @@ def test_change_role_rejects_admin_target(monkeypatch):
         )
 
     assert exc_info.value.status_code == status.HTTP_409_CONFLICT
-    assert exc_info.value.detail == (
-        "Administrator users cannot have their role changed"
-    )
-    db.commit.assert_not_called()
+    assert exc_info.value.detail == "Administrator users cannot have their role changed"
 
 
-def test_change_role_noop_does_not_commit(monkeypatch):
+def test_change_role_student_to_teacher_cancels_subscription(monkeypatch):
     db = MagicMock(spec=Session)
-    user = make_user(role=UserRoleEnum.TEACHER)
-    expected = make_user_response(role=UserRoleEnum.TEACHER)
-    monkeypatch.setattr(
-        service,
-        "_lock_user_for_management",
-        lambda db, user_id: user,
+    user = make_user()
+    subscription = make_subscription()
+    expected = make_user_response(role=UserRoleEnum.TEACHER, subscription=None)
+    patch_subscription_lifecycle(
+        monkeypatch,
+        user=user,
+        current=(subscription, NS(id=2, name="Starter")),
     )
     monkeypatch.setattr(
         service,
@@ -398,61 +328,29 @@ def test_change_role_noop_does_not_commit(monkeypatch):
         user_id=user.id,
         new_role=UserRoleEnum.TEACHER,
         updated_by_user_id=99,
+        now=NOW,
     )
 
     assert result is expected
-    db.commit.assert_not_called()
+    assert user.is_active is True
+    assert user.role_id == UserRoleEnum.TEACHER.database_id
+    assert subscription.status_id == SubscriptionStatusEnum.CANCELLED.database_id
+    assert subscription.cancelled_at == NOW
+    db.commit.assert_called_once_with()
 
 
-def test_change_role_rejects_active_subscription(monkeypatch):
-    db = MagicMock(spec=Session)
-    user = make_user()
-    monkeypatch.setattr(
-        service,
-        "_lock_user_for_management",
-        lambda db, user_id: user,
-    )
-    monkeypatch.setattr(
-        service,
-        "_configured_role",
-        lambda db, role: NS(id=role.database_id),
-    )
-    patch_status_configuration(monkeypatch)
-    monkeypatch.setattr(
-        service,
-        "_find_active_subscription",
-        lambda db, user_id: make_subscription(),
-    )
-
-    with pytest.raises(HTTPException) as exc_info:
-        service.change_user_role(
-            db=db,
-            user_id=user.id,
-            new_role=UserRoleEnum.TEACHER,
-            updated_by_user_id=99,
-        )
-
-    assert exc_info.value.status_code == status.HTTP_409_CONFLICT
-    assert "Cancel the user's active subscription" in (
-        exc_info.value.detail
-    )
-    db.commit.assert_not_called()
-
-
-def test_change_role_updates_user_and_audit_actor(monkeypatch):
+def test_change_role_teacher_to_student_creates_free(monkeypatch):
     db = MagicMock(spec=Session)
     user = make_user(role=UserRoleEnum.TEACHER)
     expected = make_user_response(role=UserRoleEnum.STUDENT)
-    monkeypatch.setattr(
-        service,
-        "_lock_user_for_management",
-        lambda db, user_id: user,
-    )
+    create_free = Mock()
+    patch_subscription_lifecycle(monkeypatch, user=user, current=None)
     monkeypatch.setattr(
         service,
         "_configured_role",
         lambda db, role: NS(id=role.database_id),
     )
+    monkeypatch.setattr(service, "create_free_subscription", create_free)
     monkeypatch.setattr(
         service,
         "get_user_for_admin",
@@ -469,26 +367,47 @@ def test_change_role_updates_user_and_audit_actor(monkeypatch):
 
     assert result is expected
     assert user.role_id == UserRoleEnum.STUDENT.database_id
-    assert user.updated_at == NOW
-    assert user.updated_by == 99
+    create_free.assert_called_once_with(db, user_id=user.id, started_at=NOW)
     assert_audit_actor(db, 99)
     db.commit.assert_called_once_with()
+
+
+def test_change_role_noop_does_not_commit(monkeypatch):
+    db = MagicMock(spec=Session)
+    user = make_user(role=UserRoleEnum.TEACHER)
+    expected = make_user_response(role=UserRoleEnum.TEACHER)
+    patch_subscription_lifecycle(monkeypatch, user=user, current=None)
+    monkeypatch.setattr(
+        service,
+        "_configured_role",
+        lambda db, role: NS(id=role.database_id),
+    )
+    monkeypatch.setattr(
+        service,
+        "get_user_for_admin",
+        lambda db, user_id: expected,
+    )
+
+    assert service.change_user_role(
+        db=db,
+        user_id=user.id,
+        new_role=UserRoleEnum.TEACHER,
+        updated_by_user_id=99,
+    ) is expected
+    db.commit.assert_not_called()
 
 
 def test_change_role_rolls_back_integrity_error(monkeypatch):
     db = MagicMock(spec=Session)
     db.commit.side_effect = integrity_error()
     user = make_user(role=UserRoleEnum.TEACHER)
-    monkeypatch.setattr(
-        service,
-        "_lock_user_for_management",
-        lambda db, user_id: user,
-    )
+    patch_subscription_lifecycle(monkeypatch, user=user, current=None)
     monkeypatch.setattr(
         service,
         "_configured_role",
         lambda db, role: NS(id=role.database_id),
     )
+    monkeypatch.setattr(service, "create_free_subscription", Mock())
 
     with pytest.raises(HTTPException) as exc_info:
         service.change_user_role(
@@ -697,81 +616,11 @@ def test_create_subscription_rolls_back_integrity_error(monkeypatch):
     db.rollback.assert_called_once_with()
 
 
-def configure_cancel_test(monkeypatch, subscription):
-    monkeypatch.setattr(
-        service,
-        "_lock_user_for_management",
-        lambda db, user_id: make_user(user_id=user_id),
-    )
-    patch_status_configuration(monkeypatch)
-    return subscription
-
-
-def test_cancel_subscription_returns_cancelled_subscription_idempotently(
-    monkeypatch,
-):
+def test_cancel_subscription_delegates_to_shared_service(monkeypatch):
     db = MagicMock(spec=Session)
-    subscription = make_subscription(
-        subscription_status=SubscriptionStatusEnum.CANCELLED
-    )
-    expected = make_subscription_response(
-        subscription_status=SubscriptionStatusEnum.CANCELLED
-    )
-    configure_cancel_test(monkeypatch, subscription)
-    db.scalar.return_value = subscription
-    monkeypatch.setattr(
-        service,
-        "_subscription_response",
-        lambda db, subscription: expected,
-    )
-
-    result = service.cancel_subscription(
-        db=db,
-        user_id=123,
-        subscription_id=456,
-        cancelled_by_user_id=99,
-    )
-
-    assert result is expected
-    db.execute.assert_not_called()
-    db.commit.assert_not_called()
-
-
-def test_cancel_subscription_rejects_non_active_status(monkeypatch):
-    db = MagicMock(spec=Session)
-    subscription = make_subscription(
-        subscription_status=SubscriptionStatusEnum.EXPIRED
-    )
-    configure_cancel_test(monkeypatch, subscription)
-    db.scalar.return_value = subscription
-
-    with pytest.raises(HTTPException) as exc_info:
-        service.cancel_subscription(
-            db=db,
-            user_id=123,
-            subscription_id=456,
-            cancelled_by_user_id=99,
-        )
-
-    assert exc_info.value.status_code == status.HTTP_409_CONFLICT
-    assert exc_info.value.detail == (
-        "Only an active subscription can be force-cancelled"
-    )
-
-
-def test_cancel_subscription_cancels_active_subscription(monkeypatch):
-    db = MagicMock(spec=Session)
-    subscription = make_subscription()
-    expected = make_subscription_response(
-        subscription_status=SubscriptionStatusEnum.CANCELLED
-    )
-    configure_cancel_test(monkeypatch, subscription)
-    db.scalar.return_value = subscription
-    monkeypatch.setattr(
-        service,
-        "_subscription_response",
-        lambda db, subscription: expected,
-    )
+    expected = make_subscription_response(plan_id=1, plan_name="Free")
+    shared_service = Mock(return_value=expected)
+    monkeypatch.setattr(service, "cancel_paid_subscription", shared_service)
 
     result = service.cancel_subscription(
         db=db,
@@ -782,210 +631,20 @@ def test_cancel_subscription_cancels_active_subscription(monkeypatch):
     )
 
     assert result is expected
-    assert subscription.status_id == (
-        SubscriptionStatusEnum.CANCELLED.database_id
+    shared_service.assert_called_once_with(
+        db,
+        user_id=123,
+        subscription_id=456,
+        actor_user_id=99,
+        now=NOW,
     )
-    assert subscription.cancelled_at == NOW
-    assert subscription.ended_at == NOW
-    assert_audit_actor(db, 99)
-    db.commit.assert_called_once_with()
-    subscription_query = db.scalar.call_args.args[0]
-    sql = str(subscription_query)
-    assert "subscriptions.id" in sql
-    assert "subscriptions.user_id" in sql
-    assert "FOR UPDATE" in sql
 
 
-def test_cancel_subscription_returns_not_found(monkeypatch):
+def test_change_plan_delegates_to_shared_service(monkeypatch):
     db = MagicMock(spec=Session)
-    configure_cancel_test(monkeypatch, None)
-    db.scalar.return_value = None
-
-    with pytest.raises(HTTPException) as exc_info:
-        service.cancel_subscription(
-            db=db,
-            user_id=123,
-            subscription_id=456,
-            cancelled_by_user_id=99,
-        )
-
-    assert exc_info.value.status_code == status.HTTP_404_NOT_FOUND
-    assert exc_info.value.detail == "Subscription not found"
-
-
-def test_cancel_subscription_rolls_back_integrity_error(monkeypatch):
-    db = MagicMock(spec=Session)
-    db.commit.side_effect = integrity_error()
-    subscription = make_subscription()
-    configure_cancel_test(monkeypatch, subscription)
-    db.scalar.return_value = subscription
-
-    with pytest.raises(HTTPException) as exc_info:
-        service.cancel_subscription(
-            db=db,
-            user_id=123,
-            subscription_id=456,
-            cancelled_by_user_id=99,
-            now=NOW,
-        )
-
-    assert exc_info.value.detail == "Unable to cancel subscription"
-    db.rollback.assert_called_once_with()
-
-
-@pytest.mark.parametrize(
-    ("role", "is_active", "detail"),
-    [
-        (
-            UserRoleEnum.TEACHER,
-            True,
-            "Only Student users can hold subscriptions",
-        ),
-        (
-            UserRoleEnum.STUDENT,
-            False,
-            "Only active users can hold subscriptions",
-        ),
-    ],
-)
-def test_change_plan_rejects_ineligible_user(
-    monkeypatch,
-    role,
-    is_active,
-    detail,
-):
-    db = MagicMock(spec=Session)
-    user = make_user(role=role, is_active=is_active)
-    monkeypatch.setattr(
-        service,
-        "_lock_user_for_management",
-        lambda db, user_id: user,
-    )
-
-    with pytest.raises(HTTPException) as exc_info:
-        service.change_subscription_plan(
-            db=db,
-            user_id=user.id,
-            new_plan_id=3,
-            changed_by_user_id=99,
-        )
-
-    assert exc_info.value.status_code == status.HTTP_409_CONFLICT
-    assert exc_info.value.detail == detail
-
-
-def patch_change_plan_dependencies(
-    monkeypatch,
-    *,
-    user,
-    plan,
-    current_subscription,
-):
-    monkeypatch.setattr(
-        service,
-        "_lock_user_for_management",
-        lambda db, user_id: user,
-    )
-    monkeypatch.setattr(
-        service,
-        "_configured_plan",
-        lambda db, plan_id: plan,
-    )
-    patch_status_configuration(monkeypatch)
-    monkeypatch.setattr(
-        service,
-        "_find_active_subscription",
-        lambda db, user_id: current_subscription,
-    )
-
-
-def test_change_plan_rejects_inactive_plan(monkeypatch):
-    db = MagicMock(spec=Session)
-    patch_change_plan_dependencies(
-        monkeypatch,
-        user=make_user(),
-        plan=NS(id=3, is_active=False),
-        current_subscription=None,
-    )
-
-    with pytest.raises(HTTPException) as exc_info:
-        service.change_subscription_plan(
-            db=db,
-            user_id=123,
-            new_plan_id=3,
-            changed_by_user_id=99,
-        )
-
-    assert exc_info.value.detail == (
-        "The selected subscription plan is inactive"
-    )
-
-
-def test_change_plan_requires_active_subscription(monkeypatch):
-    db = MagicMock(spec=Session)
-    patch_change_plan_dependencies(
-        monkeypatch,
-        user=make_user(),
-        plan=NS(id=3, is_active=True),
-        current_subscription=None,
-    )
-
-    with pytest.raises(HTTPException) as exc_info:
-        service.change_subscription_plan(
-            db=db,
-            user_id=123,
-            new_plan_id=3,
-            changed_by_user_id=99,
-        )
-
-    assert exc_info.value.detail == (
-        "The user does not have an active subscription to be modified"
-    )
-
-
-def test_change_plan_rejects_current_plan(monkeypatch):
-    db = MagicMock(spec=Session)
-    patch_change_plan_dependencies(
-        monkeypatch,
-        user=make_user(),
-        plan=NS(id=2, is_active=True),
-        current_subscription=make_subscription(plan_id=2),
-    )
-
-    with pytest.raises(HTTPException) as exc_info:
-        service.change_subscription_plan(
-            db=db,
-            user_id=123,
-            new_plan_id=2,
-            changed_by_user_id=99,
-        )
-
-    assert exc_info.value.detail == (
-        "The user is already subscribed to that plan"
-    )
-
-
-def test_change_plan_cancels_then_creates_in_one_transaction(
-    monkeypatch,
-):
-    db = MagicMock(spec=Session)
-    current = make_subscription(plan_id=2)
-    expected = make_subscription_response(
-        subscription_id=789,
-        plan_id=3,
-        plan_name="Pro",
-    )
-    patch_change_plan_dependencies(
-        monkeypatch,
-        user=make_user(),
-        plan=NS(id=3, is_active=True),
-        current_subscription=current,
-    )
-    monkeypatch.setattr(
-        service,
-        "_subscription_response",
-        lambda db, subscription: expected,
-    )
+    expected = make_subscription_response(plan_id=3, plan_name="Pro")
+    shared_service = Mock(return_value=expected)
+    monkeypatch.setattr(service, "change_plan_for_user", shared_service)
 
     result = service.change_subscription_plan(
         db=db,
@@ -996,132 +655,36 @@ def test_change_plan_cancels_then_creates_in_one_transaction(
     )
 
     assert result is expected
-    assert current.status_id == (
-        SubscriptionStatusEnum.CANCELLED.database_id
-    )
-    assert current.cancelled_at == NOW
-    assert current.ended_at == NOW
-    replacement = db.add.call_args.args[0]
-    assert isinstance(replacement, Subscriptions)
-    assert replacement.user_id == 123
-    assert replacement.plan_id == 3
-    assert replacement.status_id == (
-        SubscriptionStatusEnum.ACTIVE.database_id
-    )
-    assert replacement.started_at == NOW
-    db.flush.assert_called_once_with()
-    db.commit.assert_called_once_with()
-    method_names = [call[0] for call in db.method_calls]
-    assert method_names.index("flush") < method_names.index("add")
-    assert method_names.index("add") < method_names.index("commit")
-    assert_audit_actor(db, 99)
-
-
-def test_change_plan_rolls_back_integrity_error(monkeypatch):
-    db = MagicMock(spec=Session)
-    db.commit.side_effect = integrity_error()
-    patch_change_plan_dependencies(
-        monkeypatch,
-        user=make_user(),
-        plan=NS(id=3, is_active=True),
-        current_subscription=make_subscription(plan_id=2),
-    )
-
-    with pytest.raises(HTTPException) as exc_info:
-        service.change_subscription_plan(
-            db=db,
-            user_id=123,
-            new_plan_id=3,
-            changed_by_user_id=99,
-            now=NOW,
-        )
-
-    assert exc_info.value.detail == (
-        "Unable to change subscription plan"
-    )
-    db.rollback.assert_called_once_with()
-
-
-def test_list_subscription_history_maps_rows_and_ordering():
-    db = MagicMock(spec=Session)
-    db.scalar.return_value = 123
-    subscription = make_subscription()
-    db.execute.return_value.all.return_value = [
-        (subscription, "Starter")
-    ]
-
-    result = service.list_user_subscriptions_for_admin(
-        db=db,
+    shared_service.assert_called_once_with(
+        db,
         user_id=123,
-    )
-
-    assert result == [make_subscription_response()]
-    sql = str(db.execute.call_args.args[0])
-    assert "subscriptions.user_id" in sql
-    assert (
-        "ORDER BY subscriptions.started_at DESC, "
-        "subscriptions.id DESC"
-    ) in sql
-
-
-def test_list_subscription_history_returns_not_found():
-    db = MagicMock(spec=Session)
-    db.scalar.return_value = None
-
-    with pytest.raises(HTTPException) as exc_info:
-        service.list_user_subscriptions_for_admin(
-            db=db,
-            user_id=999,
-        )
-
-    assert exc_info.value.status_code == status.HTTP_404_NOT_FOUND
-    db.execute.assert_not_called()
-
-
-def test_list_subscription_history_rejects_unknown_status():
-    db = MagicMock(spec=Session)
-    db.scalar.return_value = 123
-    subscription = make_subscription()
-    subscription.status_id = 999
-    db.execute.return_value.all.return_value = [
-        (subscription, "Starter")
-    ]
-
-    with pytest.raises(HTTPException) as exc_info:
-        service.list_user_subscriptions_for_admin(
-            db=db,
-            user_id=123,
-        )
-
-    assert exc_info.value.status_code == 500
-    assert exc_info.value.detail == (
-        "The subscription has an unrecognised status"
+        new_plan_id=3,
+        actor_user_id=99,
+        now=NOW,
     )
 
 
-def test_list_active_plans_filters_and_orders():
+def test_history_and_plan_lists_delegate_to_shared_services(monkeypatch):
     db = MagicMock(spec=Session)
-    plans = [
-        NS(
-            id=1,
-            name="Free",
-            price=Decimal("0.00"),
-        ),
-        NS(
-            id=2,
-            name="Starter",
-            price=Decimal("9.99"),
-        ),
-    ]
-    db.scalars.return_value.all.return_value = plans
+    history = [make_subscription_response()]
+    plans = [NS(id=1, name="Free")]
+    history_service = Mock(return_value=history)
+    plan_service = Mock(return_value=plans)
+    monkeypatch.setattr(
+        service,
+        "list_visible_subscription_history",
+        history_service,
+    )
+    monkeypatch.setattr(
+        service,
+        "list_configured_active_plans",
+        plan_service,
+    )
 
-    assert service.list_active_subscription_plans(db) == plans
-    sql = str(db.scalars.call_args.args[0])
-    assert "subscription_plans.is_active IS true" in sql
-    assert (
-        "ORDER BY subscription_plans.price ASC, "
-        "subscription_plans.id ASC"
-    ) in sql
+    assert service.list_user_subscriptions_for_admin(db, 123) is history
+    assert service.list_active_subscription_plans(db) is plans
+    history_service.assert_called_once_with(db, user_id=123)
+    plan_service.assert_called_once_with(db)
 
 
 def test_get_user_for_admin_maps_single_row():
@@ -1333,7 +896,7 @@ def test_cancel_row_sets_status_and_satisfies_date_constraint():
     subscription = make_subscription(started_at=NOW)
     cancellation_time = NOW - timedelta(seconds=1)
 
-    service._cancel_subscription_row(
+    service.cancel_subscription_row(
         subscription,
         cancelled_at=cancellation_time,
     )
@@ -1347,7 +910,12 @@ def test_cancel_row_sets_status_and_satisfies_date_constraint():
 
 def test_subscription_response_maps_plan_and_status():
     db = MagicMock(spec=Session)
-    db.scalar.return_value = "Starter"
+    db.scalar.return_value = NS(
+        id=2,
+        name="Starter",
+        billing_interval="month",
+        interval_count=1,
+    )
     subscription = make_subscription()
 
     result = service._subscription_response(db, subscription)
@@ -1373,7 +941,12 @@ def test_subscription_response_rejects_missing_plan():
 
 def test_subscription_response_rejects_unknown_status():
     db = MagicMock(spec=Session)
-    db.scalar.return_value = "Starter"
+    db.scalar.return_value = NS(
+        id=2,
+        name="Starter",
+        billing_interval="month",
+        interval_count=1,
+    )
     subscription = make_subscription()
     subscription.status_id = 999
 

@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from typing import Any, Mapping
 
 from fastapi import HTTPException, status
@@ -13,6 +13,18 @@ from app.models.tables import (
     UserIdentities,
     UserRoles,
     Users
+)
+from app.services.subscriptions import (
+    build_subscription_response,
+    calculate_subscription_expires_at,
+    cancel_paid_subscription,
+    cancel_subscription_row,
+    change_subscription_plan as change_plan_for_user,
+    create_free_subscription,
+    find_active_subscription_with_plan,
+    list_active_subscription_plans as list_configured_active_plans,
+    list_visible_subscription_history,
+    lock_user_for_subscription_management
 )
 from app.schemas.admin_users import (
     FetchedSubscriptionSummaryResponse,
@@ -119,54 +131,10 @@ def get_user_for_admin(db: Session, user_id: int) -> FetchedUserSummaryResponse:
     return _user_summary_from_row(row)
 
 def list_user_subscriptions_for_admin(db: Session, user_id: int) -> list[FetchedSubscriptionSummaryResponse]:
-    user_exists = db.scalar(
-        select(Users.id).where(Users.id == user_id)
+    return list_visible_subscription_history(
+        db,
+        user_id=user_id
     )
-
-    if user_exists is None:
-        raise _not_found("User not found")
-
-    rows = db.execute(
-        select(
-            Subscriptions,
-            SubscriptionPlans.name.label("plan_name")
-        )
-        .join(
-            SubscriptionPlans,
-            SubscriptionPlans.id == Subscriptions.plan_id
-        )
-        .where(Subscriptions.user_id == user_id)
-        .order_by(
-            Subscriptions.started_at.desc(),
-            Subscriptions.id.desc()
-        )
-    ).all()
-
-    responses = []
-
-    for subscription, plan_name in rows:
-        try:
-            subscription_status = SubscriptionStatusEnum.from_database_id(subscription.status_id)
-        except ValueError as exc:
-            # TODO: Tried to summarise a subscription with an unrecognised status
-            raise HTTPException(
-                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail="The subscription has an unrecognised status"
-            ) from exc
-
-        responses.append(
-            FetchedSubscriptionSummaryResponse(
-                id=subscription.id,
-                plan_id=subscription.plan_id,
-                plan_name=plan_name,
-                started_at=subscription.started_at,
-                ended_at=subscription.ended_at,
-                cancelled_at=subscription.cancelled_at,
-                status_name=subscription_status
-            )
-        )
-
-    return responses
 
 def set_user_active_state(
         db: Session,
@@ -176,38 +144,59 @@ def set_user_active_state(
         updated_by_user_id: int,
         now: datetime | None = None
 ) -> FetchedUserSummaryResponse:
-    user = _lock_user_for_management(db, user_id)
+    user = lock_user_for_subscription_management(db, user_id=user_id)
 
     changed_at = now or datetime.now(timezone.utc)
     user_changed = user.is_active != is_active
-    subscription_changed = False
 
-    if not is_active:
-        # The user account is being set to inactive, and an active subscription will be cancelled if one exists.
-        # First, confirm that active / cancelled statuses exist in the DB.
-        _configured_subscription_status(db, SubscriptionStatusEnum.ACTIVE)
-        _configured_subscription_status(db, SubscriptionStatusEnum.CANCELLED)
+    current = find_active_subscription_with_plan(
+        db,
+        user_id=user.id,
+        for_update=True
+    )
 
-        active_subscription = _find_active_subscription(db, user_id=user.id)
+    should_cancel_subscription = (
+        not is_active
+        and current is not None
+    )
+    should_create_free = (
+        is_active
+        and user.role_id == UserRoleEnum.STUDENT.database_id
+        and current is None
+    )
 
-        if active_subscription is not None:
-            _cancel_subscription_row(active_subscription, cancelled_at=changed_at)
-            subscription_changed = True
-
-    if user_changed:
-        user.is_active = is_active
-        user.updated_at = changed_at
-        user.updated_by = updated_by_user_id
-
-    if not user_changed and not subscription_changed:
+    if (
+        not user_changed
+        and not should_cancel_subscription
+        and not should_create_free
+    ):
         return get_user_for_admin(db, user_id)
 
     try:
         _set_audit_actor(db, updated_by_user_id)
+
+        if should_cancel_subscription:
+            current_subscription, _current_plan = current
+            cancel_subscription_row(
+                current_subscription,
+                cancelled_at=changed_at
+            )
+
+        if user_changed:
+            user.is_active = is_active
+            user.updated_at = changed_at
+            user.updated_by = updated_by_user_id
+
+        if should_create_free:
+            create_free_subscription(
+                db,
+                user_id=user.id,
+                started_at=changed_at
+            )
+
         db.commit()
 
     except IntegrityError as exc:
-        # TODO: Log this event: integrity error when attempting to activate / deactivate a user account
         db.rollback()
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -224,7 +213,7 @@ def change_user_role(
         updated_by_user_id: int,
         now: datetime | None = None
 ) -> FetchedUserSummaryResponse:
-    user = _lock_user_for_management(db, user_id)
+    user = lock_user_for_subscription_management(db, user_id=user_id)
     current_role = _user_role(user)
 
     if current_role is UserRoleEnum.ADMIN:
@@ -232,29 +221,65 @@ def change_user_role(
 
     requested_role = _configured_role(db, new_role)
 
-    if user.role_id == requested_role.id:
+    current = find_active_subscription_with_plan(
+        db,
+        user_id=user.id,
+        for_update=True
+    )
+
+    role_changed = user.role_id != requested_role.id
+
+    # Discard a subscription when changing a user away from the Student role
+    # Also repairs invalid states in which a non-Student may have a subscription
+    should_cancel_subscription = (
+        new_role is not UserRoleEnum.STUDENT
+        and current is not None
+    )
+
+    # Active Student users must always have a Free subscription at minimum
+    # Also repairs missing subscriptions when requested role is already Student
+    should_create_free = (
+        new_role is UserRoleEnum.STUDENT
+        and user.is_active
+        and current is None
+    )
+
+    if (
+        not role_changed
+        and not should_cancel_subscription
+        and not should_create_free
+    ):
         return get_user_for_admin(db, user_id)
-
-    if new_role is not UserRoleEnum.STUDENT:
-        _configured_subscription_status(db, SubscriptionStatusEnum.ACTIVE)
-
-        active_subscription = _find_active_subscription(db, user_id=user.id)
-
-        if active_subscription is not None:
-            raise _conflict("Cancel the user's active subscription before modifying their role")
 
     changed_at = now or datetime.now(timezone.utc)
 
-    user.role_id = requested_role.id
-    user.updated_at = changed_at
-    user.updated_by = updated_by_user_id
-
     try:
         _set_audit_actor(db, updated_by_user_id)
+
+        if should_cancel_subscription:
+            current_subscription, _current_plan = current
+
+            # Delibarately bypasses the ordinary rule that Free subscriptions are not cancellable
+            cancel_subscription_row(
+                current_subscription,
+                cancelled_at=changed_at
+            )
+
+        if role_changed:
+            user.role_id = requested_role.id
+            user.updated_at = changed_at
+            user.updated_by = updated_by_user_id
+
+        if should_create_free:
+            create_free_subscription(
+                db,
+                user_id=user.id,
+                started_at=changed_at
+            )
+
         db.commit()
 
     except IntegrityError as exc:
-        # TODO: Log this event - integrity error while attempting to change a user's role
         db.rollback()
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -324,44 +349,13 @@ def cancel_subscription(
         cancelled_by_user_id: int,
         now: datetime | None = None
 ) -> FetchedSubscriptionSummaryResponse:
-    _lock_user_for_management(db, user_id)
-
-    subscription = db.scalar(
-        select(Subscriptions)
-        .where(
-            Subscriptions.id == subscription_id,
-            Subscriptions.user_id == user_id
-        )
-        .with_for_update()
+    return cancel_paid_subscription(
+        db,
+        user_id=user_id,
+        subscription_id=subscription_id,
+        actor_user_id=cancelled_by_user_id,
+        now=now
     )
-
-    if subscription is None:
-        raise _not_found("Subscription not found")
-
-    _configured_subscription_status(db, SubscriptionStatusEnum.ACTIVE)
-    _configured_subscription_status(db, SubscriptionStatusEnum.CANCELLED)
-
-    if subscription.status_id == SubscriptionStatusEnum.CANCELLED.database_id:
-        return _subscription_response(db, subscription)
-
-    if subscription.status_id != SubscriptionStatusEnum.ACTIVE.database_id:
-        raise _conflict("Only an active subscription can be force-cancelled")
-
-    _cancel_subscription_row(subscription, cancelled_at=now or datetime.now(timezone.utc))
-
-    try:
-        _set_audit_actor(db, cancelled_by_user_id)
-        db.commit()
-
-    except IntegrityError as exc:
-        # TODO: Log this event - integrity error while attempting to force-cancel a subscription
-        db.rollback()
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Unable to cancel subscription"
-        ) from exc
-
-    return _subscription_response(db, subscription)
 
 def change_subscription_plan(
         db: Session,
@@ -371,73 +365,16 @@ def change_subscription_plan(
         changed_by_user_id: int,
         now: datetime | None = None
 ) -> FetchedSubscriptionSummaryResponse:
-    user = _lock_user_for_management(db, user_id)
-
-    if _user_role(user) is not UserRoleEnum.STUDENT:
-        raise _conflict("Only Student users can hold subscriptions")
-
-    if not user.is_active:
-        raise _conflict("Only active users can hold subscriptions")
-
-    new_plan = _configured_plan(db, new_plan_id)
-
-    if not new_plan.is_active:
-        raise _conflict("The selected subscription plan is inactive")
-
-    _configured_subscription_status(db, SubscriptionStatusEnum.ACTIVE)
-    _configured_subscription_status(db, SubscriptionStatusEnum.CANCELLED)
-
-    current_subscription = _find_active_subscription(db, user_id=user.id)
-
-    if current_subscription is None:
-        raise _conflict("The user does not have an active subscription to be modified")
-
-    if current_subscription.plan_id == new_plan.id:
-        raise _conflict("The user is already subscribed to that plan")
-
-    changed_at = now or datetime.now(timezone.utc)
-
-    try:
-        _set_audit_actor(db, changed_by_user_id)
-
-        _cancel_subscription_row(current_subscription, cancelled_at=changed_at)
-
-        # Critical: the cancellation must be flushed before inserting the replacement
-        db.flush()
-
-        replacement = Subscriptions(
-            user_id=user.id,
-            plan_id=new_plan.id,
-            status_id=SubscriptionStatusEnum.ACTIVE.database_id,
-            started_at=changed_at,
-            ended_at=None,
-            cancelled_at=None
-        )
-
-        db.add(replacement)
-        db.commit()
-
-    except IntegrityError as exc:
-        # TODO: Log this event - integrity error while attempting to atomically cancel a user's subscription and create a new one
-        db.rollback()
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Unable to change subscription plan"
-        ) from exc
-
-    return _subscription_response(db, replacement)
+    return change_plan_for_user(
+        db,
+        user_id=user_id,
+        new_plan_id=new_plan_id,
+        actor_user_id=changed_by_user_id,
+        now=now
+    )
 
 def list_active_subscription_plans(db: Session) -> list[SubscriptionPlans]:
-    return list(
-        db.scalars(
-            select(SubscriptionPlans)
-            .where(SubscriptionPlans.is_active.is_(True))
-            .order_by(
-                SubscriptionPlans.price.asc(),
-                SubscriptionPlans.id.asc()
-            )
-        ).all()
-    )
+    return list_configured_active_plans(db)
 
 def _not_found(detail: str) -> HTTPException:
     return HTTPException(
@@ -565,17 +502,6 @@ def _find_active_subscription(
 
     return subscriptions[0]
 
-def _cancel_subscription_row(
-        subscription: Subscriptions,
-        *,
-        cancelled_at: datetime
-) -> None:
-    subscription.status_id = SubscriptionStatusEnum.CANCELLED.database_id
-    subscription.cancelled_at = cancelled_at
-
-    # Ensure that ended_at > started_at per DB constraint
-    subscription.ended_at = max(cancelled_at, subscription.started_at + timedelta(microseconds=1))
-
 def _user_summary_statement(
         *,
         user_id: int | None = None
@@ -589,12 +515,14 @@ def _user_summary_statement(
         .exists()
     )
 
-    latest_subscriptions = (
+    active_subscriptions = (
         select(
             Subscriptions.id.label("subscription_id"),
             Subscriptions.user_id.label("subscription_user_id"),
             Subscriptions.plan_id.label("subscription_plan_id"),
             SubscriptionPlans.name.label("subscription_plan_name"),
+            SubscriptionPlans.billing_interval.label("subscription_billing_interval"),
+            SubscriptionPlans.interval_count.label("subscription_interval_count"),
             Subscriptions.status_id.label("subscription_status_id"),
             Subscriptions.started_at.label("subscription_started_at"),
             Subscriptions.ended_at.label("subscription_ended_at"),
@@ -613,6 +541,9 @@ def _user_summary_statement(
             SubscriptionPlans,
             SubscriptionPlans.id == Subscriptions.plan_id
         )
+        .where(
+            Subscriptions.status_id == SubscriptionStatusEnum.ACTIVE.database_id
+        )
         .subquery()
     )
 
@@ -627,19 +558,21 @@ def _user_summary_statement(
             entra_identity_exists.label("entra_identity_linked"),
             Users.created_at,
             Users.updated_at,
-            latest_subscriptions.c.subscription_id,
-            latest_subscriptions.c.subscription_plan_id,
-            latest_subscriptions.c.subscription_plan_name,
-            latest_subscriptions.c.subscription_status_id,
-            latest_subscriptions.c.subscription_started_at,
-            latest_subscriptions.c.subscription_ended_at,
-            latest_subscriptions.c.subscription_cancelled_at
+            active_subscriptions.c.subscription_id,
+            active_subscriptions.c.subscription_plan_id,
+            active_subscriptions.c.subscription_plan_name,
+            active_subscriptions.c.subscription_billing_interval,
+            active_subscriptions.c.subscription_interval_count,
+            active_subscriptions.c.subscription_status_id,
+            active_subscriptions.c.subscription_started_at,
+            active_subscriptions.c.subscription_ended_at,
+            active_subscriptions.c.subscription_cancelled_at
         )
         .outerjoin(
-            latest_subscriptions,
+            active_subscriptions,
             and_(
-                latest_subscriptions.c.subscription_user_id == Users.id,
-                latest_subscriptions.c.subscription_rank == 1
+                active_subscriptions.c.subscription_user_id == Users.id,
+                active_subscriptions.c.subscription_rank == 1
             )
         )
     )
@@ -671,12 +604,20 @@ def _user_summary_from_row(row: Mapping[str, Any]) -> FetchedUserSummaryResponse
                 detail="A subscription has an unrecognised status ID"
             ) from exc
 
+        expires_at = calculate_subscription_expires_at(
+            row["subscription_started_at"],
+            plan_name=row["subscription_plan_name"],
+            billing_interval=row["subscription_billing_interval"],
+            interval_count=row["subscription_interval_count"]
+        )
+
         subscription = (
             FetchedSubscriptionSummaryResponse(
                 id=row["subscription_id"],
                 plan_id=row["subscription_plan_id"],
                 plan_name=row["subscription_plan_name"],
                 started_at=row["subscription_started_at"],
+                expires_at=expires_at,
                 ended_at=row["subscription_ended_at"],
                 cancelled_at=row["subscription_cancelled_at"],
                 status_name=subscription_status
@@ -701,34 +642,16 @@ def _subscription_response(
         db: Session,
         subscription: Subscriptions
 ) -> FetchedSubscriptionSummaryResponse:
-    plan_name = db.scalar(
-        select(SubscriptionPlans.name).where(
+    plan = db.scalar(
+        select(SubscriptionPlans).where(
             SubscriptionPlans.id == subscription.plan_id
         )
     )
 
-    if plan_name is None:
-        # TODO: Log this event, a subscription could not be found for a given plan_id
+    if plan is None:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="The subscription plan was not recognised"
         )
 
-    try:
-        subscription_status = SubscriptionStatusEnum.from_database_id(subscription.status_id)
-    except ValueError as exc:
-        # TODO: Log this event, did not recognise the status of a subscription
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="The subscription status was not recognised"
-        ) from exc
-
-    return FetchedSubscriptionSummaryResponse(
-        id=subscription.id,
-        plan_id=subscription.plan_id,
-        plan_name=plan_name,
-        started_at=subscription.started_at,
-        ended_at=subscription.ended_at,
-        cancelled_at=subscription.cancelled_at,
-        status_name=subscription_status
-    )
+    return build_subscription_response(subscription, plan)

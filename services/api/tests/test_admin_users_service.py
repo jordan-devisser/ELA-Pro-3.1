@@ -306,6 +306,8 @@ def test_list_users_for_admin_returns_all_users():
             "subscription_id": 1,
             "subscription_plan_id": 1,
             "subscription_plan_name": "Free",
+            "subscription_billing_interval": "month",
+            "subscription_interval_count": 1,
             "subscription_status_id": 1,
             "subscription_started_at": (
                 subscription_started_at
@@ -512,6 +514,8 @@ def test_list_users_for_admin_ignores_subscription_for_non_student():
             "subscription_id": 99,
             "subscription_plan_id": 2,
             "subscription_plan_name": "Starter",
+            "subscription_billing_interval": "month",
+            "subscription_interval_count": 1,
             "subscription_status_id": 1,
             "subscription_started_at": timestamp,
             "subscription_ended_at": None,
@@ -531,6 +535,7 @@ def test_list_users_for_admin_ignores_subscription_for_non_student():
         plan_id=2,
         plan_name="Starter",
         started_at=timestamp,
+        expires_at=datetime(2026, 2, 2, tzinfo=timezone.utc),
         ended_at=None,
         cancelled_at=None,
         status_name=SubscriptionStatusEnum.ACTIVE,

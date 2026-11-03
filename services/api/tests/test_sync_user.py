@@ -1,4 +1,5 @@
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 from fastapi import HTTPException, status
@@ -129,13 +130,17 @@ def test_sync_links_existing_email_user_then_rejects_if_inactive():
     assert len(db.added) == 1
     assert isinstance(db.added[0], UserIdentities)
 
-def test_sync_creates_student_user_and_identity_for_new_email():
+def test_sync_creates_student_user_identity_and_free_subscription_for_new_email(
+    monkeypatch,
+):
     student_role = SimpleNamespace(id=1, name="Student")
     db = FakeDb([
         None,
         None,
         student_role
     ])
+    create_free = Mock()
+    monkeypatch.setattr(auth, "create_free_subscription", create_free)
 
     result = auth._sync_user_from_entra_claims(db, claims())
 
@@ -155,6 +160,11 @@ def test_sync_creates_student_user_and_identity_for_new_email():
     assert added_identity.provider == "microsoft"
     assert added_identity.provider_subject == "entra-user-id"
     assert added_identity.password_hash is None
+
+    create_free.assert_called_once()
+    assert create_free.call_args.args == (db,)
+    assert create_free.call_args.kwargs["user_id"] == 123
+    assert create_free.call_args.kwargs["started_at"].tzinfo is not None
 
     assert db.flushes == 1
     assert db.commits == 1
