@@ -320,6 +320,7 @@ def test_list_users_endpoint_returns_all_users(
                 "started_at": (
                     "2026-01-02T03:04:05Z"
                 ),
+                    "expires_at": None,
                 "ended_at": None,
                 "cancelled_at": None,
                 "status_name": "Active",
