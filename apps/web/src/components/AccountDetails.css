@@ -124,6 +124,10 @@
   font-size: 18px;
   font-weight: 600;
 }
+.subscription-error {
+  color: #b91c1c;
+  font-size: 14px;
+}
 .subscription-plan {
   margin-bottom: 16px;
   padding: 16px;

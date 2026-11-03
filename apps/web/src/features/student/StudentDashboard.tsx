@@ -1,5 +1,6 @@
 import { Fragment, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useStudentSubscriptions } from '../../components/Subscription'
 import WelcomeBanner from '../../components/WelcomeBanner'
 import ScoreTrend from '../../components/ScoreTrend'
 import SubmissionDetail from '../../components/SubmissionDetail'
@@ -35,6 +36,59 @@ const formatDate = (date: string | null) =>
         year: 'numeric',
       })
     : '—'
+
+const addBillingInterval = (date: Date, plan: { billing_interval: string; interval_count: number }) => {
+  const monthsToAdd = plan.billing_interval === 'year'
+    ? plan.interval_count * 12
+    : plan.billing_interval === 'month'
+      ? plan.interval_count
+      : null
+  if (monthsToAdd === null) return null
+
+  const monthIndex = date.getUTCFullYear() * 12 + date.getUTCMonth() + monthsToAdd
+  const year = Math.floor(monthIndex / 12)
+  const month = monthIndex % 12
+  const day = Math.min(date.getUTCDate(), new Date(Date.UTC(year, month + 1, 0)).getUTCDate())
+  return new Date(Date.UTC(
+    year,
+    month,
+    day,
+    date.getUTCHours(),
+    date.getUTCMinutes(),
+    date.getUTCSeconds(),
+    date.getUTCMilliseconds(),
+  ))
+}
+
+const currentBillingPeriod = (
+  startedAt: string,
+  plan: { billing_interval: string; interval_count: number },
+  now: Date,
+) => {
+  const start = new Date(startedAt)
+  if (Number.isNaN(start.getTime())) return { start: now, end: null }
+
+  let periodStart = start
+  let periodEnd = addBillingInterval(periodStart, plan)
+  while (periodEnd && periodEnd <= now) {
+    periodStart = periodEnd
+    periodEnd = addBillingInterval(periodStart, plan)
+  }
+  while (periodStart > now) {
+    const previousStart = new Date(periodStart)
+    if (plan.billing_interval === 'month') {
+      previousStart.setUTCMonth(previousStart.getUTCMonth() - plan.interval_count)
+    } else if (plan.billing_interval === 'year') {
+      previousStart.setUTCFullYear(previousStart.getUTCFullYear() - plan.interval_count)
+    } else {
+      break
+    }
+    if (previousStart >= periodStart) break
+    periodStart = previousStart
+    periodEnd = addBillingInterval(periodStart, plan)
+  }
+  return { start: periodStart, end: periodEnd }
+}
 
 const formatCountdown = (seconds: number) => {
   const hours = Math.floor(seconds / 3600)
@@ -95,14 +149,25 @@ function StudentDashboard({
     toggleAttemptRow,
     trendPoints,
   } = useSubmissionHistory()
+  const {
+    currentSubscription,
+    isLoading: isLoadingSubscription,
+    error: subscriptionError,
+    plans,
+  } = useStudentSubscriptions()
+  const currentPlan = plans.find(plan => plan.id === currentSubscription?.plan_id)
   const submissionStats = useMemo(() => {
     const now = new Date()
-    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1)
-    const nextMonthStart = new Date(now.getFullYear(), now.getMonth() + 1, 1)
+    const period = currentSubscription && currentPlan
+      ? currentBillingPeriod(currentSubscription.started_at, currentPlan, now)
+      : {
+        start: new Date(now.getFullYear(), now.getMonth(), 1),
+        end: new Date(now.getFullYear(), now.getMonth() + 1, 1),
+      }
     const monthlySubmissions = sortedAttempts.filter(attempt => {
       if (!attempt.submitted_at) return false
       const submittedAt = new Date(attempt.submitted_at)
-      return submittedAt >= monthStart && submittedAt < nextMonthStart
+      return submittedAt >= period.start && (!period.end || submittedAt < period.end)
     }).length
     const scoredSubmissions = sortedAttempts.filter(
       attempt => typeof attempt.overall_band === 'number',
@@ -119,8 +184,35 @@ function StudentDashboard({
       totalSubmissions: sortedAttempts.length,
       monthlySubmissions,
       averageBand,
+      periodEnd: period.end,
     }
-  }, [sortedAttempts])
+  }, [currentPlan, currentSubscription, sortedAttempts])
+  const isCheckingSubmissionAllowance = isLoadingSubmissions || isLoadingSubscription
+  const isSubmissionAllowanceUnavailable = Boolean(submissionError || subscriptionError)
+    || (!isCheckingSubmissionAllowance && (!currentSubscription || !currentPlan))
+  const hasNoRemainingSubmissions = !isCheckingSubmissionAllowance
+    && !isSubmissionAllowanceUnavailable
+    && currentPlan !== undefined
+    && currentPlan.submissions_per_period !== null
+    && submissionStats.monthlySubmissions >= currentPlan.submissions_per_period
+  const canStartNewExam = !isLoadingCurrentExam
+    && !isCheckingSubmissionAllowance
+    && !isSubmissionAllowanceUnavailable
+    && !hasNoRemainingSubmissions
+  const subscriptionExpiry = currentSubscription?.expires_at
+    ? new Date(currentSubscription.expires_at)
+    : null
+  const submissionResetDate = subscriptionExpiry && subscriptionExpiry > new Date()
+    ? subscriptionExpiry
+    : submissionStats.periodEnd
+  const submissionLimitMessage = hasNoRemainingSubmissions
+    ? `You have no remaining submissions. Your allowance resets on ${
+      submissionResetDate ? formatDate(submissionResetDate.toISOString()) : 'a date unavailable for this plan'
+    }.`
+    : null
+  const submissionAllowanceMessage = isSubmissionAllowanceUnavailable
+    ? 'Your subscription allowance could not be verified. Please try again before starting a new exam.'
+    : submissionLimitMessage
   const [requestCommentSubmission, setRequestCommentSubmission] = useState<number | null>(null)
   const [requestComments, setRequestComments] = useState({ task1: '', task2: '' })
 
@@ -137,6 +229,7 @@ function StudentDashboard({
   }
 
   const startNewExam = () => {
+    if (!canStartNewExam) return
     if (currentExam) {
       setShowCurrentExamDialog(true)
       return
@@ -145,6 +238,7 @@ function StudentDashboard({
   }
 
   const abandonAndStartNewExam = async () => {
+    if (!canStartNewExam) return
     if (await abandonExam()) {
       setShowCurrentExamDialog(false)
       navigate('exam')
@@ -169,12 +263,16 @@ function StudentDashboard({
           monthlySubmissions: isLoadingSubmissions || submissionError
             ? null
             : submissionStats.monthlySubmissions,
+          submissionLimit: currentPlan?.submissions_per_period ?? null,
+          submissionLimitKnown: Boolean(currentPlan),
           averageBandScore: isLoadingSubmissions || submissionError
             ? null
             : submissionStats.averageBand,
         }}
         studentSummaryLoading={isLoadingSubmissions}
         studentSummaryError={Boolean(submissionError)}
+        studentSubscriptionLoading={isLoadingSubscription}
+        studentSubscriptionError={Boolean(subscriptionError)}
       />
 
       {isLoadingCurrentExam && (
@@ -247,11 +345,22 @@ function StudentDashboard({
           onClick={startNewExam}
           className="start-exam-button"
           style={{ background: accent }}
-          disabled={isLoadingCurrentExam}
+          disabled={!canStartNewExam}
+          aria-describedby="submission-allowance-message"
+          title={submissionLimitMessage ?? undefined}
         >
           <span>✏️</span> Start New Exam
         </button>
       </div>
+      {(submissionAllowanceMessage || isCheckingSubmissionAllowance) && (
+        <p
+          id="submission-allowance-message"
+          className="current-exam-message"
+          role={isSubmissionAllowanceUnavailable ? 'alert' : 'status'}
+        >
+          {submissionAllowanceMessage ?? 'Checking your subscription allowance before starting a new exam...'}
+        </p>
+      )}
 
       {showCurrentExamDialog && currentExam && (
         <div className="current-exam-dialog-backdrop">
@@ -268,9 +377,9 @@ function StudentDashboard({
                 type="button"
                 className="current-exam-abandon-button"
                 onClick={() => void abandonAndStartNewExam()}
-                disabled={isAbandoning}
+                disabled={isAbandoning || !canStartNewExam}
               >
-                {isAbandoning ? 'Abandoning…' : 'Abandon & Start New'}
+                {isAbandoning ? 'Abandoning…' : hasNoRemainingSubmissions ? 'No Submissions Remaining' : 'Abandon & Start New'}
               </button>
               <button
                 type="button"
@@ -290,6 +399,9 @@ function StudentDashboard({
                 Cancel
               </button>
             </div>
+            {submissionLimitMessage && (
+              <p className="current-exam-message" role="status">{submissionLimitMessage}</p>
+            )}
           </section>
         </div>
       )}

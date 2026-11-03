@@ -1,163 +1,377 @@
-import { useState } from 'react'
+import {
+  InteractionRequiredAuthError,
+  InteractionStatus,
+  type AccountInfo,
+  type IPublicClientApplication,
+} from '@azure/msal-browser'
+import { useMsal } from '@azure/msal-react'
+import { useCallback, useEffect, useState } from 'react'
+import { tokenRequest } from '../auth/msalConfig'
 
 interface SubscriptionProps {
   firstName: string
 }
 
-type PlanId = 'free' | 'standard' | 'premium'
-type BillingPeriod = 'monthly' | 'annual'
-
-interface SubscriptionPlan {
-  id: PlanId
-  name: string
-  monthlyPrice: number
-  annualPrice: number
-  submissions: string
-  feedback: string
-  humanReviews: string
-  history: string
+interface StudentSubscription {
+  id: number
+  plan_id: number
+  plan_name: string
+  started_at: string
+  expires_at: string | null
+  ended_at: string | null
+  cancelled_at: string | null
+  status_name: 'Active' | 'Cancelled' | 'Expired'
 }
 
-const plans: SubscriptionPlan[] = [
-  {
-    id: 'free',
-    name: 'Free',
-    monthlyPrice: 0,
-    annualPrice: 0,
-    submissions: '2 exam submissions per month',
-    feedback: 'Overall band score and overall feedback only; no criteria breakdown',
-    humanReviews: 'No human-review requests',
-    history: 'Last 5 submissions kept in history',
-  },
-  {
-    id: 'standard',
-    name: 'Standard',
-    monthlyPrice: 9.99,
-    annualPrice: 99,
-    submissions: '30 exam submissions per month',
-    feedback: 'Full feedback with Task Achievement/Response, Coherence and Cohesion, Lexical Resource, and Grammatical Range and Accuracy criteria',
-    humanReviews: 'No included reviews; single human reviews cost $9.99 each',
-    history: '12 months of submission history',
-  },
-  {
-    id: 'premium',
-    name: 'Premium',
-    monthlyPrice: 29.99,
-    annualPrice: 299,
-    submissions: '100 exam submissions per month',
-    feedback: 'Full feedback with Task Achievement/Response, Coherence and Cohesion, Lexical Resource, and Grammatical Range and Accuracy criteria',
-    humanReviews: '3 human-review requests per month; extra reviews cost $7.99 each',
-    history: 'Full submission history while the subscription is active',
-  },
-]
+interface StudentSubscriptionPlan {
+  id: number
+  name: string
+  price: number
+  currency: string
+  billing_interval: string
+  interval_count: number
+  submissions_per_period: number | null
+  is_active: boolean
+}
 
-const formatPrice = (price: number) => price === 0 ? '$0' : `$${price.toFixed(2)}`
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000'
+const SUBSCRIPTIONS_PATH = '/api/v1/student/me/subscriptions'
+const studentSubscriptionPaths = {
+  current: `${SUBSCRIPTIONS_PATH}/current`,
+  history: SUBSCRIPTIONS_PATH,
+  plans: '/api/v1/student/subscription-plans',
+  changePlan: `${SUBSCRIPTIONS_PATH}/change-plan`,
+  cancel: (subscriptionId: number) => `${SUBSCRIPTIONS_PATH}/${subscriptionId}/cancel`,
+}
+
+async function requestStudentSubscriptionApi<T>(
+  instance: IPublicClientApplication,
+  accounts: AccountInfo[],
+  path: string,
+  init?: RequestInit,
+): Promise<T> {
+  const account = instance.getActiveAccount() ?? accounts[0]
+  if (!account) {
+    throw new Error('Your signed-in account could not be found. Please sign in again.')
+  }
+
+  let accessToken: string
+  try {
+    const token = await instance.acquireTokenSilent({ ...tokenRequest, account })
+    accessToken = token.accessToken
+  } catch (tokenError) {
+    if (tokenError instanceof InteractionRequiredAuthError) {
+      void instance.acquireTokenRedirect({ ...tokenRequest, account })
+    }
+    throw new Error('Unable to get an access token for subscriptions. Please sign in again.', {
+      cause: tokenError,
+    })
+  }
+
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    ...init,
+    headers: {
+      Accept: 'application/json',
+      ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
+      ...init?.headers,
+      Authorization: `Bearer ${accessToken}`,
+    },
+  })
+
+  if (!response.ok) {
+    const body = await response.json().catch(() => null) as {
+      detail?: string | { message?: string }
+    } | null
+    if (typeof body?.detail === 'string') throw new Error(body.detail)
+    if (typeof body?.detail?.message === 'string') throw new Error(body.detail.message)
+    throw new Error(`The request failed (${response.status}). Please try again.`)
+  }
+
+  if (response.status === 204) return undefined as T
+  return await response.json() as T
+}
+
+interface UseStudentSubscriptionsOptions {
+  includeHistory?: boolean
+}
+
+// The dashboard shares this hook while its API implementation remains colocated here.
+// eslint-disable-next-line react-refresh/only-export-components
+export function useStudentSubscriptions({
+  includeHistory = false,
+}: UseStudentSubscriptionsOptions = {}) {
+  const { instance, accounts, inProgress } = useMsal()
+  const [currentSubscription, setCurrentSubscription] = useState<StudentSubscription | null>(null)
+  const [history, setHistory] = useState<StudentSubscription[]>([])
+  const [plans, setPlans] = useState<StudentSubscriptionPlan[]>([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [isMutating, setIsMutating] = useState(false)
+  const [mutationError, setMutationError] = useState<string | null>(null)
+  const [reloadKey, setReloadKey] = useState(0)
+
+  const reload = useCallback(() => {
+    setIsLoading(true)
+    setError(null)
+    setReloadKey(key => key + 1)
+  }, [])
+
+  useEffect(() => {
+    if (inProgress !== InteractionStatus.None) return
+
+    let isCurrent = true
+    const load = async () => {
+      try {
+        const [current, availablePlans, subscriptionHistory] = await Promise.all([
+          requestStudentSubscriptionApi<StudentSubscription>(
+            instance,
+            accounts,
+            studentSubscriptionPaths.current,
+          ),
+          requestStudentSubscriptionApi<StudentSubscriptionPlan[]>(
+            instance,
+            accounts,
+            studentSubscriptionPaths.plans,
+          ),
+          includeHistory
+            ? requestStudentSubscriptionApi<StudentSubscription[]>(
+              instance,
+              accounts,
+              studentSubscriptionPaths.history,
+            )
+            : Promise.resolve([]),
+        ])
+        if (!isCurrent) return
+        setCurrentSubscription(current)
+        setPlans(availablePlans)
+        setHistory(subscriptionHistory)
+      } catch (loadError) {
+        if (isCurrent) {
+          setError(loadError instanceof Error ? loadError.message : 'Unable to load subscription details.')
+        }
+      } finally {
+        if (isCurrent) setIsLoading(false)
+      }
+    }
+
+    void load()
+    return () => {
+      isCurrent = false
+    }
+  }, [accounts, includeHistory, inProgress, instance, reloadKey])
+
+  const mutateSubscription = useCallback(async (path: string, body?: string) => {
+    setIsMutating(true)
+    setMutationError(null)
+    try {
+      await requestStudentSubscriptionApi<StudentSubscription>(instance, accounts, path, {
+        method: 'POST',
+        ...(body ? { body } : {}),
+      })
+      reload()
+      return true
+    } catch (mutationFailure) {
+      setMutationError(
+        mutationFailure instanceof Error ? mutationFailure.message : 'Unable to update your subscription.',
+      )
+      return false
+    } finally {
+      setIsMutating(false)
+    }
+  }, [accounts, instance, reload])
+
+  const changePlan = useCallback(
+    (planId: number) => mutateSubscription(
+      studentSubscriptionPaths.changePlan,
+      JSON.stringify({ plan_id: planId }),
+    ),
+    [mutateSubscription],
+  )
+
+  const cancelSubscription = useCallback(
+    (subscriptionId: number) => mutateSubscription(studentSubscriptionPaths.cancel(subscriptionId)),
+    [mutateSubscription],
+  )
+
+  return {
+    cancelSubscription,
+    changePlan,
+    currentSubscription,
+    error,
+    history,
+    isLoading,
+    isMutating,
+    mutationError,
+    plans,
+    reload,
+  }
+}
+
+const formatPrice = (price: number, currency: string) =>
+  new Intl.NumberFormat('en-AU', {
+    style: 'currency',
+    currency,
+    minimumFractionDigits: 2,
+  }).format(price)
+
+const formatDate = (date: string | null) =>
+  date
+    ? new Date(date).toLocaleDateString('en-AU', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    })
+    : null
+
+const billingPeriodLabel = (plan: StudentSubscriptionPlan) => {
+  const interval = plan.interval_count === 1 ? plan.billing_interval : `${plan.billing_interval}s`
+  return plan.interval_count === 1 ? interval : `${plan.interval_count} ${interval}`
+}
+
+const submissionAllowance = (plan: StudentSubscriptionPlan) =>
+  plan.submissions_per_period === null
+    ? 'Unlimited exam submissions per billing period'
+    : `${plan.submissions_per_period} exam submissions per billing period`
+
+const subscriptionPeriod = (subscription: StudentSubscription) => {
+  const start = formatDate(subscription.started_at)
+  const endDate = subscription.status_name === 'Active'
+    ? subscription.expires_at
+    : subscription.ended_at ?? subscription.cancelled_at ?? subscription.expires_at
+  const end = formatDate(endDate)
+  if (!start) return 'Dates unavailable'
+  if (!end) return `${start} · No expiry date`
+  return `${start} – ${end}`
+}
 
 function Subscriptions({ firstName }: SubscriptionProps) {
-  const [currentPlan, setCurrentPlan] = useState<PlanId>('premium')
-  const [currentBillingPeriod, setCurrentBillingPeriod] = useState<BillingPeriod>('monthly')
-  const [planBillingPeriod, setPlanBillingPeriod] = useState<BillingPeriod>('monthly')
+  const {
+    cancelSubscription,
+    changePlan,
+    currentSubscription,
+    error,
+    history,
+    isLoading,
+    isMutating,
+    mutationError,
+    plans,
+  } = useStudentSubscriptions({ includeHistory: true })
   const [isPlanDialogOpen, setIsPlanDialogOpen] = useState(false)
-  const selectedPlan = plans.find(plan => plan.id === currentPlan) ?? plans[0]
 
-  const openPlanDialog = () => {
-    setPlanBillingPeriod(currentBillingPeriod)
-    setIsPlanDialogOpen(true)
+  const currentPlan = plans.find(plan => plan.id === currentSubscription?.plan_id)
+  const paidSubscription = Boolean(
+    currentSubscription
+      && currentSubscription.status_name === 'Active'
+      && currentSubscription.plan_name.toLowerCase() !== 'free',
+  )
+
+  const selectPlan = async (plan: StudentSubscriptionPlan) => {
+    if (!window.confirm(`Change your plan to ${plan.name}? This takes effect immediately.`)) return
+    if (await changePlan(plan.id)) setIsPlanDialogOpen(false)
   }
 
-  const selectPlan = (planId: PlanId) => {
-    setCurrentPlan(planId)
-    setCurrentBillingPeriod(planId === 'free' ? 'monthly' : planBillingPeriod)
-    setIsPlanDialogOpen(false)
-  }
-
-  const cancelSubscription = () => {
-    setCurrentPlan('free')
-    setCurrentBillingPeriod('monthly')
+  const cancelCurrentSubscription = async () => {
+    if (!currentSubscription) return
+    if (!window.confirm('Cancel your current subscription and switch to the Free plan immediately?')) return
+    await cancelSubscription(currentSubscription.id)
   }
 
   return (
     <div className="subscription-grid">
       <section className="subscription-card subscription-current-card">
         <h2>Current Plan for {firstName}</h2>
-        <div className="subscription-current-layout">
-          <div className="subscription-plan">
-            <div className="subscription-plan-header">
-              <div>
-                <p className="subscription-plan-name">{selectedPlan.name} Plan</p>
-                <p className="subscription-plan-description">
-                  {selectedPlan.submissions}
-                </p>
+        {isLoading ? (
+          <p role="status">Loading subscription details...</p>
+        ) : error ? (
+          <p className="subscription-error" role="alert">{error}</p>
+        ) : currentSubscription ? (
+          <div className="subscription-current-layout">
+            <div className="subscription-plan">
+              <div className="subscription-plan-header">
+                <div>
+                  <p className="subscription-plan-name">{currentSubscription.plan_name} Plan</p>
+                  <p className="subscription-plan-description">
+                    {currentPlan
+                      ? submissionAllowance(currentPlan)
+                      : 'Plan details are unavailable.'}
+                  </p>
+                </div>
+                <span className="subscription-active-badge">{currentSubscription.status_name}</span>
               </div>
-              <span className="subscription-active-badge">Active</span>
-            </div>
-            <p className="subscription-price">
-              {formatPrice(
-                currentBillingPeriod === 'monthly'
-                  ? selectedPlan.monthlyPrice
-                  : selectedPlan.annualPrice,
+              {currentPlan && (
+                <p className="subscription-price">
+                  {formatPrice(currentPlan.price, currentPlan.currency)}
+                  {currentPlan.billing_interval !== 'once' && (
+                    <span>/{billingPeriodLabel(currentPlan)}</span>
+                  )}
+                </p>
               )}
-              <span>/{currentBillingPeriod === 'monthly' ? 'month' : 'year'}</span>
-            </p>
-            {currentPlan !== 'free' && (
               <p className="subscription-next-billing">
-                {currentBillingPeriod === 'monthly'
-                  ? `Annual billing: ${formatPrice(selectedPlan.annualPrice)}/year (2 months free)`
-                  : 'Billed annually · 2 months free'}
+                {currentSubscription.status_name === 'Active' && paidSubscription
+                  ? `Renews or expires ${formatDate(currentSubscription.expires_at) ?? 'date unavailable'}`
+                  : `Started ${formatDate(currentSubscription.started_at) ?? 'date unavailable'}`}
               </p>
-            )}
-            <ul className="subscription-plan-features">
-              <li>{selectedPlan.feedback}</li>
-              <li>{selectedPlan.humanReviews}</li>
-              <li>{selectedPlan.history}</li>
-            </ul>
+              {currentSubscription.expires_at === null && paidSubscription && (
+                <p className="subscription-next-billing" role="alert">
+                  Expiry information is unavailable for this paid plan.
+                </p>
+              )}
+            </div>
+            <div className="subscription-actions">
+              <button
+                type="button"
+                className="subscription-action-button subscription-change-button"
+                disabled={isMutating}
+                onClick={() => setIsPlanDialogOpen(true)}
+              >
+                Change Plan
+              </button>
+              <button
+                type="button"
+                className="subscription-action-button subscription-cancel-button"
+                disabled={!paidSubscription || isMutating}
+                onClick={() => void cancelCurrentSubscription()}
+              >
+                Cancel Subscription
+              </button>
+            </div>
           </div>
-          <div className="subscription-actions">
-            <button
-              type="button"
-              className="subscription-action-button subscription-change-button"
-              onClick={openPlanDialog}
-            >
-              Change Plan
-            </button>
-            <button
-              type="button"
-              className="subscription-action-button subscription-cancel-button"
-              disabled={currentPlan === 'free'}
-              onClick={cancelSubscription}
-            >
-              Cancel Subscription
-            </button>
-          </div>
-        </div>
+        ) : (
+          <p role="alert">No current subscription was returned.</p>
+        )}
+        {mutationError && <p className="subscription-error" role="alert">{mutationError}</p>}
       </section>
 
       <section className="subscription-card subscription-history-card">
         <h2>Subscription History</h2>
-        <div className="subscription-history-list">
-          {[
-            ['Premium Plan', 'Monthly subscription · Jul 22, 2026 – Present', 'Active'],
-            ['Premium Plan', 'Monthly subscription · Jun 22 – Jul 21, 2026', 'Ended'],
-            ['Premium Plan', 'Monthly subscription · May 22 – Jun 21, 2026', 'Ended'],
-          ].map(([plan, period, status]) => (
-            <div key={period} className="subscription-history-row">
-              <div>
-                <p className="subscription-history-plan">{plan}</p>
-                <p className="subscription-history-period">{period}</p>
+        {isLoading ? (
+          <p role="status">Loading subscription history...</p>
+        ) : error ? (
+          <p className="subscription-error" role="alert">{error}</p>
+        ) : history.length ? (
+          <div className="subscription-history-list">
+            {history.map(subscription => (
+              <div key={subscription.id} className="subscription-history-row">
+                <div>
+                  <p className="subscription-history-plan">{subscription.plan_name} Plan</p>
+                  <p className="subscription-history-period">{subscriptionPeriod(subscription)}</p>
+                </div>
+                <span className={`subscription-history-status${subscription.status_name === 'Active' ? ' is-active' : ''}`}>
+                  {subscription.status_name}
+                </span>
               </div>
-              <span className={`subscription-history-status${status === 'Active' ? ' is-active' : ''}`}>
-                {status}
-              </span>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        ) : (
+          <p>No subscription history is available.</p>
+        )}
       </section>
 
       {isPlanDialogOpen && (
         <div
           className="subscription-dialog-backdrop"
           onMouseDown={event => {
-            if (event.target === event.currentTarget) setIsPlanDialogOpen(false)
+            if (event.target === event.currentTarget && !isMutating) setIsPlanDialogOpen(false)
           }}
         >
           <section
@@ -169,72 +383,56 @@ function Subscriptions({ firstName }: SubscriptionProps) {
             <div className="subscription-dialog-heading">
               <div>
                 <h2 id="subscription-plan-dialog-title">Choose a plan</h2>
-                <p>All prices are in AUD.</p>
+                <p>Plan changes take effect immediately. Prices are in AUD.</p>
               </div>
               <button
                 type="button"
                 className="subscription-dialog-close"
                 aria-label="Close plan options"
+                disabled={isMutating}
                 onClick={() => setIsPlanDialogOpen(false)}
               >
                 ×
               </button>
             </div>
-            <fieldset className="subscription-billing-toggle">
-              <legend>Billing period</legend>
-              <label>
-                <input
-                  type="radio"
-                  name="subscription-billing-period"
-                  checked={planBillingPeriod === 'monthly'}
-                  onChange={() => setPlanBillingPeriod('monthly')}
-                />
-                Monthly
-              </label>
-              <label>
-                <input
-                  type="radio"
-                  name="subscription-billing-period"
-                  checked={planBillingPeriod === 'annual'}
-                  onChange={() => setPlanBillingPeriod('annual')}
-                />
-                Annual <span>2 months free</span>
-              </label>
-            </fieldset>
-            <div className="subscription-plan-options">
-              {plans.map(plan => (
-                <article
-                  key={plan.id}
-                  className={`subscription-option${plan.id === currentPlan ? ' is-current' : ''}`}
-                >
-                  <div className="subscription-option-heading">
-                    <h3>{plan.name}</h3>
-                    <strong>
-                      {formatPrice(planBillingPeriod === 'monthly' ? plan.monthlyPrice : plan.annualPrice)}
-                      <span>/{planBillingPeriod === 'monthly' ? 'mo' : 'yr'}</span>
-                    </strong>
-                  </div>
-                  <ul>
-                    <li>{plan.submissions}</li>
-                    <li>{plan.feedback}</li>
-                    <li>{plan.humanReviews}</li>
-                    <li>{plan.history}</li>
-                  </ul>
-                  {plan.id === currentPlan && (
-                    <span className="subscription-current-label">Current plan</span>
-                  )}
-                  {plan.id !== currentPlan && (
-                    <button
-                      type="button"
-                      className="subscription-action-button"
-                      onClick={() => selectPlan(plan.id)}
-                    >
-                      Select {plan.name}
-                    </button>
-                  )}
-                </article>
-              ))}
-            </div>
+            {plans.length ? (
+              <div className="subscription-plan-options">
+                {plans.map(plan => (
+                  <article
+                    key={plan.id}
+                    className={`subscription-option${plan.id === currentSubscription?.plan_id ? ' is-current' : ''}`}
+                  >
+                    <div className="subscription-option-heading">
+                      <h3>{plan.name}</h3>
+                      <strong>
+                        {formatPrice(plan.price, plan.currency)}
+                        {plan.billing_interval !== 'once' && (
+                          <span>/{billingPeriodLabel(plan)}</span>
+                        )}
+                      </strong>
+                    </div>
+                    <ul>
+                      <li>{submissionAllowance(plan)}</li>
+                    </ul>
+                    {plan.id === currentSubscription?.plan_id ? (
+                      <span className="subscription-current-label">Current plan</span>
+                    ) : (
+                      <button
+                        type="button"
+                        className="subscription-action-button"
+                        disabled={isMutating}
+                        onClick={() => void selectPlan(plan)}
+                      >
+                        {isMutating ? 'Updating...' : `Select ${plan.name}`}
+                      </button>
+                    )}
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <p role="alert">No active plans are available.</p>
+            )}
+            {mutationError && <p className="subscription-error" role="alert">{mutationError}</p>}
           </section>
         </div>
       )}
