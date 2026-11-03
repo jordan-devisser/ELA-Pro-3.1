@@ -292,6 +292,7 @@ function Subscriptions({ firstName }: SubscriptionProps) {
   } = useStudentSubscriptions({ includeHistory: true })
   const [isPlanDialogOpen, setIsPlanDialogOpen] = useState(false)
   const [pendingPlan, setPendingPlan] = useState<StudentSubscriptionPlan | null>(null)
+  const [isCancelDialogOpen, setIsCancelDialogOpen] = useState(false)
 
   const currentPlan = plans.find(plan => plan.id === currentSubscription?.plan_id)
   const paidSubscription = Boolean(
@@ -308,10 +309,11 @@ function Subscriptions({ firstName }: SubscriptionProps) {
     }
   }
 
-  const cancelCurrentSubscription = async () => {
+  const confirmCancellation = async () => {
     if (!currentSubscription) return
-    if (!window.confirm('Cancel your current subscription and switch to the Free plan immediately?')) return
-    await cancelSubscription(currentSubscription.id)
+    if (await cancelSubscription(currentSubscription.id)) {
+      setIsCancelDialogOpen(false)
+    }
   }
 
   return (
@@ -371,7 +373,7 @@ function Subscriptions({ firstName }: SubscriptionProps) {
                 type="button"
                 className="subscription-action-button subscription-cancel-button"
                 disabled={!paidSubscription || isMutating}
-                onClick={() => void cancelCurrentSubscription()}
+                onClick={() => setIsCancelDialogOpen(true)}
               >
                 Cancel Subscription
               </button>
@@ -515,6 +517,46 @@ function Subscriptions({ firstName }: SubscriptionProps) {
                 onClick={() => void confirmPlanChange()}
               >
                 {isMutating ? 'Changing plan...' : 'Confirm change'}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
+
+      {isCancelDialogOpen && (
+        <div
+          className="subscription-dialog-backdrop subscription-confirmation-backdrop"
+          onMouseDown={event => {
+            if (event.target === event.currentTarget && !isMutating) setIsCancelDialogOpen(false)
+          }}
+        >
+          <section
+            className="subscription-confirmation-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="subscription-cancel-title"
+          >
+            <h2 id="subscription-cancel-title">Cancel subscription?</h2>
+            <p>
+              Your paid plan will be cancelled and your subscription will switch to Free immediately.
+            </p>
+            {mutationError && <p className="subscription-error" role="alert">{mutationError}</p>}
+            <div className="subscription-confirmation-actions">
+              <button
+                type="button"
+                className="subscription-action-button"
+                disabled={isMutating}
+                onClick={() => setIsCancelDialogOpen(false)}
+              >
+                Keep subscription
+              </button>
+              <button
+                type="button"
+                className="subscription-action-button subscription-cancel-button"
+                disabled={isMutating}
+                onClick={() => void confirmCancellation()}
+              >
+                {isMutating ? 'Cancelling...' : 'Confirm cancellation'}
               </button>
             </div>
           </section>

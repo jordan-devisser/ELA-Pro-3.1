@@ -154,8 +154,33 @@ function StudentDashboard({
     isLoading: isLoadingSubscription,
     error: subscriptionError,
     plans,
+    reload: reloadSubscription,
   } = useStudentSubscriptions()
   const currentPlan = plans.find(plan => plan.id === currentSubscription?.plan_id)
+  const planName = currentPlan?.name.toLowerCase()
+  const isFreePlan = planName === 'free'
+  const canViewFullFeedback = planName === 'starter' || planName === 'pro'
+  const visibleAttempts = useMemo(() => {
+    if (!currentPlan) return []
+    if (isFreePlan) return sortedAttempts.slice(0, 5)
+    if (planName === 'starter') {
+      const historyStart = new Date()
+      historyStart.setFullYear(historyStart.getFullYear() - 1)
+      return sortedAttempts.filter(attempt => {
+        const submissionDate = new Date(attempt.submitted_at ?? attempt.started_at)
+        return submissionDate >= historyStart
+      })
+    }
+    return sortedAttempts
+  }, [currentPlan, isFreePlan, planName, sortedAttempts])
+  const visibleSubmissionIds = useMemo(
+    () => new Set(visibleAttempts.map(attempt => attempt.submission_id)),
+    [visibleAttempts],
+  )
+  const visibleTrendPoints = useMemo(
+    () => trendPoints.filter(point => visibleSubmissionIds.has(Number(point.id))),
+    [trendPoints, visibleSubmissionIds],
+  )
   const submissionStats = useMemo(() => {
     const now = new Date()
     const period = currentSubscription && currentPlan
@@ -453,38 +478,49 @@ function StudentDashboard({
               </thead>
               <tbody>
                 {/* Show loading, API errors, and empty history as distinct table states. */}
-                {isLoadingSubmissions && (
+                {(isLoadingSubmissions || isLoadingSubscription) && (
                   <tr>
                     <td className="attempt-empty-state" colSpan={7} role="status">
-                      Loading submissions...
+                    Loading submissions and subscription details...
                     </td>
                   </tr>
                 )}
-                {!isLoadingSubmissions && submissionError && (
+                {!isLoadingSubmissions && !isLoadingSubscription && (submissionError || subscriptionError) && (
                   <tr>
                     <td className="attempt-empty-state" colSpan={7}>
-                      <p role="alert">{submissionError}</p>
-                      <button type="button" onClick={retrySubmissions}>
-                        Retry
-                      </button>
-                    </td>
-                  </tr>
+                    <p role="alert">
+                      {submissionError ?? subscriptionError ?? 'Submission history is unavailable.'}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (subscriptionError) reloadSubscription()
+                        if (submissionError) retrySubmissions()
+                      }}
+                    >
+                      Retry
+                    </button>
+                  </td>
+                </tr>
                 )}
-                {!isLoadingSubmissions && !submissionError && sortedAttempts.length === 0 && (
+                {!isLoadingSubmissions && !isLoadingSubscription
+                && !submissionError && !subscriptionError && visibleAttempts.length === 0 && (
                   <tr>
                     <td className="attempt-empty-state" colSpan={7}>
                       No historic submissions available.
                     </td>
                   </tr>
                 )}
-                {!isLoadingSubmissions && !submissionError && sortedAttempts.map((attempt, index) => {
+                {!isLoadingSubmissions && !isLoadingSubscription
+                  && !submissionError && !subscriptionError && visibleAttempts.map((attempt, index) => {
                   const isExpanded = expandedRow === attempt.submission_id
                   const detailsId = `${attempt.submission_id}-details`
-                  const isLast = index === sortedAttempts.length - 1
+                  const isLast = index === visibleAttempts.length - 1
                   const status = gradingStatus(attempt.grading_state)
                   const detail = submissionDetails[attempt.submission_id]
                   const reviewRequest = detail?.review_request
-                  const canRequestReview = detail !== undefined
+                  const canRequestReview = canViewFullFeedback
+                    && detail !== undefined
                     && !reviewRequest
                     && detail.task_1.grading_state !== 'pending'
                     && detail.task_2.grading_state !== 'pending'
@@ -554,7 +590,7 @@ function StudentDashboard({
                             )}
                             {detail && (
                               <>
-                                <SubmissionDetail detail={detail} />
+                                <SubmissionDetail detail={detail} showCriteria={canViewFullFeedback} />
                                 {reviewRequest ? (
                                   <section className="student-review-request" aria-label="Teacher review request">
                                     <div className="student-review-request-heading">
@@ -595,7 +631,21 @@ function StudentDashboard({
                                   </section>
                                 ) : (
                                   <div className="review-button-container">
-                                    {requestCommentSubmission === attempt.submission_id ? (
+                                    {isFreePlan ? (
+                                      <div>
+                                        <button
+                                          type="button"
+                                          disabled
+                                          className="review-button is-disabled"
+                                          title="Upgrade your subscription to request a teacher review."
+                                        >
+                                          Request Teacher Review
+                                        </button>
+                                        <p className="student-review-request-note">
+                                          Upgrade your subscription to access teacher-review requests.
+                                        </p>
+                                      </div>
+                                    ) : requestCommentSubmission === attempt.submission_id ? (
                                       <form
                                         className="review-request-form"
                                         onSubmit={event => {
@@ -670,7 +720,13 @@ function StudentDashboard({
                                         </button>
                                         {!canRequestReview && (
                                           <p className="student-review-request-note">
-                                            Teacher review can be requested once AI grading has finished.
+                                            {isFreePlan
+                                              ? 'Upgrade your subscription to access teacher-review requests.'
+                                              : isLoadingSubscription || !currentPlan
+                                                ? 'Checking your subscription before enabling teacher-review requests.'
+                                                : canViewFullFeedback
+                                                  ? 'Teacher review can be requested once AI grading has finished.'
+                                                  : 'Upgrade your subscription to access teacher-review requests.'}
                                           </p>
                                         )}
                                       </div>
@@ -697,7 +753,11 @@ function StudentDashboard({
       </div>
 
       <div className="score-trend-card">
-        <ScoreTrend points={trendPoints} />
+        <ScoreTrend
+          points={visibleTrendPoints}
+          showCriteria={canViewFullFeedback}
+          freeTier={isFreePlan}
+        />
       </div>
     </main>
   )

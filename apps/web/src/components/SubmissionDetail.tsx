@@ -8,6 +8,7 @@ import type {
 interface SubmissionDetailProps {
   detail: SubmissionDetailData
   responseLabel?: string
+  showCriteria?: boolean
   renderTaskFooter?: (task: SubmissionTaskDetail) => ReactNode
 }
 
@@ -48,6 +49,7 @@ const formatTaskResultMeta = (graderType: string, reviewedBy: Reviewer | null, g
 function SubmissionDetail({
   detail,
   responseLabel = 'Your response',
+  showCriteria = true,
   renderTaskFooter,
 }: SubmissionDetailProps) {
   const tasks = [detail.task_1, detail.task_2]
@@ -103,7 +105,7 @@ function SubmissionDetail({
               {task.result.feedback_summary && (
                 <p className="attempt-task-result-feedback">{task.result.feedback_summary}</p>
               )}
-              {task.result.criteria.length > 0 && (
+              {showCriteria && task.result.criteria.length > 0 && (
                 <div className="attempt-task-criteria-panel">
                   <h4>Criteria and feedback</h4>
                   <ul className="attempt-task-criteria">

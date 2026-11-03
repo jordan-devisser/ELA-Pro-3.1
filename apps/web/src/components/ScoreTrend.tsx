@@ -38,6 +38,8 @@ interface TrendSeries {
 
 interface ScoreTrendProps {
   points: TrendAttempt[]
+  showCriteria?: boolean
+  freeTier?: boolean
 }
 
 const criteria: { key: CriterionKey; label: string; color: string }[] = [
@@ -60,47 +62,53 @@ const criterionForAttempt = (
 const formatDate = (date: string, options: Intl.DateTimeFormatOptions) =>
   new Date(`${date}T00:00:00`).toLocaleDateString('en-AU', options)
 
-export default function ScoreTrend({ points }: ScoreTrendProps) {
+export default function ScoreTrend({
+  points,
+  showCriteria = true,
+  freeTier = false,
+}: ScoreTrendProps) {
   const [examType, setExamType] = useState<'all' | ExamType>('all')
   const [comparison, setComparison] = useState<Comparison>('overall')
+  const selectedComparison = !showCriteria && comparison === 'criteria' ? 'overall' : comparison
   const [timeframe, setTimeframe] = useState<Timeframe>('last10')
+  const selectedTimeframe = freeTier && timeframe !== 'custom' ? 'all' : timeframe
   const [startDate, setStartDate] = useState('')
   const [endDate, setEndDate] = useState('')
 
-  const series: TrendSeries[] = comparison === 'tasks'
+  const series: TrendSeries[] = selectedComparison === 'tasks'
     ? [
         { key: 'task1', label: 'Task 1', color: '#2563EB' },
         { key: 'task2', label: 'Task 2', color: '#059669' },
       ]
-    : comparison === 'criteria'
+    : selectedComparison === 'criteria'
       ? criteria.map(({ key, label, color }) => ({ key, label, color }))
       : [{ key: 'overall', label: 'Overall exam', color: '#2563EB' }]
 
   const matchingAttempts = points
     .filter(attempt => examType === 'all' || attempt.examType === examType)
     .filter(attempt => {
-      if (timeframe !== 'custom') return true
+      if (selectedTimeframe !== 'custom') return true
       return (!startDate || attempt.date >= startDate) &&
         (!endDate || attempt.date <= endDate)
     })
     .sort((a, b) => a.date.localeCompare(b.date))
 
-  const limitedAttempts = timeframe === 'last10'
+  const limitedAttempts = selectedTimeframe === 'last10'
     ? matchingAttempts.slice(-10)
-    : timeframe === 'last20'
+    : selectedTimeframe === 'last20'
       ? matchingAttempts.slice(-20)
       : matchingAttempts
 
   const trendPoints: TrendPoint[] = limitedAttempts.map(attempt => {
     let values: Record<string, number>
 
-    if (comparison === 'criteria') {
+    if (selectedComparison === 'criteria') {
       values = Object.fromEntries(criteria.map(({ key }) => [
         key,
         criterionForAttempt(attempt, key),
       ]))
     } else {
-      values = comparison === 'tasks'
+      values = selectedComparison === 'tasks'
         ? {
             task1: attempt.task1.score,
             task2: attempt.task2.score,
@@ -123,16 +131,16 @@ export default function ScoreTrend({ points }: ScoreTrendProps) {
     : trendChange < -0.05
       ? 'declining ↓'
       : 'stable →'
-  const timeframeLabel = timeframe === 'last10'
+  const timeframeLabel = selectedTimeframe === 'last10'
     ? 'Last 10 exams'
-    : timeframe === 'last20'
+    : selectedTimeframe === 'last20'
       ? 'Last 20 exams'
-      : timeframe === 'custom'
+      : selectedTimeframe === 'custom'
         ? `${startDate || 'Any date'} to ${endDate || 'Any date'}`
         : 'All exams'
-  const comparisonSummary = comparison === 'tasks'
+  const comparisonSummary = selectedComparison === 'tasks'
     ? 'Task 1 and Task 2 scores side by side'
-    : comparison === 'criteria'
+    : selectedComparison === 'criteria'
       ? 'Four weighted criteria · Weighted overall exam'
       : `Overall band score · ${trendDirection}`
 
@@ -140,7 +148,11 @@ export default function ScoreTrend({ points }: ScoreTrendProps) {
     <section className="score-trend" aria-label="Score trend">
       <div className="score-trend-intro">
         <h2 className="score-trend-heading">Score Trend</h2>
-        <p>Compare overall performance, both tasks, or all four criteria across exam dates.</p>
+        <p>
+          {showCriteria
+            ? 'Compare overall performance, both tasks, or all four criteria across exam dates.'
+            : 'Compare overall performance and task band scores across your available submissions.'}
+        </p>
       </div>
 
       <div className="score-trend-controls">
@@ -159,29 +171,29 @@ export default function ScoreTrend({ points }: ScoreTrendProps) {
         <label className="score-trend-control">
           <span>Compare</span>
           <select
-            value={comparison}
+            value={selectedComparison}
             onChange={event => setComparison(event.target.value as Comparison)}
           >
             <option value="overall">Overall exam</option>
             <option value="tasks">Task 1 vs Task 2</option>
-            <option value="criteria">All criteria</option>
+            {showCriteria && <option value="criteria">All criteria</option>}
           </select>
         </label>
 
         <label className="score-trend-control">
           <span>Timeframe</span>
           <select
-            value={timeframe}
+            value={selectedTimeframe}
             onChange={event => setTimeframe(event.target.value as Timeframe)}
           >
-            <option value="last10">Last 10 exams</option>
-            <option value="last20">Last 20 exams</option>
+            {!freeTier && <option value="last10">Last 10 exams</option>}
+            {!freeTier && <option value="last20">Last 20 exams</option>}
             <option value="all">All exams</option>
             <option value="custom">Custom date range</option>
           </select>
         </label>
 
-        {timeframe === 'custom' && (
+        {selectedTimeframe === 'custom' && (
           <>
             <label className="score-trend-control">
               <span>From</span>
