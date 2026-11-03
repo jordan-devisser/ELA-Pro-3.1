@@ -228,10 +228,44 @@ const billingPeriodLabel = (plan: StudentSubscriptionPlan) => {
   return plan.interval_count === 1 ? interval : `${plan.interval_count} ${interval}`
 }
 
-const submissionAllowance = (plan: StudentSubscriptionPlan) =>
-  plan.submissions_per_period === null
-    ? 'Unlimited exam submissions per billing period'
-    : `${plan.submissions_per_period} exam submissions per billing period`
+const submissionAllowance = (plan: StudentSubscriptionPlan) => {
+  const period = plan.billing_interval === 'month'
+    ? 'per month'
+    : plan.billing_interval === 'year'
+      ? 'per year'
+      : 'per billing period'
+  return plan.submissions_per_period === null
+    ? `Unlimited exam submissions ${period}`
+    : `${plan.submissions_per_period} exam submissions ${period}`
+}
+
+const planFeatures = (plan: StudentSubscriptionPlan) => {
+  switch (plan.name.toLowerCase()) {
+    case 'free':
+      return [
+        submissionAllowance(plan),
+        'Overall band score and overall feedback only (no criteria breakdown)',
+        'No human-review requests',
+        'Last 5 submissions kept in history',
+      ]
+    case 'starter':
+      return [
+        submissionAllowance(plan),
+        'Full feedback, including a criteria breakdown',
+        'Teacher-review requests available',
+        '12 months of submission history',
+      ]
+    case 'pro':
+      return [
+        submissionAllowance(plan),
+        'Full feedback with a criteria breakdown',
+        'Teacher-review requests available',
+        'Full submission history for as long as the subscription is active',
+      ]
+    default:
+      return [submissionAllowance(plan)]
+  }
+}
 
 const subscriptionPeriod = (subscription: StudentSubscription) => {
   const start = formatDate(subscription.started_at)
@@ -257,6 +291,7 @@ function Subscriptions({ firstName }: SubscriptionProps) {
     plans,
   } = useStudentSubscriptions({ includeHistory: true })
   const [isPlanDialogOpen, setIsPlanDialogOpen] = useState(false)
+  const [pendingPlan, setPendingPlan] = useState<StudentSubscriptionPlan | null>(null)
 
   const currentPlan = plans.find(plan => plan.id === currentSubscription?.plan_id)
   const paidSubscription = Boolean(
@@ -265,9 +300,12 @@ function Subscriptions({ firstName }: SubscriptionProps) {
       && currentSubscription.plan_name.toLowerCase() !== 'free',
   )
 
-  const selectPlan = async (plan: StudentSubscriptionPlan) => {
-    if (!window.confirm(`Change your plan to ${plan.name}? This takes effect immediately.`)) return
-    if (await changePlan(plan.id)) setIsPlanDialogOpen(false)
+  const confirmPlanChange = async () => {
+    if (!pendingPlan) return
+    if (await changePlan(pendingPlan.id)) {
+      setPendingPlan(null)
+      setIsPlanDialogOpen(false)
+    }
   }
 
   const cancelCurrentSubscription = async () => {
@@ -290,14 +328,17 @@ function Subscriptions({ firstName }: SubscriptionProps) {
               <div className="subscription-plan-header">
                 <div>
                   <p className="subscription-plan-name">{currentSubscription.plan_name} Plan</p>
-                  <p className="subscription-plan-description">
-                    {currentPlan
-                      ? submissionAllowance(currentPlan)
-                      : 'Plan details are unavailable.'}
-                  </p>
+                  {!currentPlan && (
+                    <p className="subscription-plan-description">Plan details are unavailable.</p>
+                  )}
                 </div>
                 <span className="subscription-active-badge">{currentSubscription.status_name}</span>
               </div>
+              {currentPlan && (
+                <ul className="subscription-plan-features">
+                  {planFeatures(currentPlan).map(feature => <li key={feature}>{feature}</li>)}
+                </ul>
+              )}
               {currentPlan && (
                 <p className="subscription-price">
                   {formatPrice(currentPlan.price, currentPlan.currency)}
@@ -412,7 +453,7 @@ function Subscriptions({ firstName }: SubscriptionProps) {
                       </strong>
                     </div>
                     <ul>
-                      <li>{submissionAllowance(plan)}</li>
+                      {planFeatures(plan).map(feature => <li key={feature}>{feature}</li>)}
                     </ul>
                     {plan.id === currentSubscription?.plan_id ? (
                       <span className="subscription-current-label">Current plan</span>
@@ -421,7 +462,7 @@ function Subscriptions({ firstName }: SubscriptionProps) {
                         type="button"
                         className="subscription-action-button"
                         disabled={isMutating}
-                        onClick={() => void selectPlan(plan)}
+                        onClick={() => setPendingPlan(plan)}
                       >
                         {isMutating ? 'Updating...' : `Select ${plan.name}`}
                       </button>
@@ -433,6 +474,49 @@ function Subscriptions({ firstName }: SubscriptionProps) {
               <p role="alert">No active plans are available.</p>
             )}
             {mutationError && <p className="subscription-error" role="alert">{mutationError}</p>}
+          </section>
+        </div>
+      )}
+
+      {pendingPlan && (
+        <div
+          className="subscription-dialog-backdrop subscription-confirmation-backdrop"
+          onMouseDown={event => {
+            if (event.target === event.currentTarget && !isMutating) setPendingPlan(null)
+          }}
+        >
+          <section
+            className="subscription-confirmation-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="subscription-confirmation-title"
+          >
+            <h2 id="subscription-confirmation-title">Confirm plan change</h2>
+            <p>
+              Change to the {pendingPlan.name} plan? This takes effect immediately.
+            </p>
+            <p>
+              Your new allowance will be {submissionAllowance(pendingPlan).toLowerCase()}.
+            </p>
+            {mutationError && <p className="subscription-error" role="alert">{mutationError}</p>}
+            <div className="subscription-confirmation-actions">
+              <button
+                type="button"
+                className="subscription-action-button"
+                disabled={isMutating}
+                onClick={() => setPendingPlan(null)}
+              >
+                Back
+              </button>
+              <button
+                type="button"
+                className="subscription-action-button subscription-change-button"
+                disabled={isMutating}
+                onClick={() => void confirmPlanChange()}
+              >
+                {isMutating ? 'Changing plan...' : 'Confirm change'}
+              </button>
+            </div>
           </section>
         </div>
       )}

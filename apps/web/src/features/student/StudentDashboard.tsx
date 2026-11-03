@@ -343,8 +343,8 @@ function StudentDashboard({
         <h2 className="past-submissions-heading">Past Submissions</h2>
         <button
           onClick={startNewExam}
-          className="start-exam-button"
-          style={{ background: accent }}
+          className={`start-exam-button${hasNoRemainingSubmissions ? ' is-limit-reached' : ''}`}
+          style={{ background: hasNoRemainingSubmissions ? '#9ca3af' : accent }}
           disabled={!canStartNewExam}
           aria-describedby="submission-allowance-message"
           title={submissionLimitMessage ?? undefined}

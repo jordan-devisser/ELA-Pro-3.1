@@ -99,6 +99,14 @@ h1 {
 .start-exam-button:hover {
   opacity: 0.9;
 }
+.start-exam-button:disabled {
+  background: #9ca3af !important;
+  cursor: not-allowed;
+  opacity: 1;
+}
+.start-exam-button.is-limit-reached {
+  background: #9ca3af !important;
+}
 .current-exam-card {
   margin-bottom: 4px;
 }
