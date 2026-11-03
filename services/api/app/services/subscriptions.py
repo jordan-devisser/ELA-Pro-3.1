@@ -411,7 +411,7 @@ def create_free_subscription(
         db,
         user_id=user_id,
         plan_id=free_plan.id,
-        started_at=_utc_now(now)
+        started_at=_utc_now(started_at)
     )
 
 def lock_user_for_subscription_management(

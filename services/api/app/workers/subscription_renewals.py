@@ -41,39 +41,39 @@ def reconcile_subscriptions() -> tuple[int, int, int]:
             .order_by(Users.id)
         ).all()
 
-        created_free_count = 0
-        renewed_period_count = 0
-        cancelled_ineligible_count = 0
+    created_free_count = 0
+    renewed_period_count = 0
+    cancelled_ineligible_count = 0
 
-        for user_id in user_ids:
-            try:
-                with SessionLocal.begin() as db:
-                    result = reconcile_user_subscription(
-                        db,
-                        user_id=user_id,
-                        now=datetime.now(timezone.utc)
-                    )
+    for user_id in user_ids:
+        try:
+            with SessionLocal.begin() as db:
+                result = reconcile_user_subscription(
+                    db,
+                    user_id=user_id,
+                    now=datetime.now(timezone.utc)
+                )
 
-                    if result.created_free:
-                        created_free_count += 1
-                        logger.info("Created default Free subscription for user ID: " + str(user_id))
+            if result.created_free:
+                created_free_count += 1
+                logger.info("Created default Free subscription for user ID: " + str(user_id))
 
-                    if result.renewed_periods:
-                        renewed_period_count += result.renewed_periods
-                        logger.info("Renewed " + str(result.renewed_periods) + " for user ID " + str(user_id))
+            if result.renewed_periods:
+                renewed_period_count += result.renewed_periods
+                logger.info("Renewed " + str(result.renewed_periods) + " for user ID " + str(user_id))
 
-                    if result.cancelled_ineligible_subscription:
-                        cancelled_ineligible_count += 1
-                        logger.info("Cancelled subscription held by ineligible user, ID: " + str(user_id))
+            if result.cancelled_ineligible_subscription:
+                cancelled_ineligible_count += 1
+                logger.info("Cancelled subscription held by ineligible user, ID: " + str(user_id))
 
-            except Exception:
-                logger.exception("Could not reconcile subscription for user ID: " + str(user_id))
+        except Exception:
+            logger.exception("Could not reconcile subscription for user ID: " + str(user_id))
 
-        return (
-            created_free_count,
-            renewed_period_count,
-            cancelled_ineligible_count
-        )
+    return (
+        created_free_count,
+        renewed_period_count,
+        cancelled_ineligible_count
+    )
 
 async def run_subscription_renewal_loop(
         stop_event: asyncio.Event

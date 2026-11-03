@@ -79,7 +79,7 @@ def cancel_current_subscription(
 ) -> FetchedSubscriptionSummaryResponse:
     return cancel_paid_subscription(
         db,
-        user_id=current.user_id,
+        user_id=current.user.id,
         subscription_id=subscription_id,
         actor_user_id=current.user.id
     )
