@@ -638,7 +638,8 @@ def test_reconcile_preserves_every_missed_period(monkeypatch):
     user = make_user()
     plan = make_plan()
     original = make_subscription(
-        start_date=datetime(2026, 1, 31, 10, 0, tzinfo=timezone.utc)
+        start_date=datetime(2026, 1, 31, 10, 0, tzinfo=timezone.utc),
+        end_date=datetime(2026, 2, 28, 10, 0, tzinfo=timezone.utc),
     )
     created = []
 
@@ -668,26 +669,47 @@ def test_reconcile_preserves_every_missed_period(monkeypatch):
     result = svc.reconcile_user_subscription(
         db,
         user_id=42,
-        now=datetime(2026, 4, 28, tzinfo=timezone.utc),
+        now=datetime(2026, 4, 28, 12, 0, tzinfo=timezone.utc),
     )
 
     assert result.renewed_periods == 3
-    assert original.end_date == datetime(2026, 2, 28, tzinfo=timezone.utc)
+    assert original.end_date == datetime(2026, 2, 28, 10, 0, tzinfo=timezone.utc)
+    assert original.status_id == SubscriptionStatusEnum.EXPIRED.database_id
     assert [row.start_date for row in created] == [
-        datetime(2026, 2, 28, tzinfo=timezone.utc),
-        datetime(2026, 3, 28, tzinfo=timezone.utc),
-        datetime(2026, 4, 28, tzinfo=timezone.utc),
+        datetime(2026, 2, 28, 10, 0, tzinfo=timezone.utc),
+        datetime(2026, 3, 28, 10, 0, tzinfo=timezone.utc),
+        datetime(2026, 4, 28, 10, 0, tzinfo=timezone.utc),
     ]
     assert created[0].status_id == SubscriptionStatusEnum.EXPIRED.database_id
     assert created[1].status_id == SubscriptionStatusEnum.EXPIRED.database_id
     assert created[2].status_id == SubscriptionStatusEnum.ACTIVE.database_id
-    assert created[2].end_date == datetime(2026, 5, 28, tzinfo=timezone.utc)
+    assert created[2].end_date == datetime(2026, 5, 28, 10, 0, tzinfo=timezone.utc)
 
+def test_reconcile_renews_free_the_same_way_as_paid(monkeypatch):
+    db = MagicMock(spec=Session)
+    user = make_user()
+    free_plan = make_plan(plan_id=1, name="Free", price=0)
+    current = make_subscription(
+        plan_id=1,
+        start_date=datetime(2026, 3, 20, 12, 30, tzinfo=timezone.utc),
+        end_date=NOW,
+    )
+    create = Mock(return_value=make_subscription(plan_id=1, start_date=NOW, end_date=svc.add_subscription_month(NOW)))
+    monkeypatch.setattr(svc, "lock_user_for_subscription_management", lambda db, user_id: user)
+    monkeypatch.setattr(svc, "find_active_subscription_with_plan", lambda db, user_id, for_update: (current, free_plan))
+    monkeypatch.setattr(svc, "_create_subscription_row", create)
+
+    result = svc.reconcile_user_subscription(db, user_id=42, now=NOW)
+
+    assert result == svc.SubscriptionReconciliationResult(renewed_periods=1)
+    assert current.status_id == SubscriptionStatusEnum.EXPIRED.database_id
+    assert current.end_date == NOW
+    create.assert_called_once_with(db, user_id=42, plan_id=1, start_date=NOW)
 
 def test_reconcile_leaves_current_free_and_not_yet_due_paid_unchanged(monkeypatch):
     db = MagicMock(spec=Session)
     user = make_user()
-    current = make_subscription(start_date=NOW)
+    current = make_subscription(start_date=NOW, end_date=svc.add_subscription_month(NOW))
     pair = [
         (current, make_plan(plan_id=1, name="Free", price=0)),
         (current, make_plan()),

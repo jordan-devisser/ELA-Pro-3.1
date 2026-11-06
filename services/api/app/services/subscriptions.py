@@ -369,30 +369,19 @@ def reconcile_user_subscription(
 
     current_subscription, current_plan = current
 
-    if current_plan.name == FREE_PLAN_NAME:
-        return SubscriptionReconciliationResult()
-
     _validate_supported_plan(current_plan)
+
+    # Every plan renews the same way, Free included: when a subscription month ends, the next one starts exactly where
+    # it ended. Catches up on every missed month if the worker hasn't run for a while.
 
     renewed_periods = 0
 
-    while True:
-        expires_at = calculate_subscription_expires_at(
-            current_subscription.start_date,
-            plan_name=current_plan.name,
-            billing_interval=current_plan.billing_interval,
-            interval_count=current_plan.interval_count
-        )
-
-        if expires_at is None:
-            break
-
-        if reconciliation_time < expires_at:
-            break
+    while reconciliation_time >= current_subscription.end_date:
+        renewal_start = current_subscription.end_date
 
         expire_subscription_row(
             current_subscription,
-            expired_at=expires_at
+            expired_at=renewal_start
         )
 
         db.flush()
@@ -401,7 +390,7 @@ def reconcile_user_subscription(
             db,
             user_id=user.id,
             plan_id=current_plan.id,
-            start_date=expires_at
+            start_date=renewal_start
         )
         renewed_periods += 1
 

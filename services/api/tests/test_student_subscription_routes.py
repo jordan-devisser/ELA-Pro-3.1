@@ -93,12 +93,16 @@ def test_subscription_history_endpoint_uses_authenticated_student(api, monkeypat
 def test_active_plan_endpoint_calls_filtered_plan_service(api, monkeypatch):
     plan = SubscriptionPlanResponse(
         id=2,
-        name="Starter",
+        name="Standard",
         price=Decimal("9.99"),
-        currency="AUD",
         billing_interval="month",
         interval_count=1,
-        submissions_per_period=30,
+        submissions_per_month=30,
+        reviews_per_month=0,
+        extra_review_price=Decimal("9.99"),
+        submission_history_limit=None,
+        submission_history_months=12,
+        detailed_feedback=True,
         is_active=True,
     )
     service = Mock(return_value=[plan])
