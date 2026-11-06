@@ -107,7 +107,7 @@ def test_active_plan_endpoint_calls_filtered_plan_service(api, monkeypatch):
     response = api.client.get("/api/v1/student/subscription-plans")
 
     assert response.status_code == status.HTTP_200_OK
-    assert response.json()[0]["name"] == "Starter"
+    assert response.json()[0]["name"] == "Standard"
     service.assert_called_once_with(api.db)
 
 
