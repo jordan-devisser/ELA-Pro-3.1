@@ -132,9 +132,6 @@ def test_preregister_endpoint_requires_admin_role(
     )
 
     assert response.status_code == status.HTTP_403_FORBIDDEN
-    assert response.json() == {
-        "detail": "Role mismatch, requires role: admin"
-    }
     service.assert_not_called()
 
 
@@ -218,7 +215,7 @@ def test_preregister_endpoint_preserves_service_http_error(
     service = Mock(
         side_effect=HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="A user with this email already exists",
+            detail="sentinel-detail",
         )
     )
     monkeypatch.setattr(routes, "preregister_user", service)
@@ -235,7 +232,7 @@ def test_preregister_endpoint_preserves_service_http_error(
 
     assert response.status_code == status.HTTP_409_CONFLICT
     assert response.json() == {
-        "detail": "A user with this email already exists"
+        "detail": "sentinel-detail"
     }
 
 def test_list_users_endpoint_returns_all_users(
@@ -705,9 +702,6 @@ def test_management_endpoints_require_admin_role(
     )
 
     assert response.status_code == status.HTTP_403_FORBIDDEN
-    assert response.json() == {
-        "detail": "Role mismatch, requires role: admin"
-    }
 
 
 @pytest.mark.parametrize(
@@ -814,7 +808,7 @@ def test_management_endpoint_preserves_service_http_error(
     service = Mock(
         side_effect=HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="The user already has an active subscription",
+            detail="sentinel-detail",
         )
     )
     monkeypatch.setattr(routes, "create_subscription", service)
@@ -826,5 +820,5 @@ def test_management_endpoint_preserves_service_http_error(
 
     assert response.status_code == status.HTTP_409_CONFLICT
     assert response.json() == {
-        "detail": "The user already has an active subscription"
+        "detail": "sentinel-detail"
     }

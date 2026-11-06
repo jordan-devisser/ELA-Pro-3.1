@@ -50,9 +50,10 @@ def preregister_user (
     )
 
     if existing_user_id is not None:
+        # Internal Detail: User already exists with this email.
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="A user with this email already exists"
+            detail="Unable to create a user with the provided details. (f127b1)"
         )
 
     role = _configured_role(db, request.role)
@@ -83,14 +84,15 @@ def preregister_user (
         )
 
         if constraint_name == "users_email_key":
+            # Internal Detail: User already exists with this email.
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail="A user with this email already exists"
+                detail="Unable to create a user with the provided details. (dcc882)"
             ) from exc
 
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Unable to preregister user"
+            detail="Unable to preregister user. (21d3c7)"
         ) from exc
 
     db.refresh(user)
@@ -402,10 +404,10 @@ def _configured_role(db: Session, role: UserRoleEnum) -> UserRoles:
     )
 
     if role_row is None:
-        # TODO: Log this event, an unrecognised role ID was found
+        # Internal Detail: Found an unrecognised role ID
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Database role ID not configured: " + str(role.database_id)
+            detail="Unable to process the requested role. Please contact an administrator. (1c380e)"
         )
 
     return role_row
@@ -415,9 +417,9 @@ def _user_role(user: Users) -> UserRoleEnum:
         return UserRoleEnum.from_database_id(user.role_id)
     except ValueError as exc:
         raise HTTPException(
-            # TODO: Log this event, the backend has not configured this role
+            # Internal Detail: Found an unrecognised role ID
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="The user has an unsupported role configuration"
+            detail="Unable to process this user account. Please contact an administrator. (45bbb7)"
         ) from exc
 
 def _configured_subscription_status(
@@ -431,10 +433,10 @@ def _configured_subscription_status(
     )
 
     if status_row is None:
-        # TODO: Log this event, an unrecognised subscription status was found
+        # Internal Detail: Found an unrecognised subscription status
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Database subscription status ID is not configured: " + str(subscription_status.database_id)
+            detail="Unable to process the subscription. Please contact an administrator. (73317e)"
         )
 
     return status_row
@@ -450,8 +452,8 @@ def _configured_plan(
     )
 
     if plan is None:
-        # TODO: Log this event, an unknown subscription plan ID was encountered
-        raise _not_found("Subscription plan not found with ID: " + str(plan_id))
+        # Internal Detail: Found an unrecognised subscription plan ID
+        raise _not_found("Subscription plan not found. (60cc65)")
 
     return plan
 
@@ -465,8 +467,8 @@ def _lock_user_for_management(
     )
 
     if user is None:
-        # TODO: Log this event? Attempted to lock a user row for a user ID that does not exist
-        raise _not_found("User not found with id: " + str(user_id))
+        # Internal Detail: Attempted to lock a user row for a user ID that does not exist
+        raise _not_found("User not found. (d9ed82)")
 
     return user
 
@@ -492,10 +494,10 @@ def _find_active_subscription(
     )
 
     if len(subscriptions) > 1:
-        # TODO: Critical! Log this event: multiple active subs found for a user
+        # Internal Detail: Multiple active subscriptions found for this user
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="The user has multiple active subscriptions. Requires manual repair"
+            detail="Unable to update this subscription. Please contact an administrator."
         )
 
     if not subscriptions: return None
@@ -586,10 +588,10 @@ def _user_summary_from_row(row: Mapping[str, Any]) -> FetchedUserSummaryResponse
     try:
         role = UserRoleEnum.from_database_id(row["role_id"])
     except ValueError as exc:
-        # TODO: Log this event? Attempted to summarise a user with an unrecognised role
+        # Internal Detail: Attempted to create a summary for a user with an unrecognised role
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="A user has an unsupported role configuration"
+            detail="Unable to load this user. Please contact an administrator. (747575)"
         ) from exc
 
     subscription = None
@@ -598,10 +600,10 @@ def _user_summary_from_row(row: Mapping[str, Any]) -> FetchedUserSummaryResponse
         try:
             subscription_status = SubscriptionStatusEnum.from_database_id(row["subscription_status_id"])
         except ValueError as exc:
-            # TODO: Log this event? Attempted to summarise a user with an unrecognised subscription status id
+            # Internal Detail: Attempted to create a summary for a user with an unrecognised subscription status ID
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail="A subscription has an unrecognised status ID"
+                detail="Unable to load this subscription. Please contact an administrator. (88c2ff)"
             ) from exc
 
         expires_at = calculate_subscription_expires_at(
@@ -651,7 +653,7 @@ def _subscription_response(
     if plan is None:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="The subscription plan was not recognised"
+            detail="The subscription plan was not recognised. (5a5eff)"
         )
 
     return build_subscription_response(subscription, plan)

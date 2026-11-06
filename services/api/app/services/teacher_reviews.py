@@ -412,8 +412,8 @@ def _lock_active_requests(db: Session, submission_id: int) -> dict[int, tuple[Re
     by_task_number = {task_number: (request, response) for request, response, task_number in rows}
 
     if rows and (len(rows) != 2 or set(by_task_number) != {1, 2}):
-        # TODO: Log this, requests are always created in pairs, so this should never happen
-        raise ReviewRequestUnavailableError("This exam's review request does not have exactly one row for each task")
+        # Internal Detail: Review request does not have exactly one row for each Task. This should never happen as requests are created in pairs.
+        raise ReviewRequestUnavailableError("Unable to process this review request. Please try again. (af6594)")
 
     return by_task_number
 

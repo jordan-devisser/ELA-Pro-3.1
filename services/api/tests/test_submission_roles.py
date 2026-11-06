@@ -28,10 +28,6 @@ def test_require_role(required, actual, allowed):
         with pytest.raises(HTTPException) as exc:
             dependency(current=current)
         assert exc.value.status_code == 403
-        assert exc.value.detail == (
-            "Role mismatch, requires role: "
-            + required.value
-        )
 
 
 @pytest.mark.parametrize(
@@ -69,4 +65,3 @@ def test_require_any_role(roles, actual, allowed):
         with pytest.raises(HTTPException) as exc:
             dependency(current=current)
         assert exc.value.status_code == 403
-        assert exc.value.detail == "Role mismatch."

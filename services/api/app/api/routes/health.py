@@ -14,13 +14,12 @@ def health() -> dict[str, str]:
 @router.get("/ready")
 def ready(db: Session = Depends(get_db)) -> dict[str, str]:
     try:
-        # Try arbitrary SQL to test DB is reachable / responding
         db.execute(text("select 1"))
     except SQLAlchemyError as exc:
-        # TODO: Log DB unavailable - exc contains original exception chain
+        # Internal Detail: Database is not reachable
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Database is not reachable"
+            detail="Service is not ready."
         ) from exc
 
     return {"status": "ready", "database": "ok"}

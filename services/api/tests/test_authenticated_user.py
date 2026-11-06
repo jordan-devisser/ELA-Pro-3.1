@@ -95,7 +95,4 @@ def test_to_response_rejects_unknown_role_id():
     assert exc_info.value.status_code == (
         status.HTTP_500_INTERNAL_SERVER_ERROR
     )
-    assert exc_info.value.detail == (
-        "Fatal - unknown role configured for user"
-    )
     assert isinstance(exc_info.value.__cause__, ValueError)

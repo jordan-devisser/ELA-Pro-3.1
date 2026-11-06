@@ -364,7 +364,8 @@ def _split_by_task_number(responses: list[SubmissionResponses]) -> tuple[Submiss
     by_task_number = {response.task.task_type.task_number: response for response in responses}
 
     if len(responses) != 2 or set(by_task_number) != {1, 2}:
-        raise SubmissionResultsUnavailableError("Submission does not have exactly one response for each task")
+        # Internal Detail: Submission does not have exactly one response for each Task.
+        raise SubmissionResultsUnavailableError("Unable to load this submission. Please try again later, or contact an administrator. (6ea242)")
 
     return by_task_number[1], by_task_number[2]
 

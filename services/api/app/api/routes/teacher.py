@@ -76,10 +76,10 @@ def get_submission(
         ) from exc
 
     except SubmissionResultsUnavailableError as exc:
-        # TODO: Log this error, the submission's responses are not in the expected shape
+        # Internal Detail: Couldn't load submission because submission responses were not in the expected shape.
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=str(exc)
+            detail="Unable to load this submission. Please try again later. (091f1f)"
         ) from exc
 
     return TeacherSubmissionDetailResponse.model_validate(detail)
@@ -151,11 +151,11 @@ def reassign_request(
         ) from exc
 
     except ReviewRequestUnavailableError as exc:
-        # TODO: Log this error, the exam's review request rows are not in the expected shape
+        # Internal Detail: Couldn't reassign review request because rows were not in the expected shape.
         db.rollback()
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=str(exc)
+            detail="Unable to reassign this review request. Please try again. (a6cff8)"
         ) from exc
 
     except Exception:
@@ -215,11 +215,11 @@ def submit_review(
         ) from exc
 
     except ReviewRequestUnavailableError as exc:
-        # TODO: Log this error, the exam's review request rows are not in the expected shape
+        # Internal Detail: Couldn't save review because review request rows were not in the expected shape.
         db.rollback()
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=str(exc)
+            detail="Unable to save this review. Please try again. (3420e4)"
         ) from exc
 
     except Exception:

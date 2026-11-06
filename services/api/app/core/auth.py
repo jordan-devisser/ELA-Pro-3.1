@@ -35,10 +35,10 @@ class AuthenticatedUser:
         try:
             role = UserRoleEnum.from_database_id(self.user.role_id)
         except ValueError as exc:
-            # TODO: Log this error - an unrecognised or missing role_id was found
+            # Internal Detail: Unrecognised or missing role_id found.
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail="Fatal - unknown role configured for user"
+                detail="Unable to load your account. Please contact an administrator. (56aa46)"
             ) from exc
 
         return CurrentUserResponse(
@@ -80,7 +80,7 @@ def _forbidden(message: str = "Forbidden") -> HTTPException:
 def require_role(required_role: UserRoleEnum) -> Callable[..., AuthenticatedUser]:
     def dependency(current: AuthenticatedUser = Depends(get_current_user)) -> AuthenticatedUser:
         if current.user.role_id != required_role.database_id:
-            raise _forbidden("Role mismatch, requires role: " + str(required_role.value))
+            raise _forbidden("You do not have permission to perform this action.")
         return current
 
     return dependency
@@ -114,13 +114,12 @@ def _validate_access_token(token: str) -> dict[str, Any]:
             options={"require": ["exp", "iss", "aud"]}
         )
     except PyJWTError as exc:
-        # TODO: Log the precise cause of this token being rejected, but never share this with the client
-        raise _unauthorized("Invalid access token") from exc
+        raise _unauthorized("Invalid access token.") from exc
 
     scopes = _extract_scopes(claims)
     if settings.entra_required_scope not in scopes:
-        # TODO: Log misconfigured API scope.
-        raise _forbidden("Access token is missing the required API scope")
+        # Internal Detail: Misconfigured API scope.
+        raise _forbidden("You do not have permission to perform this action. Please sign in again. (f679b5)")
 
     return claims
 
@@ -160,8 +159,8 @@ def _sync_user_from_entra_claims(db: Session, claims: dict[str, Any]) -> Users:
         )
 
         if existing_identity:
-            # TODO: Log Microsoft identity clash on email, but failed to find identity by provider_subject
-            raise _forbidden("A Microsoft identity is already linked to this ELA Pro user")
+            # Internal Detail: Microsoft identity already linked to user, but failed to find identity by provider_subject
+            raise _forbidden("Unable to link this account. Please contact an administrator. (c4976e)")
 
         db.add(
             UserIdentities(
@@ -183,10 +182,10 @@ def _sync_user_from_entra_claims(db: Session, claims: dict[str, Any]) -> Users:
     # Step 5: If no user row was found with matching email, assume this is a newly registered Student user. Create and link a local user row + identity and return the user
     student_role = db.scalar(select(UserRoles).where(UserRoles.name == "Student"))
     if not student_role:
-        # TODO: Log misconfigured Roles in DB
+        # Internal Detail: Misconfigured Student role in database
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Fatal - Student role is not configured"
+            detail="Unable to create your account. Please contact support. (f33e30)"
         )
 
     first_name, last_name = _get_required_name_parts_from_claims(claims)
@@ -229,29 +228,29 @@ def _extract_scopes(claims: dict[str, Any]) -> set[str]:
 def _get_stable_entra_user_id(claims: dict[str, Any]) -> str:
     user_id = claims.get("oid") or claims.get("sub")
     if not user_id:
-        # TODO: Log provider_subject not found in JWT token?
-        raise _unauthorized("Access token does not contain a valid user identifier")
+        # Internal Detail: provider_subject not found in JWT token
+        raise _unauthorized("Unable to verify your account. Please sign in again. (194ebc)")
     return str(user_id)
 
 def _get_email_from_claims(claims: dict[str, Any]) -> str:
     raw_email = claims.get("email")
     if not isinstance(raw_email, str) or not raw_email.strip():
-        # TODO: Log email/username not found in JWT token?
-        raise _unauthorized("Access token does not contain an email/username")
+        # Internal Detail: email/username not found in JWT token
+        raise _unauthorized("Unable to verify your account. Please sign in again. (d8022e)")
 
     try:
         return email_adapter.validate_python(raw_email.strip()).lower()
     except ValidationError as exc:
-        # TODO: Log valid email not found in JWT token email claim?
-        raise _unauthorized("Access token does not contain a valid email address") from exc
+        # Internal Detail: Valid email not found in JWT token email claim
+        raise _unauthorized("Unable to verify your account. Please sign in again. (60bd59)") from exc
 
 def _get_required_name_parts_from_claims(claims: dict[str, Any]) -> tuple[str, str]:
     first_name = claims.get("given_name")
     last_name = claims.get("family_name") or claims.get("surname")
     if not isinstance(first_name, str) or not first_name.strip():
-        # TODO: Log given name / first name not found in JWT token?
-        raise _unauthorized("Access token does not contain a given name")
+        # Internal Detail: Given Name / First Name not found in JWT token
+        raise _unauthorized("Your Microsoft account profile is missing required information. Please contact an administrator. (5d199f)")
     if not isinstance(last_name, str) or not last_name.strip():
-        # TODO: Log last name / family name / surname not found in JWT token?
-        raise _unauthorized("Access token does not contain a family name")
+        # Internal Detail: Last Name / Family Name / Surname not found in JWT token
+        raise _unauthorized("Your Microsoft account profile is missing required information. Please contact an administrator. (8b62c2)")
     return first_name.strip(), last_name.strip()
