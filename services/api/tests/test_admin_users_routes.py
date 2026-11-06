@@ -264,8 +264,8 @@ def test_list_users_endpoint_returns_all_users(
             id=456,
             plan_id=2,
             plan_name="Starter",
-            started_at=timestamp,
-            ended_at=None,
+            start_date=timestamp,
+            end_date=None,
             cancelled_at=None,
             status_name=SubscriptionStatusEnum.ACTIVE,
         ),
@@ -314,11 +314,11 @@ def test_list_users_endpoint_returns_all_users(
                 "id": 456,
                 "plan_id": 2,
                 "plan_name": "Starter",
-                "started_at": (
+                "start_date": (
                     "2026-01-02T03:04:05Z"
                 ),
                     "expires_at": None,
-                "ended_at": None,
+                "end_date": None,
                 "cancelled_at": None,
                 "status_name": "Active",
             },
@@ -416,8 +416,8 @@ def make_subscription_response(
         id=subscription_id,
         plan_id=plan_id,
         plan_name=plan_name,
-        started_at=timestamp,
-        ended_at=None,
+        start_date=timestamp,
+        end_date=None,
         cancelled_at=None,
         status_name=status_name,
     )

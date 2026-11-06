@@ -45,9 +45,9 @@ class FetchedSubscriptionSummaryResponse(BaseModel):
     id: int
     plan_id: int
     plan_name: str
-    started_at: datetime
+    end_datestart_date: datetime
     expires_at: datetime | None = None
-    ended_at: datetime | None
+    end_date: datetime | None
     cancelled_at: datetime | None
     status_name: SubscriptionStatusEnum
 

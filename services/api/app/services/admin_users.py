@@ -193,7 +193,7 @@ def set_user_active_state(
             create_free_subscription(
                 db,
                 user_id=user.id,
-                started_at=changed_at
+                start_date=changed_at
             )
 
         db.commit()
@@ -276,7 +276,7 @@ def change_user_role(
             create_free_subscription(
                 db,
                 user_id=user.id,
-                started_at=changed_at
+                start_date=changed_at
             )
 
         db.commit()
@@ -322,8 +322,8 @@ def create_subscription(
         user_id=user.id,
         plan_id=plan.id,
         status_id=(SubscriptionStatusEnum.ACTIVE.database_id),
-        started_at=now or datetime.now(timezone.utc),
-        ended_at=None,
+        start_date=now or datetime.now(timezone.utc),
+        end_date=None,
         cancelled_at=None
     )
 
@@ -485,7 +485,7 @@ def _find_active_subscription(
                 Subscriptions.status_id == SubscriptionStatusEnum.ACTIVE.database_id
             )
             .order_by(
-                Subscriptions.started_at.desc(),
+                Subscriptions.start_date.desc(),
                 Subscriptions.id.desc()
             )
             .limit(2)
@@ -526,14 +526,14 @@ def _user_summary_statement(
             SubscriptionPlans.billing_interval.label("subscription_billing_interval"),
             SubscriptionPlans.interval_count.label("subscription_interval_count"),
             Subscriptions.status_id.label("subscription_status_id"),
-            Subscriptions.started_at.label("subscription_started_at"),
-            Subscriptions.ended_at.label("subscription_ended_at"),
+            Subscriptions.start_date.label("subscription_start_date"),
+            Subscriptions.end_date.label("subscription_end_date"),
             Subscriptions.cancelled_at.label("subscription_cancelled_at"),
             func.row_number()
             .over(
                 partition_by=Subscriptions.user_id,
                 order_by=(
-                    Subscriptions.started_at.desc(),
+                    Subscriptions.start_date.desc(),
                     Subscriptions.id.desc()
                 )
             )
@@ -566,8 +566,8 @@ def _user_summary_statement(
             active_subscriptions.c.subscription_billing_interval,
             active_subscriptions.c.subscription_interval_count,
             active_subscriptions.c.subscription_status_id,
-            active_subscriptions.c.subscription_started_at,
-            active_subscriptions.c.subscription_ended_at,
+            active_subscriptions.c.subscription_start_date,
+            active_subscriptions.c.subscription_end_date,
             active_subscriptions.c.subscription_cancelled_at
         )
         .outerjoin(
@@ -607,7 +607,7 @@ def _user_summary_from_row(row: Mapping[str, Any]) -> FetchedUserSummaryResponse
             ) from exc
 
         expires_at = calculate_subscription_expires_at(
-            row["subscription_started_at"],
+            row["subscription_start_date"],
             plan_name=row["subscription_plan_name"],
             billing_interval=row["subscription_billing_interval"],
             interval_count=row["subscription_interval_count"]
@@ -618,9 +618,9 @@ def _user_summary_from_row(row: Mapping[str, Any]) -> FetchedUserSummaryResponse
                 id=row["subscription_id"],
                 plan_id=row["subscription_plan_id"],
                 plan_name=row["subscription_plan_name"],
-                started_at=row["subscription_started_at"],
+                start_date=row["subscription_start_date"],
                 expires_at=expires_at,
-                ended_at=row["subscription_ended_at"],
+                end_date=row["subscription_end_date"],
                 cancelled_at=row["subscription_cancelled_at"],
                 status_name=subscription_status
             )

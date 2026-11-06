@@ -32,7 +32,7 @@ class SubscriptionConfigurationError(RuntimeError):
     pass
 
 def calculate_subscription_expires_at(
-        started_at: datetime,
+        start_date: datetime,
         *,
         plan_name: str,
         billing_interval: str,
@@ -41,8 +41,8 @@ def calculate_subscription_expires_at(
     if plan_name == FREE_PLAN_NAME:
         return None
 
-    if started_at.tzinfo is None or started_at.utcoffset() is None:
-        raise SubscriptionConfigurationError("Subscription started_at must be timezone-aware")
+    if start_date.tzinfo is None or start_date.utcoffset() is None:
+        raise SubscriptionConfigurationError("Subscription start_date must be timezone-aware")
 
     if billing_interval != "month":
         raise SubscriptionConfigurationError("Unsupported subscription billing interval: " + billing_interval)
@@ -50,13 +50,13 @@ def calculate_subscription_expires_at(
     if interval_count <= 0:
         raise SubscriptionConfigurationError("Subscription interval_count must be positive")
 
-    started_at_utc = started_at.astimezone(timezone.utc)
+    start_date_utc = start_date.astimezone(timezone.utc)
 
-    target_month_index = (started_at_utc.year * 12) + (started_at_utc.month - 1) + interval_count
+    target_month_index = (start_date_utc.year * 12) + (start_date_utc.month - 1) + interval_count
     target_year, zero_based_target_month = divmod(target_month_index, 12)
 
     target_month = zero_based_target_month + 1
-    target_day = min(started_at_utc.day, monthrange(target_year, target_month)[1])
+    target_day = min(start_date_utc.day, monthrange(target_year, target_month)[1])
 
     expires_at = datetime(
         target_year,
@@ -65,8 +65,8 @@ def calculate_subscription_expires_at(
         tzinfo=timezone.utc
     )
 
-    if expires_at <= started_at_utc:
-        raise SubscriptionConfigurationError("Calculated subscription expiry must follow started_at")
+    if expires_at <= start_date_utc:
+        raise SubscriptionConfigurationError("Calculated subscription expiry must follow start_date")
 
     return expires_at
 
@@ -85,7 +85,7 @@ def build_subscription_response(
         ) from exc
 
     expires_at = calculate_subscription_expires_at(
-        subscription.started_at,
+        subscription.start_date,
         plan_name=plan.name,
         billing_interval=plan.billing_interval,
         interval_count=plan.interval_count
@@ -95,9 +95,9 @@ def build_subscription_response(
         id=subscription.id,
         plan_id=subscription.plan_id,
         plan_name=plan.name,
-        started_at=subscription.started_at,
+        start_date=subscription.start_date,
         expires_at=expires_at,
-        ended_at=subscription.ended_at,
+        end_date=subscription.end_date,
         cancelled_at=subscription.cancelled_at,
         status_name=subscription_status
     )
@@ -169,7 +169,7 @@ def list_visible_subscription_history(
             )
         )
         .order_by(
-            Subscriptions.started_at.desc(),
+            Subscriptions.start_date.desc(),
             Subscriptions.id.desc()
         )
     ).all()
@@ -225,7 +225,7 @@ def change_subscription_plan(
             db,
             user_id=user.id,
             plan_id=new_plan.id,
-            started_at=changed_at
+            start_date=changed_at
         )
 
         response = build_subscription_response(replacement, new_plan)
@@ -298,7 +298,7 @@ def cancel_paid_subscription(
             db,
             user_id=user.id,
             plan_id=free_plan.id,
-            started_at=cancelled_at
+            start_date=cancelled_at
         )
 
         response = build_subscription_response(replacement, free_plan)
@@ -349,7 +349,7 @@ def reconcile_user_subscription(
             db,
             user_id=user.id,
             plan_id=free_plan.id,
-            started_at=reconciliation_time
+            start_date=reconciliation_time
         )
 
         return SubscriptionReconciliationResult(created_free=True)
@@ -365,7 +365,7 @@ def reconcile_user_subscription(
 
     while True:
         expires_at = calculate_subscription_expires_at(
-            current_subscription.started_at,
+            current_subscription.start_date,
             plan_name=current_plan.name,
             billing_interval=current_plan.billing_interval,
             interval_count=current_plan.interval_count
@@ -388,7 +388,7 @@ def reconcile_user_subscription(
             db,
             user_id=user.id,
             plan_id=current_plan.id,
-            started_at=expires_at
+            start_date=expires_at
         )
         renewed_periods += 1
 
@@ -398,7 +398,7 @@ def create_free_subscription(
         db: Session,
         *,
         user_id: int,
-        started_at: datetime | None = None
+        start_date: datetime | None = None
 ) -> Subscriptions:
     current = find_active_subscription_with_plan(
         db,
@@ -415,7 +415,7 @@ def create_free_subscription(
         db,
         user_id=user_id,
         plan_id=free_plan.id,
-        started_at=_utc_now(started_at)
+        start_date=_utc_now(start_date)
     )
 
 def lock_user_for_subscription_management(
@@ -458,7 +458,7 @@ def find_active_subscription_with_plan(
             Subscriptions.status_id == SubscriptionStatusEnum.ACTIVE.database_id
         )
         .order_by(
-            Subscriptions.started_at.desc(),
+            Subscriptions.start_date.desc(),
             Subscriptions.id.desc()
         )
         .limit(2)
@@ -491,7 +491,7 @@ def cancel_subscription_row(
 
     subscription.status_id = SubscriptionStatusEnum.CANCELLED.database_id
     subscription.cancelled_at = cancelled_at
-    subscription.ended_at = max(cancelled_at, subscription.started_at + timedelta(microseconds=1))
+    subscription.end_date = max(cancelled_at, subscription.start_date + timedelta(microseconds=1))
 
 def expire_subscription_row(
         subscription: Subscriptions,
@@ -500,11 +500,11 @@ def expire_subscription_row(
 ) -> None:
     expired_at = _utc_now(expired_at)
 
-    if expired_at <= subscription.started_at:
-        raise SubscriptionConfigurationError("Subscription expiry must follow started_at")
+    if expired_at <= subscription.start_date:
+        raise SubscriptionConfigurationError("Subscription expiry must follow start_date")
 
     subscription.status_id = SubscriptionStatusEnum.EXPIRED.database_id
-    subscription.ended_at = expired_at
+    subscription.end_date = expired_at
     subscription.cancelled_at = None
 
 def _create_subscription_row(
@@ -512,14 +512,14 @@ def _create_subscription_row(
         *,
         user_id: int,
         plan_id: int,
-        started_at: datetime
+        start_date: datetime
 ) -> Subscriptions:
     subscription = Subscriptions(
         user_id=user_id,
         plan_id=plan_id,
         status_id=SubscriptionStatusEnum.ACTIVE.database_id,
-        started_at=_utc_now(started_at),
-        ended_at=None,
+        start_date=_utc_now(start_date),
+        end_date=None,
         cancelled_at=None
     )
 
