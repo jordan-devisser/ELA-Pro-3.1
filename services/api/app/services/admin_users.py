@@ -15,6 +15,7 @@ from app.models.tables import (
     Users
 )
 from app.services.subscriptions import (
+    add_subscription_month,
     build_subscription_response,
     calculate_subscription_expires_at,
     cancel_paid_subscription,
@@ -318,12 +319,14 @@ def create_subscription(
     if existing_subscription is not None:
         raise _conflict("The user already has an active subscription")
 
+    start_date = now or datetime.now(timezone.utc)
+
     subscription = Subscriptions(
         user_id=user.id,
         plan_id=plan.id,
         status_id=(SubscriptionStatusEnum.ACTIVE.database_id),
-        start_date=now or datetime.now(timezone.utc),
-        end_date=None,
+        start_date=start_date,
+        end_date=add_subscription_month(start_date),
         cancelled_at=None
     )
 

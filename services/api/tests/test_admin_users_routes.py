@@ -265,7 +265,7 @@ def test_list_users_endpoint_returns_all_users(
             plan_id=2,
             plan_name="Starter",
             start_date=timestamp,
-            end_date=None,
+            end_date=datetime(2026, 2, 2, 3, 4, 5, tzinfo=timezone.utc),
             cancelled_at=None,
             status_name=SubscriptionStatusEnum.ACTIVE,
         ),
@@ -317,8 +317,8 @@ def test_list_users_endpoint_returns_all_users(
                 "start_date": (
                     "2026-01-02T03:04:05Z"
                 ),
-                    "expires_at": None,
-                "end_date": None,
+                "expires_at": None,
+                "end_date": "2026-02-02T03:04:05Z",
                 "cancelled_at": None,
                 "status_name": "Active",
             },
@@ -417,7 +417,7 @@ def make_subscription_response(
         plan_id=plan_id,
         plan_name=plan_name,
         start_date=timestamp,
-        end_date=None,
+        end_date=datetime(2026, 11, 28, 6, 0, tzinfo=timezone.utc),
         cancelled_at=None,
         status_name=status_name,
     )
@@ -610,12 +610,16 @@ def test_list_subscription_plans_endpoint_calls_service(
 ):
     plan = SubscriptionPlanResponse(
         id=2,
-        name="Starter",
+        name="Standard",
         price=Decimal("9.99"),
-        currency="AUD",
         billing_interval="month",
         interval_count=1,
-        submissions_per_period=30,
+        submissions_per_month=30,
+        reviews_per_month=0,
+        extra_review_price=Decimal("9.99"),
+        submission_history_limit=None,
+        submission_history_months=12,
+        detailed_feedback=True,
         is_active=True,
     )
     service = Mock(return_value=[plan])
@@ -633,12 +637,16 @@ def test_list_subscription_plans_endpoint_calls_service(
     assert response.json() == [
         {
             "id": 2,
-            "name": "Starter",
+            "name": "Standard",
             "price": "9.99",
-            "currency": "AUD",
             "billing_interval": "month",
             "interval_count": 1,
-            "submissions_per_period": 30,
+            "submissions_per_month": 30,
+            "reviews_per_month": 0,
+            "extra_review_price": "9.99",
+            "submission_history_limit": None,
+            "submission_history_months": 12,
+            "detailed_feedback": True,
             "is_active": True,
         }
     ]

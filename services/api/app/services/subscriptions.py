@@ -70,6 +70,19 @@ def calculate_subscription_expires_at(
 
     return expires_at
 
+def add_subscription_month(start_date: datetime) -> datetime:
+    # The same date and time one calendar month later, in UTC. A day the next month doesn't have is clamped to its
+    # last day (31 Jan -> 28 Feb).
+    if start_date.tzinfo is None or start_date.utcoffset() is None:
+        raise SubscriptionConfigurationError("Subscription start_date must be timezone-aware")
+
+    start_date_utc = start_date.astimezone(timezone.utc)
+    target_year, zero_based_target_month = divmod((start_date_utc.year * 12) + start_date_utc.month, 12)
+    target_month = zero_based_target_month + 1
+    target_day = min(start_date_utc.day, monthrange(target_year, target_month)[1])
+
+    return start_date_utc.replace(year=target_year, month=target_month, day=target_day)
+
 def build_subscription_response(
         subscription: Subscriptions,
         plan: SubscriptionPlans
@@ -514,12 +527,14 @@ def _create_subscription_row(
         plan_id: int,
         start_date: datetime
 ) -> Subscriptions:
+    start_date = _utc_now(start_date)
+    
     subscription = Subscriptions(
         user_id=user_id,
         plan_id=plan_id,
         status_id=SubscriptionStatusEnum.ACTIVE.database_id,
-        start_date=_utc_now(start_date),
-        end_date=None,
+        start_date=start_date,
+        end_date=add_subscription_month(start_date),
         cancelled_at=None
     )
 

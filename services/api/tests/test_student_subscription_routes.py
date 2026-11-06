@@ -37,7 +37,7 @@ def make_subscription_response(
         plan_name=plan_name,
         start_date=NOW,
         expires_at=expires_at,
-        end_date=None,
+        end_date=EXPIRES,
         cancelled_at=None,
         status_name=SubscriptionStatusEnum.ACTIVE,
     )

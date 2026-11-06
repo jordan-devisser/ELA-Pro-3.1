@@ -49,7 +49,7 @@ def make_subscription(
     plan_id=2,
     status_value=SubscriptionStatusEnum.ACTIVE,
     start_date=datetime(2026, 1, 6, 15, 45, tzinfo=timezone.utc),
-    end_date=None,
+    end_date=datetime(2026, 2, 6, 15, 45, tzinfo=timezone.utc),
     cancelled_at=None,
 ):
     return NS(
@@ -121,6 +121,41 @@ def test_calculate_subscription_expiry_uses_calendar_months(
         interval_count=interval_count,
     ) == expected
 
+@pytest.mark.parametrize(
+    ("start_date", "expected"),
+    [
+        (datetime(2026, 5, 5, 9, 30, tzinfo=timezone.utc), datetime(2026, 6, 5, 9, 30, tzinfo=timezone.utc)),
+        (datetime(2027, 1, 31, 9, 0, tzinfo=timezone.utc), datetime(2027, 2, 28, 9, 0, tzinfo=timezone.utc)),
+        (datetime(2028, 1, 31, 9, 0, tzinfo=timezone.utc), datetime(2028, 2, 29, 9, 0, tzinfo=timezone.utc)),
+        (datetime(2026, 12, 15, 23, 59, tzinfo=timezone.utc), datetime(2027, 1, 15, 23, 59, tzinfo=timezone.utc)),
+        (
+            datetime(2026, 2, 6, 10, 0, tzinfo=timezone(timedelta(hours=10))),
+            datetime(2026, 3, 6, 0, 0, tzinfo=timezone.utc),
+        ),
+    ],
+)
+def test_add_subscription_month_keeps_time_of_day_and_clamps_short_months(start_date, expected):
+    assert svc.add_subscription_month(start_date) == expected
+
+
+def test_add_subscription_month_rejects_naive_datetime():
+    with pytest.raises(svc.SubscriptionConfigurationError):
+        svc.add_subscription_month(datetime(2026, 5, 5, 9, 30))
+
+
+def test_create_subscription_row_ends_one_subscription_month_later():
+    db = MagicMock()
+
+    row = svc._create_subscription_row(
+        db,
+        user_id=42,
+        plan_id=2,
+        start_date=datetime(2027, 1, 31, 9, 0, tzinfo=timezone.utc),
+    )
+
+    assert row.start_date == datetime(2027, 1, 31, 9, 0, tzinfo=timezone.utc)
+    assert row.end_date == datetime(2027, 2, 28, 9, 0, tzinfo=timezone.utc)
+    db.add.assert_called_once_with(row)
 
 def test_calculate_subscription_expiry_returns_none_for_free():
     assert svc.calculate_subscription_expires_at(
@@ -613,6 +648,7 @@ def test_reconcile_preserves_every_missed_period(monkeypatch):
             user_id=user_id,
             plan_id=plan_id,
             start_date=start_date,
+            end_date=svc.add_subscription_month(start_date),
         )
         created.append(row)
         return row
@@ -645,7 +681,7 @@ def test_reconcile_preserves_every_missed_period(monkeypatch):
     assert created[0].status_id == SubscriptionStatusEnum.EXPIRED.database_id
     assert created[1].status_id == SubscriptionStatusEnum.EXPIRED.database_id
     assert created[2].status_id == SubscriptionStatusEnum.ACTIVE.database_id
-    assert created[2].end_date is None
+    assert created[2].end_date == datetime(2026, 5, 28, tzinfo=timezone.utc)
 
 
 def test_reconcile_leaves_current_free_and_not_yet_due_paid_unchanged(monkeypatch):

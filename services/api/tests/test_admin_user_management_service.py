@@ -21,6 +21,7 @@ from app.schemas.me import (
 
 NOW = datetime(2026, 10, 28, 6, 0, tzinfo=timezone.utc)
 STARTED = NOW - timedelta(days=10)
+ENDS = datetime(2026, 11, 18, 6, 0, tzinfo=timezone.utc)  # one subscription month after STARTED
 
 
 def integrity_error(constraint_name=None):
@@ -64,7 +65,7 @@ def make_subscription(
         plan_id=plan_id,
         status_id=subscription_status.database_id,
         start_date=start_date,
-        end_date=None,
+        end_date=ENDS,
         cancelled_at=None,
     )
 
@@ -108,7 +109,7 @@ def make_subscription_response(
         plan_name=plan_name,
         start_date=STARTED,
         expires_at=expires_at,
-        end_date=None,
+        end_date=ENDS,
         cancelled_at=None,
         status_name=subscription_status,
     )
@@ -139,7 +140,7 @@ def make_summary_row(
         "subscription_interval_count": 1,
         "subscription_status_id": subscription_status_id,
         "subscription_start_date": STARTED,
-        "subscription_end_date": None,
+        "subscription_end_date": ENDS,
         "subscription_cancelled_at": None,
     }
 
@@ -564,7 +565,7 @@ def test_create_subscription_writes_active_subscription(monkeypatch):
         SubscriptionStatusEnum.ACTIVE.database_id
     )
     assert subscription.start_date == NOW
-    assert subscription.end_date is None
+    assert subscription.end_date == datetime(2026, 11, 28, 6, 0, tzinfo=timezone.utc)
     assert subscription.cancelled_at is None
     assert_audit_actor(db, 99)
     db.commit.assert_called_once_with()
