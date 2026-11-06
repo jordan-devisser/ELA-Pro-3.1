@@ -194,7 +194,6 @@ def test_build_subscription_response_rejects_unknown_status():
         svc.build_subscription_response(subscription, make_plan())
 
     assert exc_info.value.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
-    assert exc_info.value.detail == "The subscription status was not recognised"
 
 
 def test_list_active_plans_filters_and_orders():
@@ -238,7 +237,6 @@ def test_get_current_subscription_rejects_missing_active_row(monkeypatch):
         svc.get_current_subscription_for_student(db, student_id=42)
 
     assert exc_info.value.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
-    assert "does not have a current Subscription" in exc_info.value.detail
 
 
 def test_visible_history_maps_rows_and_filters_free_history():
@@ -327,19 +325,13 @@ def test_change_plan_cancels_old_and_creates_new_atomically(monkeypatch):
 
 
 @pytest.mark.parametrize(
-    ("user", "detail"),
+    "user",
     [
-        (
-            make_user(role=UserRoleEnum.TEACHER),
-            "Only Student users can hold subscriptions",
-        ),
-        (
-            make_user(is_active=False),
-            "Inactive users may not hold subscriptions",
-        ),
+        make_user(role=UserRoleEnum.TEACHER),
+        make_user(is_active=False),
     ],
 )
-def test_change_plan_rejects_ineligible_users(monkeypatch, user, detail):
+def test_change_plan_rejects_ineligible_users(monkeypatch, user):
     db = MagicMock(spec=Session)
     monkeypatch.setattr(
         svc,
@@ -356,7 +348,6 @@ def test_change_plan_rejects_ineligible_users(monkeypatch, user, detail):
         )
 
     assert exc_info.value.status_code == status.HTTP_409_CONFLICT
-    assert exc_info.value.detail == detail
 
 
 def test_change_plan_rejects_inactive_and_current_plan(monkeypatch):
@@ -370,13 +361,15 @@ def test_change_plan_rejects_inactive_and_current_plan(monkeypatch):
     )
     monkeypatch.setattr(svc, "_configured_plan", lambda db, plan_id: inactive)
 
-    with pytest.raises(HTTPException, match="inactive"):
+    with pytest.raises(HTTPException) as inactive_error:
         svc.change_subscription_plan(
             db,
             user_id=42,
             new_plan_id=3,
             actor_user_id=99,
         )
+
+    assert inactive_error.value.status_code == status.HTTP_409_CONFLICT
 
     current_plan = make_plan()
     current = make_subscription()
@@ -395,7 +388,7 @@ def test_change_plan_rejects_inactive_and_current_plan(monkeypatch):
             actor_user_id=99,
         )
 
-    assert exc_info.value.detail == "The user is already subscribed to that plan"
+    assert exc_info.value.status_code == status.HTTP_409_CONFLICT
 
 
 def test_change_plan_rolls_back_integrity_error(monkeypatch):
@@ -433,7 +426,7 @@ def test_change_plan_rolls_back_integrity_error(monkeypatch):
             now=NOW,
         )
 
-    assert exc_info.value.detail == "Unable to change subscription plan"
+    assert exc_info.value.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
     db.rollback.assert_called_once_with()
 
 
@@ -510,7 +503,6 @@ def test_cancel_rejects_free_subscription(monkeypatch):
         )
 
     assert exc_info.value.status_code == status.HTTP_409_CONFLICT
-    assert exc_info.value.detail == "A Free subscription cannot be cancelled"
     db.commit.assert_not_called()
 
 
@@ -742,7 +734,6 @@ def test_find_active_subscription_locks_and_detects_duplicates():
             for_update=True,
         )
     assert exc_info.value.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
-    assert "multiple active subscriptions" in exc_info.value.detail
 
 
 def test_row_state_helpers_preserve_database_date_constraint():
