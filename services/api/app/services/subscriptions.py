@@ -78,9 +78,10 @@ def build_subscription_response(
         subscription_status = SubscriptionStatusEnum.from_database_id(subscription.status_id)
 
     except ValueError as exc:
+        # Internal Detail: Found unrecognised subscription status.
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="The subscription status was not recognised"
+            detail="Unable to load your subscription. Please contact an administrator. (9d99d5)"
         ) from exc
 
     expires_at = calculate_subscription_expires_at(
@@ -127,9 +128,10 @@ def get_current_subscription_for_student(
     )
 
     if current is None:
+        # Internal Detail: Active Student does not have a current Subscription.
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="The active Student does not have a current Subscription"
+            detail="Unable to load your subscription. Please contact support. (a034b3)"
         )
 
     subscription, plan = current
@@ -198,9 +200,10 @@ def change_subscription_plan(
     current = find_active_subscription_with_plan(db, user_id=user.id, for_update=True)
 
     if current is None:
+        # Internal Detail: Active Student does not have a current Subscription.
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="The active Student does not have a current Subscription"
+            detail="Unable to change your subscription plan. Please contact an administrator. (21a940)"
         )
 
     current_subscription, _current_plan = current
@@ -252,9 +255,10 @@ def cancel_paid_subscription(
     current = find_active_subscription_with_plan(db, user_id=user.id, for_update=True)
 
     if current is None:
+        # Internal Detail: Active Student does not have a current Subscription.
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="The active Student does not have a current subscription"
+            detail="Unable to cancel your subscription. Please contact an administrator. (993751)"
         )
 
     current_subscription, current_plan = current
@@ -426,9 +430,10 @@ def lock_user_for_subscription_management(
     )
 
     if user is None:
+        # Internal Detail: User not found for a given user ID.
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="User not found with id: " + str(user_id)
+            detail="User not found."
         )
 
     return user
@@ -465,9 +470,10 @@ def find_active_subscription_with_plan(
     rows = db.execute(statement).all()
 
     if len(rows) > 1:
+        # Internal Detail: User has multiple active Subscriptions. Requires manual repair.
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="The user has multiple active subscriptions. Requires manual repair"
+            detail="Unable to load this subscription. Please contact an administrator. (bae8f0)"
         )
 
     if not rows:
@@ -532,9 +538,10 @@ def _configured_plan(
     )
 
     if plan is None:
+        # Internal Detail: Subscription plan not found for a given plan ID
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Subscription plan not found with ID: " + str(plan_id)
+            detail="Subscription plan not found."
         )
 
     return plan
@@ -547,15 +554,17 @@ def _configured_free_plan(
     )
 
     if free_plan is None:
+        # Internal Detail: Free subscription plan has not been configured.
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="The Free subscription plan is not configured"
+            detail="Subscription changes are temporarily unavailable. Please try again later. (0cccde)"
         )
 
     if not free_plan.is_active:
+        # Internal Detail: Free subscription plan is inactive.
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="The Free subscription plan is inactive"
+            detail="Subscription changes are temporarily unavailable. Please try again later. (d549b6)"
         )
 
     return free_plan
@@ -574,15 +583,17 @@ def _validate_supported_plan(
         return
 
     if plan.billing_interval != "month":
+        # Internal Detail: Selected plan uses an unsupported billing interval.
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="The selected subscription plan uses an unsupported billing interval"
+            detail="This subscription plan is temporarily unavailable. Please select another plan. (40c082)"
         )
 
     if plan.interval_count <= 0:
+        # Internal Detail: Selected plan has an invalid interval count.
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="The selected subscription plan has an invalid interval count"
+            detail="This subscription plan is temporarily unavailable. Please select another plan. (e09ea1)"
         )
 
 def _set_audit_actor(

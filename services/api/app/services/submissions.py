@@ -229,7 +229,8 @@ def _select_random_active_task(db: Session, task_type_id: int) -> Tasks:
         .limit(1)
     )
     if task is None:
-        raise SubmissionPreparationUnavailableError("No active Task was found for task_type_id: " + str(task_type_id))
+        # Internal Detail: No active Task was found for the given task_type_id
+        raise SubmissionPreparationUnavailableError("Unable to start an exam right now. Please try again later. (8c120a)")
     return task
 
 def _total_duration_seconds(task_1: Tasks, task_2: Tasks) -> int:
@@ -292,7 +293,8 @@ def get_current_submission_for_student(
     ).all()
 
     if len(rows) != 2:
-        raise SubmissionPreparationUnavailableError("Open submission does not have exactly two task drafts")
+        # Internal Detail: Open submission does not have exactly two task drafts.
+        raise SubmissionPreparationUnavailableError("Unable to load your current exam. Please try again, or contact an administrator. (526bf7)")
 
     draft_1, task_1 = rows[0]
     draft_2, task_2 = rows[1]
@@ -369,7 +371,8 @@ def autosave_submission_draft_for_student(
     ).all()
 
     if len(rows) != 2:
-        raise SubmissionPreparationUnavailableError("Submission does not contain exactly two task drafts")
+        # Internal Detail: Submission does not contain exactly two task drafts.
+        raise SubmissionPreparationUnavailableError("Unable to save your draft. Contact your administrator if the problem persists. (cdccd8)")
 
     draft = next(
         (draft for draft, _task in rows if draft.task_id == task_id),
@@ -482,7 +485,8 @@ def _finalize_submission(
     ).all()
 
     if len(rows) != 2:
-        raise SubmissionFinalizationUnavailableError("Submission does not contain exactly two drafts")
+        # Internal Detail: Submission does not contain exactly two drafts.
+        raise SubmissionFinalizationUnavailableError("Unable to submit your exam. Please try again, or contact your administrator. (16e372)")
 
     task_1 = rows[0][1]
     task_2 = rows[1][1]
@@ -501,7 +505,8 @@ def _finalize_submission(
         submitted_task_ids = set(final_drafts_by_task_id)
 
         if submitted_task_ids != actual_task_ids:
-            raise SubmissionFinalizationUnavailableError("Submitted final drafts do not match this exam's tasks")
+            # Internal Detail: Submitted final drafts do not match this exam's tasks.
+            raise SubmissionFinalizationUnavailableError("The submitted tasks do not match this exam. Refresh the page and try again. (b80991)")
 
         for draft, _task in rows:
             draft_text = final_drafts_by_task_id[draft.task_id]

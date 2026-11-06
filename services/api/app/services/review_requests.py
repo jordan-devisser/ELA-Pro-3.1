@@ -115,8 +115,8 @@ def request_review_for_student(
         .limit(1)
     )
     if teacher_id is None:
-        # TODO: Log this, students cannot request reviews until a teacher account exists
-        raise ReviewRequestUnavailableError("No active teacher is available to review this exam")
+        # Internal Detail: Requested a review while no Teacher account exists
+        raise ReviewRequestUnavailableError("Teacher review is temporarily unavailable. Please try again later. (7c6399)")
 
     requested_at = now or datetime.now(timezone.utc)
 
@@ -215,7 +215,8 @@ def _load_responses(db: Session, submission_id: int) -> tuple[SubmissionResponse
     by_task_number = {response.task.task_type.task_number: response for response in responses}
 
     if len(responses) != 2 or set(by_task_number) != {1, 2}:
-        raise ReviewRequestUnavailableError("Submission does not have exactly one response for each task")
+        # Internal Detail: Submission does not have exactly one response for each Task.
+        raise ReviewRequestUnavailableError("Teacher review is temporarily unavailable. Please try again later, or contact your administrator. (f3b9c5)")
 
     return by_task_number[1], by_task_number[2]
 

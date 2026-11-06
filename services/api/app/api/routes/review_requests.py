@@ -67,11 +67,11 @@ def request_review(
         ) from exc
 
     except ReviewRequestUnavailableError as exc:
-        # TODO: Log this error, either no teachers exist or the exam's responses are not in the expected shape
+        # Internal Detail: No teachers exist, or exam responses are not in the expected shape
         db.rollback()
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=str(exc)
+            detail="Teacher review is temporarily unavailable. Please try again later. (1b4083)"
         ) from exc
 
     except Exception:
