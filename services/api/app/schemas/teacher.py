@@ -8,6 +8,9 @@ Viewing exams
 - TeacherSubmissionDetailResponse is one exam with its full feedback (GET /teacher/submissions/{submission_id}). It is the same
   as the Student's feedback screen, plus who the Student is, and a review request that also says which teacher has each task.
 
+- TeacherListItemResponse is one active teacher (GET /teacher/teachers), with how many exams are waiting in their queue, for
+  choosing who to reassign a request to.
+
 Review requests
 - TeacherReviewRequestResponse is one exam's review request (GET /teacher/review-requests). Like the Student's version, its
   status is 'pending' until both tasks have been reviewed, then 'completed'. assigned_to is the teacher who has the pending
@@ -51,6 +54,15 @@ class UserSummaryResponse(TeacherResponseModel):
     first_name: str
     last_name: str
     email: str
+
+# TEACHERS
+
+class TeacherListItemResponse(TeacherResponseModel):
+    user_id: int
+    first_name: str
+    last_name: str
+    email: str
+    pending_review_requests: int
 
 # REVIEW REQUESTS
 

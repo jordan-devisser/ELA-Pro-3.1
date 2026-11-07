@@ -11,6 +11,9 @@ list_review_requests_for_teacher() returns review requests, one per exam, filter
 - 'completed' means both tasks have been reviewed. These come newest first.
 - None means both. Cancelled requests are never returned.
 
+list_teachers() returns every active teacher, with how many exams are waiting in their queue, so the frontend can offer a
+list to reassign requests to.
+
 get_review_request_for_teacher() returns one exam's active request, or None, for the teacher's exam screen.
 get_review_request_statuses() returns the request status of each exam that has one, for the teacher's exam list.
 
@@ -96,6 +99,14 @@ class TeacherReviewQuotesNotFoundError(Exception):
 # INTERNAL DATA CLASSES
 
 @dataclass(frozen=True)
+class TeacherSummary:
+    user_id: int
+    first_name: str
+    last_name: str
+    email: str
+    pending_review_requests: int
+
+@dataclass(frozen=True)
 class UserSummary:
     user_id: int
     first_name: str
@@ -155,6 +166,40 @@ def list_review_requests_for_teacher(
         if summary is not None:
             summaries.append(summary)
     return summaries
+
+def list_teachers(db: Session) -> list[TeacherSummary]:
+    # Exams with at least one task still pending in each teacher's queue
+    pending = (
+        select(
+            ReviewRequests.assigned_to.label("teacher_id"),
+            func.count(SubmissionResponses.submission_id.distinct()).label("pending_count")
+        )
+        .join(SubmissionResponses, ReviewRequests.response_id == SubmissionResponses.id)
+        .where(ReviewRequests.status == PENDING)
+        .group_by(ReviewRequests.assigned_to)
+        .subquery()
+    )
+
+    rows = db.execute(
+        select(Users, func.coalesce(pending.c.pending_count, 0))
+        .outerjoin(pending, pending.c.teacher_id == Users.id)
+        .where(
+            Users.role_id == UserRoleEnum.TEACHER.database_id,
+            Users.is_active.is_(True)
+        )
+        .order_by(Users.first_name, Users.last_name, Users.id)
+    ).all()
+
+    return [
+        TeacherSummary(
+            user_id=user.id,
+            first_name=user.first_name,
+            last_name=user.last_name,
+            email=user.email,
+            pending_review_requests=pending_count
+        )
+        for user, pending_count in rows
+    ]
 
 def get_review_request_for_teacher(db: Session, *, submission_id: int) -> TeacherReviewRequestSummary | None:
     rows = _load_request_rows(db, [submission_id]).get(submission_id, [])

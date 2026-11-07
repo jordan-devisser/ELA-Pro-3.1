@@ -9,6 +9,7 @@ from app.schemas.me import UserRoleEnum
 from app.schemas.review_requests import ReviewRequestStatus
 from app.schemas.teacher import (
     ReviewRequestReassignRequest,
+    TeacherListItemResponse,
     TeacherReviewRequestResponse,
     TeacherReviewSubmitRequest,
     TeacherReviewSubmitResponse,
@@ -23,6 +24,7 @@ from app.services.submission_results import (
     list_submission_summaries_for_teacher
 )
 from app.services.teacher_reviews import (
+    list_teachers,
     ReviewRequestAlreadyCompletedError,
     ReviewRequestInvalidTeacherError,
     TeacherReviewAlreadyCompletedError,
@@ -83,6 +85,15 @@ def get_submission(
         ) from exc
 
     return TeacherSubmissionDetailResponse.model_validate(detail)
+
+# TEACHERS
+
+@router.get("/teachers", response_model=list[TeacherListItemResponse])
+def get_teachers(
+    current: AuthenticatedUser = Depends(require_role(UserRoleEnum.TEACHER)),
+    db: Session = Depends(get_db)
+) -> list[TeacherListItemResponse]:
+    return [TeacherListItemResponse.model_validate(teacher) for teacher in list_teachers(db)]
 
 # REVIEW REQUESTS
 
