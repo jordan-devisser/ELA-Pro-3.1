@@ -211,7 +211,7 @@ def _sync_user_from_entra_claims(db: Session, claims: dict[str, Any]) -> Users:
     create_free_subscription(
         db,
         user_id=user.id,
-        started_at=datetime.now(timezone.utc)
+        start_date=datetime.now(timezone.utc)
     )
 
     db.commit()

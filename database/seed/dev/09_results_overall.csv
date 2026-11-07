@@ -1,116 +1,988 @@
 id,response_id,revision,grader_type,graded_by,overall_band,feedback_summary,graded_at
-1,1,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-15 06:19:33+00
-2,2,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-15 06:19:07+00
-3,3,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-18 07:28:21+00
-4,3,2,human,4,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-19 07:28:21+00
-5,4,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-08 04:59:55+00
-6,5,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-08 04:59:35+00
-7,6,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-05 08:31:48+00
-8,6,2,human,3,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-06 08:31:48+00
-9,7,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-05 08:31:02+00
-10,7,2,human,2,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-06 08:31:02+00
-11,8,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-22 08:25:35+00
-12,9,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-08-05 05:16:28+00
-13,9,2,human,3,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-08-06 05:16:28+00
-14,10,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-08-05 05:16:32+00
-15,10,2,human,3,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-08-07 05:16:32+00
-16,11,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-04 06:38:37+00
-17,12,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-08-23 04:00:58+00
-18,13,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-08-23 04:00:54+00
-19,14,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-08-05 09:22:34+00
-20,15,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-05 09:21:53+00
-21,16,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-06 03:50:43+00
-22,16,2,human,4,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-07 03:50:43+00
-23,17,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-07 05:33:44+00
-24,18,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-07 05:34:24+00
-25,19,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-08 07:21:49+00
-26,19,2,human,4,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-10 07:21:49+00
-27,20,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-08-08 07:21:20+00
-28,20,2,human,3,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-08-10 07:21:20+00
-29,21,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-08-10 04:12:34+00
-30,22,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-10 04:12:32+00
-31,23,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-07-24 09:53:59+00
-32,24,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-06-02 06:50:04+00
-33,25,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-06-02 06:50:38+00
-34,26,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-05 10:31:08+00
-35,27,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-18 07:15:12+00
-36,28,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-06-17 05:03:33+00
-37,29,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-06-17 05:03:12+00
-38,31,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-01 05:45:44+00
-39,31,2,human,3,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-02 05:45:44+00
-40,32,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-07-10 06:08:34+00
-41,33,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-07-10 06:08:46+00
-42,35,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-06 07:35:57+00
-43,36,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-06 02:06:39+00
-44,37,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-08-06 02:06:05+00
-45,38,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-08-17 05:49:55+00
-46,39,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-08-31 09:39:08+00
-47,40,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-08-25 05:47:33+00
-48,41,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-25 05:47:36+00
-49,42,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-14 09:36:09+00
-50,43,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-14 09:36:01+00
-51,46,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-27 10:00:18+00
-52,47,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-13 10:19:08+00
-53,48,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-13 10:18:29+00
-54,49,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-08-13 02:06:47+00
-55,50,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-13 02:06:42+00
-56,51,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-01 09:29:58+00
-57,51,2,human,4,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-03 09:29:58+00
-58,52,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-06-07 10:18:02+00
-59,53,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-06-07 10:17:41+00
-60,54,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-07-21 10:50:56+00
-61,55,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-07-21 10:51:03+00
-62,58,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-08-09 10:30:56+00
-63,58,2,human,4,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-08-10 10:30:56+00
-64,59,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-09 10:30:32+00
-65,59,2,human,4,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-11 10:30:32+00
-66,60,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-07 11:16:14+00
-67,60,2,human,2,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-09 11:16:14+00
-68,61,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-07 11:16:46+00
-69,61,2,human,2,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-09 11:16:46+00
-70,62,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-16 11:23:02+00
-71,63,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-16 11:23:03+00
-72,64,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-07-03 08:40:25+00
-73,65,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-07-03 08:41:19+00
-74,66,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-08-03 09:12:18+00
-75,67,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-03 09:12:11+00
-76,68,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-07-22 11:33:25+00
-77,69,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-07-22 11:33:33+00
-78,70,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-15 08:39:30+00
-79,71,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-08-01 03:47:11+00
-80,71,2,human,2,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-08-02 03:47:11+00
-81,72,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-01 03:47:12+00
-82,72,2,human,3,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-03 03:47:12+00
-83,75,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-16 09:35:30+00
-84,76,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-07 06:45:34+00
-85,77,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-07-29 06:46:09+00
-86,78,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-07-29 06:45:43+00
-87,79,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-24 07:33:14+00
-88,80,1,ai,,4.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-12 01:47:41+00
-89,81,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-15 03:03:51+00
-90,83,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-07-28 07:31:40+00
-91,84,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-07-28 07:31:55+00
-92,85,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-08-02 02:12:29+00
-93,86,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-08-02 02:12:36+00
-94,87,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-18 07:28:28+00
-95,88,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-22 08:26:06+00
-96,89,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-04 06:38:49+00
-97,90,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-06 03:50:57+00
-98,91,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-07-24 09:54:15+00
-99,92,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-05 10:31:20+00
-100,93,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-18 07:15:17+00
-101,94,1,ai,,4.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-08-30 08:23:31+00
-102,95,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-01 05:46:12+00
-103,96,1,ai,,7.5,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-24 10:19:48+00
-104,97,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-06 07:36:03+00
-105,98,1,ai,,4.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-08-17 05:50:09+00
-106,99,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-08-31 09:39:43+00
-107,100,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-08-27 10:00:46+00
-108,101,1,ai,,7.5,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-01 09:30:36+00
-109,102,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-15 08:39:57+00
-110,103,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-16 09:36:05+00
-111,104,1,ai,,7.5,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-08-07 06:45:58+00
-112,105,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-24 07:33:48+00
-113,106,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-12 01:48:13+00
-114,107,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-15 03:04:23+00
-115,108,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-12 09:19:36+00
+1,1,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-03-30 17:09:05+00
+2,2,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-03-30 17:08:56+00
+3,3,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-04-14 08:33:44+00
+4,4,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-04-14 08:33:41+00
+5,5,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-04-16 21:05:59+00
+6,6,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-04-16 21:05:32+00
+7,7,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-04-23 14:14:29+00
+8,8,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-04-23 14:14:00+00
+9,9,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-05-14 04:21:49+00
+10,10,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-05-14 04:22:30+00
+11,11,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-05-14 10:10:09+00
+12,12,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-05-14 10:10:27+00
+13,13,1,ai,,7.5,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-05-16 06:05:40+00
+14,14,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-05-16 06:05:11+00
+15,15,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-05-17 11:49:42+00
+16,16,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-05-17 11:50:19+00
+17,17,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-05-17 16:52:32+00
+18,18,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-05-17 16:52:20+00
+19,19,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-05-19 02:27:32+00
+20,20,1,ai,,4.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-05-19 02:27:38+00
+21,21,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-05-22 03:00:40+00
+22,22,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-05-22 02:59:28+00
+23,23,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-05-23 03:36:07+00
+24,24,1,ai,,4.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-05-23 03:36:51+00
+25,25,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-05-23 14:53:53+00
+26,26,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-05-23 14:54:26+00
+27,27,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-05-25 18:57:26+00
+28,28,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-05-25 18:57:14+00
+29,29,1,ai,,7.5,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-05-27 21:50:51+00
+30,30,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-05-27 21:50:33+00
+31,31,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-05-31 00:27:12+00
+32,32,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-05-31 00:26:58+00
+33,33,1,ai,,7.5,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-05-31 12:44:15+00
+34,34,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-05-31 12:44:17+00
+35,35,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-06-01 22:22:40+00
+36,36,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-06-01 22:22:58+00
+37,37,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-06-02 14:37:01+00
+38,38,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-06-02 14:37:44+00
+39,39,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-06-03 07:24:38+00
+40,40,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-06-03 07:25:44+00
+41,41,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-06-04 04:27:17+00
+42,42,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-06-04 04:26:19+00
+43,43,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-06-04 14:38:28+00
+44,44,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-06-04 14:38:41+00
+45,45,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-06-05 04:53:28+00
+46,46,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-06-05 04:54:13+00
+47,47,1,ai,,7.5,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-06-07 16:01:17+00
+48,48,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-06-07 16:01:23+00
+49,49,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-06-09 03:14:30+00
+50,50,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-06-09 03:14:39+00
+51,51,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-06-09 13:10:11+00
+52,52,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-06-09 13:09:41+00
+53,53,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-06-13 00:49:54+00
+54,54,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-06-13 00:49:31+00
+55,55,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-06-14 08:29:33+00
+56,56,1,ai,,4.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-06-14 08:30:16+00
+57,57,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-06-14 10:40:55+00
+58,58,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-06-14 10:40:48+00
+59,59,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-06-15 04:16:03+00
+60,60,1,ai,,4.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-06-15 04:15:52+00
+61,61,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-06-17 05:08:55+00
+62,62,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-06-17 05:08:17+00
+63,63,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-06-17 11:42:53+00
+64,64,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-06-17 11:42:58+00
+65,65,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-06-17 12:27:05+00
+66,66,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-06-17 12:27:04+00
+67,67,1,ai,,7.5,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-06-18 17:31:55+00
+68,68,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-06-18 17:32:10+00
+69,69,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-06-19 07:26:16+00
+70,70,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-06-19 07:26:19+00
+71,71,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-06-19 11:22:24+00
+72,72,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-06-19 11:21:51+00
+73,73,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-06-19 16:47:03+00
+74,74,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-06-19 16:46:35+00
+75,75,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-06-22 06:02:21+00
+76,76,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-06-22 06:03:10+00
+77,77,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-06-24 10:35:01+00
+78,78,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-06-24 10:34:01+00
+79,79,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-06-24 17:04:30+00
+80,80,1,ai,,4.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-06-24 17:04:54+00
+81,81,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-06-26 02:50:50+00
+82,82,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-06-26 02:49:45+00
+83,83,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-06-26 05:14:44+00
+84,84,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-06-26 05:14:41+00
+85,85,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-06-27 05:35:11+00
+86,86,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-06-27 05:36:01+00
+87,87,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-06-28 05:57:45+00
+88,88,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-06-28 05:57:04+00
+89,89,1,ai,,4.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-06-30 00:13:17+00
+90,90,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-06-30 00:12:55+00
+91,91,1,ai,,7.5,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-06-30 03:07:58+00
+92,92,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-06-30 03:08:12+00
+93,93,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-06-30 13:57:13+00
+94,94,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-06-30 13:57:05+00
+95,95,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-06-30 18:17:28+00
+96,96,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-06-30 18:17:07+00
+97,97,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-07-02 04:48:38+00
+98,98,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-07-02 04:48:01+00
+99,99,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-07-02 12:30:42+00
+100,100,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-07-02 12:30:46+00
+101,101,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-07-02 23:32:57+00
+102,102,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-07-02 23:32:37+00
+103,103,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-07-03 05:20:11+00
+104,104,1,ai,,4.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-07-03 05:20:36+00
+105,105,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-07-04 14:24:35+00
+106,106,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-07-04 14:23:36+00
+107,107,1,ai,,7.5,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-07-06 09:57:28+00
+108,108,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-07-06 09:56:50+00
+109,109,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-07-06 14:49:15+00
+110,110,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-07-06 14:50:30+00
+111,111,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-07-07 00:05:50+00
+112,112,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-07-07 00:04:46+00
+113,113,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-07-07 07:54:33+00
+114,114,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-07-07 07:54:09+00
+115,115,1,ai,,7.5,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-07-07 18:17:45+00
+116,116,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-07-07 18:17:32+00
+117,117,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-07-08 05:56:00+00
+118,118,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-07-08 05:55:20+00
+119,119,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-07-08 10:13:24+00
+120,120,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-07-08 10:12:14+00
+121,121,1,ai,,7.5,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-07-08 12:20:28+00
+122,122,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-07-08 12:21:02+00
+123,123,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-07-08 16:50:02+00
+124,124,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-07-08 16:50:10+00
+125,125,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-07-09 12:50:42+00
+126,126,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-07-09 12:50:05+00
+127,127,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-07-10 09:42:24+00
+128,128,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-07-10 09:42:24+00
+129,129,1,ai,,4.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-07-11 22:28:20+00
+130,130,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-07-11 22:28:46+00
+131,131,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-07-12 06:44:22+00
+132,132,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-07-12 06:44:11+00
+133,133,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-07-13 03:41:18+00
+134,134,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-07-13 03:41:58+00
+135,135,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-07-14 00:23:19+00
+136,136,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-07-14 00:24:03+00
+137,137,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-07-14 10:22:27+00
+138,138,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-07-14 10:22:38+00
+139,139,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-07-15 00:00:03+00
+140,140,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-07-15 00:00:14+00
+141,141,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-07-15 05:00:47+00
+142,142,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-07-15 05:01:17+00
+143,143,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-07-15 11:35:35+00
+144,144,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-07-15 11:36:13+00
+145,145,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-07-15 18:42:29+00
+146,146,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-07-15 18:42:42+00
+147,147,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-07-17 16:23:42+00
+148,148,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-07-17 16:23:37+00
+149,149,1,ai,,7.5,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-07-19 05:30:00+00
+150,150,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-07-19 05:29:48+00
+151,151,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-07-19 14:04:09+00
+152,152,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-07-19 14:04:48+00
+153,153,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-07-19 14:04:33+00
+154,154,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-07-19 14:04:23+00
+155,155,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-07-20 06:25:53+00
+156,156,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-07-20 06:25:22+00
+157,157,1,ai,,7.5,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-07-20 10:41:30+00
+158,158,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-07-20 10:41:16+00
+159,159,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-07-21 04:08:47+00
+160,160,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-07-21 04:08:14+00
+161,161,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-07-21 08:01:09+00
+162,162,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-07-21 08:01:05+00
+163,163,1,ai,,4.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-07-21 22:42:09+00
+164,164,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-07-21 22:42:01+00
+165,165,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-07-23 01:29:43+00
+166,166,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-07-23 01:29:04+00
+167,167,1,ai,,7.5,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-07-23 07:35:48+00
+168,168,1,ai,,4.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-07-23 07:34:57+00
+169,169,1,ai,,4.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-07-23 09:44:29+00
+170,170,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-07-23 09:44:36+00
+171,171,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-07-23 20:44:38+00
+172,172,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-07-23 20:44:35+00
+173,173,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-07-24 11:00:16+00
+174,174,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-07-24 11:00:02+00
+175,175,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-07-24 14:23:41+00
+176,176,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-07-24 14:24:22+00
+177,177,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-07-24 16:47:55+00
+178,178,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-07-24 16:48:48+00
+179,179,1,ai,,7.5,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-07-25 03:28:25+00
+180,180,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-07-25 03:29:08+00
+181,181,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-07-25 10:20:49+00
+182,182,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-07-25 10:20:38+00
+183,183,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-07-26 17:27:14+00
+184,184,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-07-26 17:26:37+00
+185,185,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-07-26 19:51:05+00
+186,186,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-07-26 19:51:06+00
+187,187,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-07-27 01:44:17+00
+188,188,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-07-27 01:44:32+00
+189,189,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-07-27 02:35:45+00
+190,190,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-07-27 02:35:19+00
+191,191,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-07-27 02:32:08+00
+192,192,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-07-27 02:32:03+00
+193,193,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-07-27 06:19:30+00
+194,194,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-07-27 06:19:29+00
+195,195,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-07-27 21:59:53+00
+196,196,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-07-27 22:00:18+00
+197,197,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-07-28 15:44:39+00
+198,198,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-07-28 15:45:18+00
+199,199,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-07-28 16:13:26+00
+200,200,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-07-28 16:12:51+00
+201,201,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-07-28 17:55:44+00
+202,202,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-07-28 17:55:49+00
+203,203,1,ai,,7.5,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-07-29 21:12:05+00
+204,204,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-07-29 21:11:52+00
+205,205,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-07-30 03:16:12+00
+206,206,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-07-30 03:16:32+00
+207,207,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-07-30 19:02:57+00
+208,208,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-07-30 19:03:37+00
+209,209,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-02 09:44:35+00
+210,210,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-02 09:44:32+00
+211,211,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-02 11:59:06+00
+212,212,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-08-02 11:59:11+00
+213,213,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-08-02 23:05:51+00
+214,214,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-02 23:05:21+00
+215,215,1,ai,,7.5,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-08-03 00:20:26+00
+216,216,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-03 00:20:23+00
+217,217,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-08-03 13:02:57+00
+218,219,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-04 14:59:07+00
+219,220,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-04 14:59:44+00
+220,221,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-08-04 21:30:09+00
+221,222,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-04 21:29:36+00
+222,223,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-05 11:35:56+00
+223,224,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-05 11:36:10+00
+224,225,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-05 14:52:58+00
+225,226,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-05 14:53:56+00
+226,227,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-06 06:12:27+00
+227,228,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-06 06:12:53+00
+228,229,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-07 02:04:37+00
+229,230,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-07 02:04:21+00
+230,231,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-08-07 06:29:52+00
+231,233,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-07 17:31:22+00
+232,234,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-07 17:31:33+00
+233,235,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-07 20:05:21+00
+234,236,1,ai,,4.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-08-07 20:05:39+00
+235,237,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-08 00:07:46+00
+236,238,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-08 00:07:50+00
+237,239,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-08 02:11:13+00
+238,240,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-08-08 02:11:06+00
+239,241,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-08-08 05:48:51+00
+240,242,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-08 05:48:44+00
+241,243,1,ai,,4.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-08-08 16:48:57+00
+242,244,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-08 16:48:30+00
+243,245,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-09 12:28:56+00
+244,246,1,ai,,4.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-08-09 12:28:47+00
+245,247,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-09 15:50:36+00
+246,248,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-08-09 15:50:36+00
+247,249,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-08-09 22:45:39+00
+248,250,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-09 22:45:27+00
+249,251,1,ai,,4.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-08-10 20:23:53+00
+250,252,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-08-10 20:23:59+00
+251,253,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-08-12 15:58:11+00
+252,254,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-12 15:58:28+00
+253,255,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-08-13 06:50:33+00
+254,256,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-13 06:50:13+00
+255,257,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-08-13 07:29:02+00
+256,258,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-08-13 07:28:33+00
+257,259,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-13 07:39:06+00
+258,260,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-13 07:38:25+00
+259,261,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-08-13 09:45:22+00
+260,262,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-08-13 09:45:01+00
+261,263,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-13 20:58:50+00
+262,264,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-13 20:57:40+00
+263,265,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-14 03:41:04+00
+264,266,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-14 03:41:05+00
+265,267,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-08-14 06:39:37+00
+266,268,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-08-14 06:39:39+00
+267,269,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-14 10:06:01+00
+268,270,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-14 10:06:06+00
+269,271,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-14 16:13:46+00
+270,272,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-08-14 16:13:19+00
+271,273,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-08-15 00:23:06+00
+272,274,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-15 00:22:30+00
+273,275,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-08-15 02:22:59+00
+274,276,1,ai,,4.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-08-15 02:22:46+00
+275,277,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-15 12:46:21+00
+276,278,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-15 12:47:26+00
+277,279,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-08-15 20:42:53+00
+278,280,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-08-15 20:43:02+00
+279,281,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-08-16 05:47:30+00
+280,282,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-08-16 05:47:03+00
+281,283,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-16 14:06:28+00
+282,284,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-16 14:06:32+00
+283,285,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-17 04:50:39+00
+284,286,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-08-17 04:50:58+00
+285,287,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-08-17 06:49:36+00
+286,288,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-17 06:50:19+00
+287,289,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-08-17 07:17:37+00
+288,290,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-17 07:18:44+00
+289,291,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-08-17 07:41:02+00
+290,293,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-08-17 14:34:25+00
+291,294,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-08-17 14:35:47+00
+292,295,1,ai,,4.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-08-17 20:26:31+00
+293,296,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-17 20:26:53+00
+294,297,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-08-20 21:44:38+00
+295,298,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-08-20 21:45:17+00
+296,299,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-08-21 21:42:08+00
+297,300,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-08-21 21:42:04+00
+298,301,1,ai,,7.5,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-08-22 00:29:16+00
+299,302,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-08-22 00:29:15+00
+300,303,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-22 03:55:41+00
+301,304,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-22 03:55:33+00
+302,305,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-08-22 23:30:48+00
+303,306,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-08-22 23:29:59+00
+304,307,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-23 00:06:32+00
+305,308,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-08-23 00:06:54+00
+306,309,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-08-23 00:38:11+00
+307,310,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-08-23 00:38:33+00
+308,311,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-08-23 07:52:24+00
+309,312,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-23 07:52:26+00
+310,313,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-08-23 20:09:01+00
+311,314,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-23 20:09:15+00
+312,315,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-08-24 08:48:11+00
+313,316,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-24 08:47:51+00
+314,317,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-08-24 09:18:29+00
+315,318,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-24 09:19:33+00
+316,319,1,ai,,4.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-08-24 13:31:31+00
+317,320,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-24 13:31:03+00
+318,321,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-08-24 15:28:16+00
+319,322,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-24 15:28:45+00
+320,323,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-08-24 17:02:06+00
+321,324,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-08-24 17:02:02+00
+322,325,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-08-25 00:52:58+00
+323,326,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-08-25 00:52:26+00
+324,327,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-08-25 02:22:46+00
+325,328,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-08-25 02:22:23+00
+326,329,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-08-25 18:23:22+00
+327,330,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-25 18:22:49+00
+328,331,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-08-26 02:16:04+00
+329,332,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-26 02:16:43+00
+330,333,1,ai,,4.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-08-26 08:00:29+00
+331,334,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-26 08:00:32+00
+332,335,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-08-26 08:39:14+00
+333,336,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-26 08:39:15+00
+334,337,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-08-27 01:29:15+00
+335,338,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-27 01:29:14+00
+336,339,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-08-27 12:28:15+00
+337,340,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-08-27 12:28:42+00
+338,341,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-08-27 18:18:32+00
+339,342,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-08-27 18:18:06+00
+340,343,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-08-28 07:59:31+00
+341,344,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-08-28 08:00:21+00
+342,345,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-28 15:42:26+00
+343,346,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-08-28 15:42:10+00
+344,347,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-08-28 21:45:26+00
+345,348,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-28 21:44:38+00
+346,349,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-29 12:05:04+00
+347,350,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-29 12:04:46+00
+348,351,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-29 17:23:25+00
+349,352,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-29 17:23:06+00
+350,353,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-30 05:12:00+00
+351,354,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-30 05:12:42+00
+352,355,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-30 13:06:54+00
+353,356,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-30 13:05:48+00
+354,357,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-30 19:33:35+00
+355,358,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-30 19:32:29+00
+356,359,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-08-31 22:33:08+00
+357,360,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-31 22:32:14+00
+358,361,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-01 00:09:22+00
+359,362,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-01 00:08:54+00
+360,363,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-01 06:50:47+00
+361,364,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-01 06:50:37+00
+362,365,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-01 11:52:19+00
+363,366,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-01 11:52:54+00
+364,367,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-01 11:47:00+00
+365,368,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-01 11:46:53+00
+366,369,1,ai,,4.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-01 16:45:25+00
+367,370,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-01 16:45:59+00
+368,371,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-02 18:01:26+00
+369,372,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-02 18:02:31+00
+370,373,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-02 21:24:18+00
+371,374,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-02 21:24:53+00
+372,375,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-02 22:27:31+00
+373,376,1,ai,,4.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-02 22:27:15+00
+374,377,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-03 15:03:27+00
+375,378,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-03 15:04:30+00
+376,379,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-03 15:22:01+00
+377,380,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-03 15:21:08+00
+378,381,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-04 21:52:20+00
+379,382,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-04 21:51:28+00
+380,383,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-04 23:42:47+00
+381,384,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-04 23:42:57+00
+382,385,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-05 07:56:32+00
+383,386,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-05 07:56:15+00
+384,387,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-05 13:13:00+00
+385,388,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-05 13:12:03+00
+386,389,1,ai,,7.5,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-05 18:28:56+00
+387,390,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-05 18:28:03+00
+388,391,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-06 15:03:18+00
+389,392,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-06 15:02:10+00
+390,393,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-06 21:02:38+00
+391,394,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-06 21:02:09+00
+392,395,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-07 01:48:34+00
+393,396,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-07 01:49:26+00
+394,397,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-07 06:00:50+00
+395,398,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-07 06:00:14+00
+396,399,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-07 21:12:50+00
+397,400,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-07 21:12:32+00
+398,401,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-08 08:19:24+00
+399,402,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-08 08:20:18+00
+400,403,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-08 09:59:16+00
+401,404,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-08 09:58:14+00
+402,405,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-08 14:59:19+00
+403,406,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-08 14:59:17+00
+404,407,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-08 15:15:07+00
+405,408,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-08 15:15:03+00
+406,409,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-09 13:50:32+00
+407,410,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-09 13:50:32+00
+408,411,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-10 04:14:29+00
+409,412,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-10 04:15:09+00
+410,413,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-10 04:27:17+00
+411,414,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-10 04:26:57+00
+412,415,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-11 00:33:44+00
+413,416,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-11 00:34:48+00
+414,417,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-11 00:58:54+00
+415,418,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-11 00:59:45+00
+416,419,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-11 08:10:31+00
+417,420,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-11 08:09:37+00
+418,421,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-11 13:36:10+00
+419,422,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-11 13:35:47+00
+420,423,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-11 18:31:02+00
+421,424,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-11 18:31:00+00
+422,425,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-11 19:13:52+00
+423,426,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-11 19:14:43+00
+424,427,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-12 11:16:45+00
+425,428,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-12 11:16:53+00
+426,429,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-13 00:14:28+00
+427,430,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-13 00:14:47+00
+428,431,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-13 14:00:21+00
+429,432,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-13 14:01:11+00
+430,433,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-13 19:34:55+00
+431,434,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-13 19:34:27+00
+432,435,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-14 02:53:20+00
+433,436,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-14 02:52:50+00
+434,437,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-14 06:24:51+00
+435,438,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-14 06:25:31+00
+436,439,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-14 07:06:59+00
+437,440,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-14 07:07:00+00
+438,441,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-14 12:35:56+00
+439,442,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-14 12:35:33+00
+440,443,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-15 09:07:05+00
+441,444,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-15 09:07:02+00
+442,445,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-15 09:18:35+00
+443,446,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-15 09:19:35+00
+444,447,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-15 11:27:54+00
+445,448,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-15 11:27:57+00
+446,449,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-15 17:08:47+00
+447,450,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-15 17:08:22+00
+448,451,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-15 18:48:50+00
+449,452,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-15 18:48:33+00
+450,453,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-15 20:55:27+00
+451,454,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-15 20:55:28+00
+452,455,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-15 21:12:02+00
+453,456,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-15 21:11:18+00
+454,457,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-16 17:10:59+00
+455,458,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-16 17:11:35+00
+456,459,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-16 22:18:39+00
+457,460,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-16 22:17:44+00
+458,461,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-17 01:04:01+00
+459,462,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-17 01:03:17+00
+460,463,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-17 13:07:21+00
+461,464,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-17 13:07:33+00
+462,465,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-18 12:45:01+00
+463,466,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-18 12:44:15+00
+464,467,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-18 16:15:27+00
+465,468,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-18 16:15:04+00
+466,469,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-19 00:49:50+00
+467,470,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-19 00:50:16+00
+468,471,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-19 13:09:15+00
+469,472,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-19 13:08:41+00
+470,473,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-19 15:02:07+00
+471,474,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-19 15:03:07+00
+472,475,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-19 15:28:04+00
+473,476,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-19 15:27:55+00
+474,477,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-20 07:13:07+00
+475,478,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-20 07:13:27+00
+476,479,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-20 12:49:43+00
+477,480,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-20 12:48:54+00
+478,481,1,ai,,7.5,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-20 22:22:50+00
+479,482,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-20 22:22:20+00
+480,483,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-21 16:15:49+00
+481,484,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-21 16:14:34+00
+482,485,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-21 23:05:53+00
+483,486,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-21 23:07:11+00
+484,487,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-22 02:07:12+00
+485,488,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-22 02:08:11+00
+486,489,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-22 15:19:24+00
+487,490,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-22 15:19:40+00
+488,491,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-22 16:51:12+00
+489,492,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-22 16:51:29+00
+490,493,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-23 01:16:51+00
+491,494,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-23 01:16:54+00
+492,495,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-23 04:48:40+00
+493,496,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-23 04:49:03+00
+494,497,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-23 16:47:30+00
+495,498,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-23 16:47:53+00
+496,499,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-23 17:37:55+00
+497,500,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-23 17:38:41+00
+498,501,1,ai,,7.5,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-23 21:42:15+00
+499,502,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-23 21:42:05+00
+500,503,1,ai,,7.5,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-24 00:35:28+00
+501,504,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-24 00:36:18+00
+502,505,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-24 05:09:01+00
+503,506,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-24 05:08:36+00
+504,507,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-24 08:02:45+00
+505,508,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-24 08:01:55+00
+506,509,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-24 10:32:21+00
+507,510,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-24 10:31:25+00
+508,511,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-24 17:29:54+00
+509,512,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-24 17:30:49+00
+510,513,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-24 17:27:02+00
+511,514,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-24 17:25:47+00
+512,515,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-24 23:46:59+00
+513,516,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-24 23:47:59+00
+514,517,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-25 10:59:14+00
+515,518,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-25 10:59:40+00
+516,519,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-25 17:17:21+00
+517,520,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-25 17:16:34+00
+518,521,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-25 21:52:58+00
+519,522,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-25 21:52:35+00
+520,523,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-26 05:34:53+00
+521,524,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-26 05:34:40+00
+522,525,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-26 11:46:18+00
+523,526,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-26 11:45:54+00
+524,527,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-26 15:10:49+00
+525,528,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-26 15:09:56+00
+526,529,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-26 16:21:44+00
+527,530,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-26 16:22:08+00
+528,531,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-27 20:25:45+00
+529,532,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-27 20:24:40+00
+530,533,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-28 04:58:24+00
+531,534,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-28 04:59:04+00
+532,535,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-28 07:44:06+00
+533,536,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-28 07:44:19+00
+534,537,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-28 16:01:20+00
+535,538,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-28 16:02:18+00
+536,539,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-28 18:16:24+00
+537,540,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-28 18:16:10+00
+538,541,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-28 20:44:05+00
+539,542,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-28 20:43:59+00
+540,543,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-28 21:59:48+00
+541,544,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-28 21:59:36+00
+542,545,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-29 05:03:10+00
+543,546,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-29 05:02:34+00
+544,547,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-29 09:25:26+00
+545,548,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-29 09:25:15+00
+546,549,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-29 20:18:47+00
+547,550,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-29 20:19:14+00
+548,551,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-29 22:01:33+00
+549,552,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-29 22:02:17+00
+550,553,1,ai,,7.5,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-29 22:38:55+00
+551,554,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-29 22:39:23+00
+552,555,1,ai,,4.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-30 07:52:30+00
+553,556,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-30 07:53:42+00
+554,557,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-30 08:11:35+00
+555,558,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-30 08:11:35+00
+556,559,1,ai,,7.5,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-30 10:30:25+00
+557,560,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-30 10:30:08+00
+558,561,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-30 14:51:35+00
+559,562,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-30 14:51:10+00
+560,563,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-30 14:41:39+00
+561,564,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-30 14:41:51+00
+562,565,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-30 23:41:17+00
+563,566,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-30 23:40:46+00
+564,567,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-01 02:06:06+00
+565,568,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-01 02:06:14+00
+566,569,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-01 20:20:42+00
+567,570,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-01 20:21:17+00
+568,571,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-10-02 06:04:41+00
+569,572,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-10-02 06:03:40+00
+570,573,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-10-02 09:59:58+00
+571,574,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-10-02 09:59:09+00
+572,575,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-10-02 10:23:56+00
+573,576,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-02 10:23:27+00
+574,577,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-10-02 17:55:26+00
+575,578,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-10-02 17:56:12+00
+576,579,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-02 22:12:49+00
+577,580,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-02 22:13:03+00
+578,581,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-03 10:25:01+00
+579,582,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-03 10:25:55+00
+580,583,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-10-03 13:25:38+00
+581,584,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-03 13:25:44+00
+582,585,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-10-04 05:12:11+00
+583,586,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-04 05:11:43+00
+584,587,1,ai,,4.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-10-05 07:00:35+00
+585,588,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-05 06:59:49+00
+586,589,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-10-05 13:09:21+00
+587,590,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-10-05 13:09:58+00
+588,591,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-10-06 16:41:18+00
+589,592,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-06 16:41:44+00
+590,593,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-07 13:53:33+00
+591,594,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-07 13:52:37+00
+592,595,1,ai,,7.5,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-10-07 19:29:18+00
+593,596,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-10-07 19:29:19+00
+594,597,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-10-08 21:51:31+00
+595,598,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-08 21:50:51+00
+596,599,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-10-08 23:04:00+00
+597,600,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-08 23:04:01+00
+598,601,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-10-09 03:48:58+00
+599,602,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-10-09 03:49:24+00
+600,603,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-10-09 09:08:02+00
+601,604,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-09 09:07:07+00
+602,605,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-10-10 14:09:42+00
+603,606,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-10 14:08:27+00
+604,607,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-10 20:46:20+00
+605,608,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-10 20:45:43+00
+606,609,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-12 10:08:21+00
+607,610,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-10-12 10:07:35+00
+608,611,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-10-12 20:06:53+00
+609,612,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-12 20:06:41+00
+610,613,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-13 04:52:49+00
+611,614,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-13 04:53:31+00
+612,615,1,ai,,7.5,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-10-13 15:39:25+00
+613,616,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-13 15:38:58+00
+614,617,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-10-14 20:08:38+00
+615,618,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-14 20:07:53+00
+616,619,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-10-14 21:25:15+00
+617,620,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-14 21:24:56+00
+618,621,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-15 04:36:28+00
+619,622,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-15 04:36:44+00
+620,623,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-10-15 06:23:59+00
+621,624,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-15 06:24:29+00
+622,625,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-10-15 11:01:39+00
+623,626,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-15 11:01:39+00
+624,627,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-10-15 13:16:01+00
+625,628,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-10-15 13:15:28+00
+626,629,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-15 21:12:34+00
+627,630,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-10-15 21:11:39+00
+628,631,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-10-16 02:18:07+00
+629,632,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-16 02:18:46+00
+630,633,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-16 06:07:30+00
+631,634,1,ai,,4.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-10-16 06:08:20+00
+632,635,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-10-16 11:47:22+00
+633,636,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-16 11:46:20+00
+634,637,1,ai,,4.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-10-17 09:55:05+00
+635,638,1,ai,,4.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-10-17 09:55:18+00
+636,639,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-10-18 12:03:26+00
+637,640,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-10-18 12:04:48+00
+638,641,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-18 23:42:17+00
+639,642,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-10-18 23:41:41+00
+640,643,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-10-19 04:54:35+00
+641,644,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-19 04:54:38+00
+642,645,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-19 12:06:52+00
+643,646,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-19 12:07:34+00
+644,647,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-10-19 13:53:42+00
+645,648,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-19 13:54:01+00
+646,649,1,ai,,7.5,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-10-19 18:19:36+00
+647,650,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-10-19 18:19:42+00
+648,651,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-20 12:52:52+00
+649,652,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-10-20 12:51:53+00
+650,653,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-20 17:39:08+00
+651,654,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-10-20 17:39:49+00
+652,655,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-20 19:26:35+00
+653,656,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-20 19:27:09+00
+654,657,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-10-21 03:32:13+00
+655,658,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-10-21 03:31:37+00
+656,659,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-21 06:10:20+00
+657,660,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-21 06:11:02+00
+658,661,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-10-21 07:32:36+00
+659,662,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-21 07:31:33+00
+660,663,1,ai,,7.5,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-10-21 10:11:29+00
+661,664,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-10-21 10:12:06+00
+662,665,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-21 13:31:00+00
+663,666,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-21 13:31:25+00
+664,667,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-22 02:24:34+00
+665,668,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-22 02:25:16+00
+666,669,1,ai,,4.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-10-22 05:22:36+00
+667,670,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-10-22 05:23:35+00
+668,671,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-10-22 17:05:20+00
+669,672,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-10-22 17:04:20+00
+670,673,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-10-23 02:29:36+00
+671,674,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-10-23 02:29:30+00
+672,675,1,ai,,7.5,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-10-23 09:03:23+00
+673,676,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-10-23 09:04:13+00
+674,677,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-10-23 20:07:43+00
+675,678,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-23 20:08:30+00
+676,679,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-10-23 20:27:03+00
+677,680,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-10-23 20:26:57+00
+678,681,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-10-24 06:23:03+00
+679,682,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-10-24 06:23:37+00
+680,683,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-24 06:34:08+00
+681,684,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-24 06:34:35+00
+682,685,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-24 15:47:21+00
+683,686,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-10-24 15:46:55+00
+684,687,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-10-24 20:15:56+00
+685,688,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-24 20:15:32+00
+686,689,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-25 05:24:51+00
+687,690,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-10-25 05:24:25+00
+688,691,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-25 06:34:53+00
+689,692,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-25 06:35:10+00
+690,693,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-10-25 15:00:18+00
+691,694,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-25 15:00:01+00
+692,695,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-10-25 16:21:34+00
+693,696,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-25 16:20:53+00
+694,697,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-10-26 00:36:15+00
+695,698,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-26 00:35:33+00
+696,699,1,ai,,7.5,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-10-26 02:57:35+00
+697,700,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-10-26 02:58:16+00
+698,701,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-26 22:41:06+00
+699,702,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-10-26 22:41:16+00
+700,703,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-27 01:15:22+00
+701,704,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-27 01:14:45+00
+702,705,1,ai,,7.5,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-10-27 14:26:09+00
+703,706,1,ai,,4.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-10-27 14:27:09+00
+704,707,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-27 16:16:12+00
+705,708,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-27 16:16:22+00
+706,709,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-10-27 20:54:00+00
+707,710,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-27 20:53:27+00
+708,711,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-10-27 21:32:25+00
+709,712,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-10-27 21:32:48+00
+710,713,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-10-28 11:24:02+00
+711,714,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-10-28 11:23:36+00
+712,715,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-10-28 22:43:16+00
+713,716,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-28 22:42:33+00
+714,717,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-10-29 10:01:35+00
+715,718,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-10-29 10:01:27+00
+716,719,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-29 10:20:49+00
+717,720,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-10-29 10:21:29+00
+718,721,1,ai,,7.5,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-10-30 08:13:51+00
+719,722,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-30 08:13:14+00
+720,723,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-10-30 10:10:07+00
+721,724,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-10-30 10:10:16+00
+722,725,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-10-30 11:31:01+00
+723,726,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-30 11:30:28+00
+724,727,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-30 12:25:32+00
+725,728,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-30 12:26:09+00
+726,729,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-10-30 20:03:52+00
+727,730,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-10-30 20:03:46+00
+728,731,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-31 03:12:06+00
+729,732,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-10-31 03:12:44+00
+730,733,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-31 03:42:32+00
+731,734,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-10-31 03:41:44+00
+732,735,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-31 04:28:39+00
+733,736,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-31 04:28:18+00
+734,737,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-10-31 06:01:59+00
+735,738,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-31 06:02:47+00
+736,739,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-31 15:25:41+00
+737,740,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-31 15:25:36+00
+738,741,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-31 21:30:01+00
+739,742,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-10-31 21:29:38+00
+740,743,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-10-31 23:30:31+00
+741,744,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-31 23:30:36+00
+742,745,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-10-31 23:58:11+00
+743,746,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-31 23:59:04+00
+744,747,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-11-01 04:15:07+00
+745,748,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-11-01 04:14:02+00
+746,749,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-11-01 04:34:47+00
+747,750,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-11-01 04:34:46+00
+748,751,1,ai,,7.5,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-11-01 04:48:48+00
+749,752,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-11-01 04:48:11+00
+750,753,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-11-01 11:27:39+00
+751,754,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-11-01 11:27:43+00
+752,755,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-11-01 11:51:31+00
+753,756,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-11-01 11:51:16+00
+754,757,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-11-01 14:02:17+00
+755,758,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-11-01 14:01:05+00
+756,759,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-11-01 16:46:57+00
+757,760,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-11-01 16:46:37+00
+758,761,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-11-01 16:49:52+00
+759,762,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-11-01 16:49:43+00
+760,763,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-11-02 04:40:44+00
+761,764,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-11-02 04:41:45+00
+762,765,1,ai,,7.5,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-11-02 09:21:42+00
+763,766,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-11-02 09:21:49+00
+764,767,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-11-02 09:51:16+00
+765,768,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-11-02 09:51:35+00
+766,769,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-11-02 21:51:10+00
+767,770,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-11-02 21:50:41+00
+768,771,1,ai,,4.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-11-03 00:49:45+00
+769,772,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-11-03 00:50:13+00
+770,773,1,ai,,7.5,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-11-03 03:58:09+00
+771,774,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-11-03 03:59:01+00
+772,775,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-11-03 04:10:32+00
+773,776,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-11-03 04:10:06+00
+774,777,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-11-03 06:31:58+00
+775,778,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-11-03 06:31:58+00
+776,779,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-11-03 10:02:59+00
+777,780,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-11-03 10:02:36+00
+778,781,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-11-03 10:43:09+00
+779,782,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-11-03 10:42:45+00
+780,783,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-11-03 16:31:03+00
+781,784,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-11-03 16:31:35+00
+782,785,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-11-03 19:30:36+00
+783,786,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-11-03 19:29:56+00
+784,787,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-11-03 21:38:22+00
+785,788,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-11-03 21:37:57+00
+786,789,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-11-03 22:44:40+00
+787,790,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-11-03 22:44:45+00
+788,791,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-11-04 00:47:43+00
+789,792,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-11-04 00:48:18+00
+790,793,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-11-04 04:08:36+00
+791,794,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-11-04 04:08:24+00
+792,795,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-11-04 08:43:36+00
+793,796,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-11-04 08:44:27+00
+794,797,1,ai,,7.5,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-11-04 11:21:54+00
+795,798,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-11-04 11:22:52+00
+796,799,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-11-04 15:13:28+00
+797,800,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-11-04 15:14:40+00
+798,801,1,ai,,7.5,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-11-04 15:17:31+00
+799,802,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-11-04 15:17:51+00
+800,803,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-11-04 16:23:32+00
+801,804,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-11-04 16:24:09+00
+802,805,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-11-04 18:31:56+00
+803,806,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-11-04 18:32:08+00
+804,807,1,ai,,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-11-05 00:17:11+00
+805,808,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-11-05 00:17:02+00
+806,809,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-11-05 05:55:53+00
+807,810,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-11-05 05:55:28+00
+808,811,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-11-05 09:24:44+00
+809,812,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-11-05 09:24:26+00
+810,813,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-11-05 19:04:52+00
+811,814,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-11-05 19:04:42+00
+812,815,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-11-05 20:59:06+00
+813,816,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-11-05 21:00:28+00
+814,817,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-11-05 21:34:23+00
+815,818,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-11-05 21:33:21+00
+816,819,1,ai,,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-11-05 21:33:32+00
+817,820,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-11-05 21:32:13+00
+818,821,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-11-05 22:09:12+00
+819,822,1,ai,,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-11-05 22:09:49+00
+820,823,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-11-05 22:33:13+00
+821,824,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-11-05 22:33:17+00
+822,825,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-11-06 04:39:52+00
+823,826,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-11-06 04:39:16+00
+824,827,1,ai,,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-11-06 05:04:30+00
+825,828,1,ai,,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-11-06 05:04:51+00
+826,829,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-11-06 06:36:44+00
+827,830,1,ai,,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-11-06 06:36:05+00
+828,17,2,human,4,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences. Book another review once you've worked on the points above.",2026-05-20 19:08:36+00
+829,18,2,human,4,7.0,Thanks for your note. A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-05-21 07:35:39+00
+830,38,2,human,3,6.5,"Good effort. The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences. Keep practising timed responses.",2026-06-06 03:30:46+00
+831,37,2,human,25,6.5,Thanks for your note. A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-06-06 10:27:36+00
+832,62,2,human,2,7.0,"Good effort. The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences. Keep practising timed responses.",2026-06-18 15:13:26+00
+833,61,2,human,2,5.0,I've reviewed this alongside the AI's feedback. The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-06-19 11:40:14+00
+834,67,2,human,25,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band. Book another review once you've worked on the points above.,2026-06-20 20:32:52+00
+835,68,2,human,25,6.5,"Thanks for your note. The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-06-21 13:52:12+00
+836,69,2,human,3,7.0,"Thanks for your note. The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-06-21 23:32:21+00
+837,70,2,human,3,5.5,Thanks for your note. The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-06-22 00:32:21+00
+838,72,2,human,25,6.5,I agree with most of the AI's assessment. A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-06-20 22:19:49+00
+839,71,2,human,25,7.5,Thanks for your note. A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-06-21 11:32:57+00
+840,73,2,human,3,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band. Book another review once you've worked on the points above.,2026-06-23 19:58:51+00
+841,74,2,human,3,7.0,Good effort. A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band. Keep practising timed responses.,2026-06-24 16:40:03+00
+842,108,2,human,25,6.0,"Good effort. The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences. Keep practising timed responses.",2026-07-09 18:59:13+00
+843,107,2,human,25,8.0,Thanks for your note. A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-07-10 03:24:44+00
+844,121,2,human,3,8.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band. Book another review once you've worked on the points above.,2026-07-11 18:46:50+00
+845,122,2,human,3,6.5,"I agree with most of the AI's assessment. The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-07-12 16:40:07+00
+846,145,2,human,3,5.5,Thanks for your note. The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-07-20 09:49:01+00
+847,146,2,human,3,6.0,"Thanks for your note. The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-07-20 10:49:01+00
+848,151,2,human,25,5.0,I've reviewed this alongside the AI's feedback. The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-07-21 14:01:10+00
+849,152,2,human,25,6.5,"I agree with most of the AI's assessment. The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-07-21 14:26:50+00
+850,161,2,human,2,8.5,I've reviewed this alongside the AI's feedback. A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-07-22 10:10:12+00
+851,162,2,human,2,7.0,Thanks for your note. A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-07-23 03:55:08+00
+852,164,2,human,25,7.5,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band. Book another review once you've worked on the points above.,2026-07-24 03:25:19+00
+853,163,2,human,25,4.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy. Book another review once you've worked on the points above.,2026-07-25 05:23:41+00
+854,165,2,human,4,5.0,I've reviewed this alongside the AI's feedback. The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-07-24 20:19:33+00
+855,166,2,human,4,7.5,I agree with most of the AI's assessment. A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-07-25 03:05:10+00
+856,178,2,human,2,6.5,"Thanks for your note. The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-07-27 04:11:07+00
+857,177,2,human,2,5.5,Thanks for your note. The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-07-27 21:25:18+00
+858,179,2,human,4,8.0,Good effort. A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band. Keep practising timed responses.,2026-07-28 02:45:59+00
+859,180,2,human,4,7.5,I agree with most of the AI's assessment. A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-07-28 19:23:44+00
+860,190,2,human,25,6.0,"I agree with most of the AI's assessment. The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-07-29 01:10:20+00
+861,189,2,human,25,5.5,Thanks for your note. The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-07-29 16:02:53+00
+862,214,2,human,3,6.5,"I've reviewed this alongside the AI's feedback. The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-07 02:40:07+00
+863,213,2,human,3,5.0,Thanks for your note. The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-08-07 08:19:53+00
+864,215,2,human,25,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band. Book another review once you've worked on the points above.,2026-08-05 04:02:54+00
+865,216,2,human,25,6.0,"I agree with most of the AI's assessment. The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-05 10:26:52+00
+866,222,2,human,3,6.5,"Good effort. The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences. Keep practising timed responses.",2026-08-08 11:41:09+00
+867,221,2,human,3,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy. Book another review once you've worked on the points above.,2026-08-08 18:11:36+00
+868,223,2,human,3,6.5,"I agree with most of the AI's assessment. The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-08 11:51:58+00
+869,224,2,human,3,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences. Book another review once you've worked on the points above.",2026-08-08 21:50:29+00
+870,232,1,human,3,5.5,Good effort. The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy. Keep practising timed responses.,2026-08-10 07:50:20+00
+871,231,2,human,3,6.0,Good effort. The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy. Keep practising timed responses.,2026-08-10 22:51:47+00
+872,233,2,human,3,6.0,"Good effort. The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences. Keep practising timed responses.",2026-08-08 14:41:24+00
+873,234,2,human,25,6.5,"Good effort. The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences. Keep practising timed responses.",2026-08-09 16:09:05+00
+874,264,2,human,4,7.0,"Thanks for your note. The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-16 01:33:57+00
+875,263,2,human,4,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences. Book another review once you've worked on the points above.",2026-08-16 14:38:31+00
+876,265,2,human,25,6.0,"Thanks for your note. The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-16 08:06:31+00
+877,266,2,human,4,6.0,"Good effort. The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences. Keep practising timed responses.",2026-08-16 16:43:06+00
+878,295,2,human,4,4.0,Good effort. The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy. Keep practising timed responses.,2026-08-20 13:31:43+00
+879,296,2,human,4,6.5,"I've reviewed this alongside the AI's feedback. The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-20 14:21:56+00
+880,307,2,human,25,6.0,"Thanks for your note. The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-27 14:05:44+00
+881,308,2,human,25,5.5,I agree with most of the AI's assessment. The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-08-28 10:58:27+00
+882,313,2,human,4,6.5,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band. Book another review once you've worked on the points above.,2026-08-27 08:25:12+00
+883,314,2,human,4,7.0,"I agree with most of the AI's assessment. The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-28 06:56:16+00
+884,324,2,human,25,5.5,Thanks for your note. The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-08-26 01:12:08+00
+885,323,2,human,25,5.5,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy. Book another review once you've worked on the points above.,2026-08-26 15:21:17+00
+886,329,2,human,25,5.5,Good effort. The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy. Keep practising timed responses.,2026-08-27 09:18:32+00
+887,330,2,human,25,6.0,"Thanks for your note. The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-28 05:17:59+00
+888,335,2,human,2,5.5,I've reviewed this alongside the AI's feedback. The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-08-30 06:01:23+00
+889,336,2,human,2,6.5,"I've reviewed this alongside the AI's feedback. The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-08-30 22:10:45+00
+890,341,2,human,3,7.5,Good effort. A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band. Keep practising timed responses.,2026-08-29 10:55:16+00
+891,342,2,human,4,6.5,Thanks for your note. A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-08-30 12:28:28+00
+892,344,2,human,25,7.5,I agree with most of the AI's assessment. A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-08-31 11:34:25+00
+893,343,2,human,25,5.0,Good effort. The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy. Keep practising timed responses.,2026-08-31 17:43:22+00
+894,345,2,human,2,6.5,"Good effort. The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences. Keep practising timed responses.",2026-08-31 02:23:21+00
+895,346,2,human,2,6.5,I've reviewed this alongside the AI's feedback. A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-08-31 17:27:21+00
+896,353,2,human,25,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences. Book another review once you've worked on the points above.",2026-09-04 21:21:39+00
+897,354,2,human,25,6.0,"I've reviewed this alongside the AI's feedback. The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-04 22:21:39+00
+898,355,2,human,3,6.0,"I agree with most of the AI's assessment. The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-02 20:26:38+00
+899,356,2,human,3,6.0,"I agree with most of the AI's assessment. The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-03 20:06:12+00
+900,360,2,human,2,5.5,"I've reviewed this alongside the AI's feedback. The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-01 05:57:20+00
+901,359,2,human,2,5.5,I agree with most of the AI's assessment. The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-02 03:26:36+00
+902,374,2,human,25,7.0,"Thanks for your note. The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-06 17:54:09+00
+903,373,2,human,25,8.5,I've reviewed this alongside the AI's feedback. A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-07 07:39:47+00
+904,379,2,human,3,5.0,Thanks for your note. The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-04 20:07:51+00
+905,380,2,human,3,6.0,"Thanks for your note. The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-05 06:28:29+00
+906,395,2,human,2,8.5,I've reviewed this alongside the AI's feedback. A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-11 04:01:07+00
+907,396,2,human,2,6.0,"Good effort. The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences. Keep practising timed responses.",2026-09-12 03:34:42+00
+908,411,2,human,3,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences. Book another review once you've worked on the points above.",2026-09-12 16:37:31+00
+909,412,2,human,3,5.0,Thanks for your note. The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-13 02:29:05+00
+910,413,2,human,2,8.0,Good effort. A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band. Keep practising timed responses.,2026-09-16 07:17:46+00
+911,414,2,human,2,6.5,"I've reviewed this alongside the AI's feedback. The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-16 08:17:46+00
+912,416,2,human,3,7.5,"Good effort. The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences. Keep practising timed responses.",2026-09-13 06:55:37+00
+913,415,2,human,2,5.5,I've reviewed this alongside the AI's feedback. The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-13 15:54:02+00
+914,425,2,human,4,5.0,I've reviewed this alongside the AI's feedback. The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-17 03:37:18+00
+915,426,2,human,4,6.0,"I agree with most of the AI's assessment. The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-17 04:37:18+00
+916,428,2,human,4,6.5,"I agree with most of the AI's assessment. The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-13 19:19:03+00
+917,427,2,human,4,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy. Book another review once you've worked on the points above.,2026-09-14 21:36:44+00
+918,435,2,human,4,6.5,"Good effort. The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences. Keep practising timed responses.",2026-09-16 08:57:59+00
+919,436,2,human,4,7.5,I've reviewed this alongside the AI's feedback. A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-17 04:33:56+00
+920,439,2,human,2,5.5,Thanks for your note. The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-17 05:18:35+00
+921,440,2,human,4,6.0,"Thanks for your note. The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-17 08:05:38+00
+922,446,2,human,3,4.5,I agree with most of the AI's assessment. The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-16 07:48:19+00
+923,445,2,human,3,7.5,I've reviewed this alongside the AI's feedback. A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-16 17:16:49+00
+924,452,2,human,25,6.0,"Thanks for your note. The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-18 03:30:50+00
+925,451,2,human,25,6.0,"Thanks for your note. The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-18 08:03:44+00
+926,456,2,human,25,7.5,Good effort. A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band. Keep practising timed responses.,2026-09-18 14:34:13+00
+927,455,2,human,25,5.5,I agree with most of the AI's assessment. The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-18 18:49:29+00
+928,458,2,human,4,6.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences. Book another review once you've worked on the points above.",2026-09-19 10:02:02+00
+929,457,2,human,4,7.0,"Thanks for your note. The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-20 02:39:15+00
+930,471,2,human,2,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy. Book another review once you've worked on the points above.,2026-09-21 05:46:02+00
+931,472,2,human,2,6.5,"Good effort. The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences. Keep practising timed responses.",2026-09-21 20:19:54+00
+932,477,2,human,3,6.0,"I've reviewed this alongside the AI's feedback. The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-26 06:44:35+00
+933,478,2,human,3,6.5,"I agree with most of the AI's assessment. The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-26 07:44:35+00
+934,483,2,human,2,5.5,I agree with most of the AI's assessment. The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-23 20:18:39+00
+935,484,2,human,2,7.0,"Good effort. The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences. Keep practising timed responses.",2026-09-24 15:06:58+00
+936,487,2,human,3,5.0,I agree with most of the AI's assessment. The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-26 20:52:49+00
+937,488,2,human,3,6.5,I've reviewed this alongside the AI's feedback. A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-26 21:52:49+00
+938,493,2,human,2,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy. Book another review once you've worked on the points above.,2026-09-26 13:38:46+00
+939,494,2,human,4,6.0,"Thanks for your note. The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-09-26 18:29:25+00
+940,496,2,human,4,5.0,I agree with most of the AI's assessment. The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-24 20:28:55+00
+941,495,2,human,4,5.0,I agree with most of the AI's assessment. The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-09-25 07:32:23+00
+942,503,2,human,2,7.5,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band. Book another review once you've worked on the points above.,2026-09-27 22:02:13+00
+943,504,2,human,2,5.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences. Book another review once you've worked on the points above.",2026-09-28 10:03:44+00
+944,515,2,human,4,6.5,Thanks for your note. A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-09-26 10:32:51+00
+945,516,2,human,4,8.0,Good effort. A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band. Keep practising timed responses.,2026-09-27 11:00:52+00
+946,521,2,human,25,6.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences. Book another review once you've worked on the points above.",2026-10-02 02:37:18+00
+947,522,2,human,25,7.0,I've reviewed this alongside the AI's feedback. A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-10-02 03:37:18+00
+948,542,2,human,4,5.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy. Book another review once you've worked on the points above.,2026-10-01 16:27:59+00
+949,541,2,human,4,8.0,I agree with most of the AI's assessment. A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-10-02 00:08:47+00
+950,547,2,human,25,5.5,Good effort. The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy. Keep practising timed responses.,2026-10-01 17:12:19+00
+951,548,2,human,25,6.0,"Thanks for your note. The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-02 20:07:08+00
+952,565,2,human,2,8.0,Thanks for your note. A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-10-01 22:04:24+00
+953,566,2,human,2,5.0,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences. Book another review once you've worked on the points above.",2026-10-02 10:10:03+00
+954,567,2,human,3,5.5,"Good effort. The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences. Keep practising timed responses.",2026-10-04 01:19:43+00
+955,568,2,human,3,6.5,"I've reviewed this alongside the AI's feedback. The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-04 06:22:47+00
+956,573,2,human,3,5.5,Thanks for your note. The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-10-08 17:12:38+00
+957,574,2,human,3,7.5,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band. Book another review once you've worked on the points above.,2026-10-08 18:12:38+00
+958,575,2,human,3,5.5,Good effort. The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy. Keep practising timed responses.,2026-10-06 23:52:45+00
+959,576,2,human,3,7.0,"Thanks for your note. The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-07 00:52:45+00
+960,582,2,human,25,7.0,"Good effort. The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences. Keep practising timed responses.",2026-10-05 22:44:47+00
+961,581,2,human,25,5.5,"The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences. Book another review once you've worked on the points above.",2026-10-06 07:47:43+00
+962,601,2,human,25,8.5,I agree with most of the AI's assessment. A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-10-12 10:50:03+00
+963,602,2,human,25,7.0,I've reviewed this alongside the AI's feedback. A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-10-12 11:50:03+00
+964,604,2,human,4,6.0,"I agree with most of the AI's assessment. The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-11 13:26:48+00
+965,603,2,human,2,7.0,Good effort. A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band. Keep practising timed responses.,2026-10-12 03:05:18+00
+966,605,2,human,3,7.0,I've reviewed this alongside the AI's feedback. A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-10-15 18:37:32+00
+967,606,2,human,3,6.0,"Thanks for your note. The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-15 19:37:32+00
+968,610,2,human,3,7.0,Thanks for your note. A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-10-15 06:50:12+00
+969,609,2,human,3,6.0,"I agree with most of the AI's assessment. The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-16 09:45:17+00
+970,617,2,human,25,5.0,I agree with most of the AI's assessment. The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-10-16 06:48:58+00
+971,618,2,human,25,6.5,"Good effort. The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences. Keep practising timed responses.",2026-10-16 10:32:02+00
+972,641,2,human,4,6.0,"I've reviewed this alongside the AI's feedback. The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-20 15:16:20+00
+973,642,2,human,4,6.0,Good effort. The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy. Keep practising timed responses.,2026-10-21 18:57:41+00
+974,649,2,human,25,7.5,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band. Book another review once you've worked on the points above.,2026-10-20 17:02:20+00
+975,650,2,human,25,7.0,A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band. Book another review once you've worked on the points above.,2026-10-21 03:12:59+00
+976,654,2,human,3,7.0,I agree with most of the AI's assessment. A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-10-23 07:49:55+00
+977,653,2,human,3,6.5,"I agree with most of the AI's assessment. The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-23 15:07:12+00
+978,660,2,human,2,6.5,"Thanks for your note. The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-22 18:30:33+00
+979,670,2,human,2,5.5,Thanks for your note. The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-10-25 08:58:54+00
+980,669,2,human,2,4.5,Good effort. The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy. Keep practising timed responses.,2026-10-26 01:08:59+00
+981,682,2,human,4,7.5,Thanks for your note. A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-10-27 10:57:18+00
+982,681,2,human,2,5.5,Thanks for your note. The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy.,2026-10-27 19:58:28+00
+983,717,2,human,2,8.0,Thanks for your note. A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-11-01 01:41:29+00
+984,719,2,human,25,6.0,"I agree with most of the AI's assessment. The task is addressed, but some ideas need more development and support. Work on accuracy in complex sentences.",2026-10-31 04:19:31+00
+985,720,2,human,3,6.5,Thanks for your note. A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-11-01 00:31:25+00
+986,755,2,human,3,6.0,The response only partly addresses the task. Focus on organising ideas into clear paragraphs and on basic sentence accuracy. Book another review once you've worked on the points above.,2026-11-04 15:46:17+00
+987,796,2,human,4,7.5,I agree with most of the AI's assessment. A well-organised response that addresses all parts of the task. Focus on eliminating the occasional slip to reach a higher band.,2026-11-06 09:10:00+00

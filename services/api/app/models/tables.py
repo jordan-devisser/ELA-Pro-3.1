@@ -47,21 +47,29 @@ class SubscriptionPlans(Base):
     __tablename__ = 'subscription_plans'
     __table_args__ = (
         CheckConstraint("billing_interval::text = ANY (ARRAY['month'::character varying, 'year'::character varying, 'once'::character varying]::text[])", name='subscription_plans_billing_interval_check'),
-        CheckConstraint("currency = 'AUD'::bpchar", name='subscription_plans_currency_check'),
+        CheckConstraint('extra_review_price IS NULL OR extra_review_price >= 0::numeric', name='ck_subscription_plans_extra_review_price'),
         CheckConstraint('interval_count > 0', name='subscription_plans_interval_count_check'),
         CheckConstraint('price >= 0::numeric', name='subscription_plans_price_check'),
+        CheckConstraint('reviews_per_month IS NULL OR reviews_per_month >= 0', name='ck_subscription_plans_reviews'),
+        CheckConstraint('submission_history_limit IS NULL OR submission_history_limit > 0', name='ck_subscription_plans_history_limit'),
+        CheckConstraint('submission_history_months IS NULL OR submission_history_months > 0', name='ck_subscription_plans_history_months'),
+        CheckConstraint('submissions_per_month IS NULL OR submissions_per_month >= 0', name='ck_subscription_plans_submissions'),
         PrimaryKeyConstraint('id', name='subscription_plans_pkey'),
-        UniqueConstraint('name', name='subscription_plans_name_key')
+        UniqueConstraint('name', 'billing_interval', name='uq_subscription_plans_name_interval')
     )
 
     id: Mapped[int] = mapped_column(Integer, Identity(always=True, start=1, increment=1, minvalue=1, maxvalue=2147483647, cycle=False, cache=1), primary_key=True, autoincrement=True)
     name: Mapped[str] = mapped_column(String(50), nullable=False)
     price: Mapped[decimal.Decimal] = mapped_column(Numeric(12, 2), nullable=False)
-    currency: Mapped[str] = mapped_column(CHAR(3), nullable=False, server_default=text("'AUD'::bpchar"))
     billing_interval: Mapped[str] = mapped_column(String(10), nullable=False)
     interval_count: Mapped[int] = mapped_column(SmallInteger, nullable=False, server_default=text('1'))
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text('true'))
-    submissions_per_period: Mapped[Optional[int]] = mapped_column(SmallInteger)
+    detailed_feedback: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text('false'))
+    submissions_per_month: Mapped[Optional[int]] = mapped_column(SmallInteger)
+    reviews_per_month: Mapped[Optional[int]] = mapped_column(SmallInteger)
+    extra_review_price: Mapped[Optional[decimal.Decimal]] = mapped_column(Numeric(12, 2))
+    submission_history_limit: Mapped[Optional[int]] = mapped_column(SmallInteger)
+    submission_history_months: Mapped[Optional[int]] = mapped_column(SmallInteger)
 
     subscriptions: Mapped[list['Subscriptions']] = relationship('Subscriptions', back_populates='plan')
 
@@ -255,21 +263,21 @@ class Submissions(Base):
 class Subscriptions(Base):
     __tablename__ = 'subscriptions'
     __table_args__ = (
-        CheckConstraint('ended_at IS NULL OR ended_at > started_at', name='ck_subscriptions_dates'),
+        CheckConstraint('end_date > start_date', name='ck_subscriptions_dates'),
         ForeignKeyConstraint(['plan_id'], ['subscription_plans.id'], name='subscriptions_plan_id_fkey'),
         ForeignKeyConstraint(['status_id'], ['subscription_statuses.id'], name='subscriptions_status_id_fkey'),
         ForeignKeyConstraint(['user_id'], ['users.id'], name='subscriptions_user_id_fkey'),
         PrimaryKeyConstraint('id', name='subscriptions_pkey'),
         Index('ix_subscriptions_plan', 'plan_id'),
-        Index('ix_subscriptions_user', 'user_id', 'started_at')
+        Index('ix_subscriptions_user', 'user_id', 'start_date')
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True, start=1, increment=1, minvalue=1, maxvalue=9223372036854775807, cycle=False, cache=1), primary_key=True, autoincrement=True)
     user_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
     plan_id: Mapped[int] = mapped_column(Integer, nullable=False)
     status_id: Mapped[int] = mapped_column(Integer, nullable=False)
-    started_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False)
-    ended_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
+    start_date: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False)
+    end_date: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False)
     cancelled_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
 
     plan: Mapped['SubscriptionPlans'] = relationship('SubscriptionPlans', back_populates='subscriptions')

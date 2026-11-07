@@ -21,6 +21,7 @@ from app.schemas.me import (
 
 NOW = datetime(2026, 10, 28, 6, 0, tzinfo=timezone.utc)
 STARTED = NOW - timedelta(days=10)
+ENDS = datetime(2026, 11, 18, 6, 0, tzinfo=timezone.utc)  # one subscription month after STARTED
 
 
 def integrity_error(constraint_name=None):
@@ -56,15 +57,15 @@ def make_subscription(
     user_id=123,
     plan_id=2,
     subscription_status=SubscriptionStatusEnum.ACTIVE,
-    started_at=STARTED,
+    start_date=STARTED,
 ):
     return NS(
         id=subscription_id,
         user_id=user_id,
         plan_id=plan_id,
         status_id=subscription_status.database_id,
-        started_at=started_at,
-        ended_at=None,
+        start_date=start_date,
+        end_date=ENDS,
         cancelled_at=None,
     )
 
@@ -106,9 +107,9 @@ def make_subscription_response(
         id=subscription_id,
         plan_id=plan_id,
         plan_name=plan_name,
-        started_at=STARTED,
+        start_date=STARTED,
         expires_at=expires_at,
-        ended_at=None,
+        end_date=ENDS,
         cancelled_at=None,
         status_name=subscription_status,
     )
@@ -138,8 +139,8 @@ def make_summary_row(
         "subscription_billing_interval": "month",
         "subscription_interval_count": 1,
         "subscription_status_id": subscription_status_id,
-        "subscription_started_at": STARTED,
-        "subscription_ended_at": None,
+        "subscription_start_date": STARTED,
+        "subscription_end_date": ENDS,
         "subscription_cancelled_at": None,
     }
 
@@ -206,7 +207,7 @@ def test_set_active_state_deactivates_user_and_subscription(monkeypatch):
     assert user.updated_by == 99
     assert subscription.status_id == SubscriptionStatusEnum.CANCELLED.database_id
     assert subscription.cancelled_at == NOW
-    assert subscription.ended_at == NOW
+    assert subscription.end_date == NOW
     db.commit.assert_called_once_with()
     assert_audit_actor(db, 99)
 
@@ -234,7 +235,7 @@ def test_set_active_state_reactivation_creates_free(monkeypatch):
 
     assert result is expected
     assert user.is_active is True
-    create_free.assert_called_once_with(db, user_id=user.id, started_at=NOW)
+    create_free.assert_called_once_with(db, user_id=user.id, start_date=NOW)
     db.commit.assert_called_once_with()
 
 
@@ -366,7 +367,7 @@ def test_change_role_teacher_to_student_creates_free(monkeypatch):
 
     assert result is expected
     assert user.role_id == UserRoleEnum.STUDENT.database_id
-    create_free.assert_called_once_with(db, user_id=user.id, started_at=NOW)
+    create_free.assert_called_once_with(db, user_id=user.id, start_date=NOW)
     assert_audit_actor(db, 99)
     db.commit.assert_called_once_with()
 
@@ -563,8 +564,8 @@ def test_create_subscription_writes_active_subscription(monkeypatch):
     assert subscription.status_id == (
         SubscriptionStatusEnum.ACTIVE.database_id
     )
-    assert subscription.started_at == NOW
-    assert subscription.ended_at is None
+    assert subscription.start_date == NOW
+    assert subscription.end_date == datetime(2026, 11, 28, 6, 0, tzinfo=timezone.utc)
     assert subscription.cancelled_at is None
     assert_audit_actor(db, 99)
     db.commit.assert_called_once_with()
@@ -863,7 +864,7 @@ def test_find_active_subscription_rejects_duplicates():
 
 
 def test_cancel_row_sets_status_and_satisfies_date_constraint():
-    subscription = make_subscription(started_at=NOW)
+    subscription = make_subscription(start_date=NOW)
     cancellation_time = NOW - timedelta(seconds=1)
 
     service.cancel_subscription_row(
@@ -875,7 +876,7 @@ def test_cancel_row_sets_status_and_satisfies_date_constraint():
         SubscriptionStatusEnum.CANCELLED.database_id
     )
     assert subscription.cancelled_at == cancellation_time
-    assert subscription.ended_at == NOW + timedelta(microseconds=1)
+    assert subscription.end_date == NOW + timedelta(microseconds=1)
 
 
 def test_subscription_response_maps_plan_and_status():
