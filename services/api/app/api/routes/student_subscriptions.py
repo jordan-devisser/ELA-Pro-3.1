@@ -64,8 +64,7 @@ def change_current_subscription_plan(
     return change_subscription_plan(
         db,
         user_id=current.user.id,
-        new_plan_id=request.plan_id,
-        actor_user_id=current.user.id
+        new_plan_id=request.plan_id
     )
 
 @router.post(
@@ -80,6 +79,5 @@ def cancel_current_subscription(
     return cancel_paid_subscription(
         db,
         user_id=current.user.id,
-        subscription_id=subscription_id,
-        actor_user_id=current.user.id
+        subscription_id=subscription_id
     )

@@ -337,7 +337,6 @@ def test_change_plan_cancels_old_and_creates_new_atomically(monkeypatch):
         db,
         user_id=42,
         new_plan_id=3,
-        actor_user_id=99,
         now=NOW,
     )
 
@@ -354,10 +353,6 @@ def test_change_plan_cancels_old_and_creates_new_atomically(monkeypatch):
     assert response.plan_name == "Pro"
     db.flush.assert_called_once_with()
     db.commit.assert_called_once_with()
-    statement, params = db.execute.call_args.args
-    assert "set_config" in str(statement)
-    assert params == {"actor_id": "99"}
-
 
 @pytest.mark.parametrize(
     "user",
@@ -379,7 +374,6 @@ def test_change_plan_rejects_ineligible_users(monkeypatch, user):
             db,
             user_id=42,
             new_plan_id=3,
-            actor_user_id=99,
         )
 
     assert exc_info.value.status_code == status.HTTP_409_CONFLICT
@@ -401,7 +395,6 @@ def test_change_plan_rejects_inactive_and_current_plan(monkeypatch):
             db,
             user_id=42,
             new_plan_id=3,
-            actor_user_id=99,
         )
 
     assert inactive_error.value.status_code == status.HTTP_409_CONFLICT
@@ -420,7 +413,6 @@ def test_change_plan_rejects_inactive_and_current_plan(monkeypatch):
             db,
             user_id=42,
             new_plan_id=2,
-            actor_user_id=99,
         )
 
     assert exc_info.value.status_code == status.HTTP_409_CONFLICT
@@ -457,7 +449,6 @@ def test_change_plan_rolls_back_integrity_error(monkeypatch):
             db,
             user_id=42,
             new_plan_id=3,
-            actor_user_id=99,
             now=NOW,
         )
 
@@ -495,7 +486,6 @@ def test_cancel_paid_subscription_replaces_it_with_free(monkeypatch):
         db,
         user_id=42,
         subscription_id=100,
-        actor_user_id=42,
         now=NOW,
     )
 
@@ -534,7 +524,6 @@ def test_cancel_rejects_free_subscription(monkeypatch):
             db,
             user_id=42,
             subscription_id=100,
-            actor_user_id=42,
         )
 
     assert exc_info.value.status_code == status.HTTP_409_CONFLICT
@@ -568,7 +557,6 @@ def test_cancel_rejects_non_current_subscription(
             db,
             user_id=42,
             subscription_id=50,
-            actor_user_id=42,
         )
 
     assert exc_info.value.status_code == expected_status

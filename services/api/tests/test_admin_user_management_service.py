@@ -155,14 +155,6 @@ def patch_status_configuration(monkeypatch):
     )
 
 
-def assert_audit_actor(db, actor_id):
-    statement, params = db.execute.call_args.args
-    assert str(statement) == (
-        "SELECT set_config('app.user_id', :actor_id, true)"
-    )
-    assert params == {"actor_id": str(actor_id)}
-
-
 def patch_subscription_lifecycle(monkeypatch, *, user, current):
     monkeypatch.setattr(
         service,
@@ -209,8 +201,6 @@ def test_set_active_state_deactivates_user_and_subscription(monkeypatch):
     assert subscription.cancelled_at == NOW
     assert subscription.end_date == NOW
     db.commit.assert_called_once_with()
-    assert_audit_actor(db, 99)
-
 
 def test_set_active_state_reactivation_creates_free(monkeypatch):
     db = MagicMock(spec=Session)
@@ -368,7 +358,6 @@ def test_change_role_teacher_to_student_creates_free(monkeypatch):
     assert result is expected
     assert user.role_id == UserRoleEnum.STUDENT.database_id
     create_free.assert_called_once_with(db, user_id=user.id, start_date=NOW)
-    assert_audit_actor(db, 99)
     db.commit.assert_called_once_with()
 
 
@@ -457,7 +446,6 @@ def test_create_subscription_rejects_ineligible_user(
             db=db,
             user_id=user.id,
             plan_id=2,
-            created_by_user_id=99,
         )
 
     assert exc_info.value.status_code == status.HTTP_409_CONFLICT
@@ -483,7 +471,6 @@ def test_create_subscription_rejects_inactive_plan(monkeypatch):
             db=db,
             user_id=user.id,
             plan_id=2,
-            created_by_user_id=99,
         )
 
     assert exc_info.value.status_code == status.HTTP_409_CONFLICT
@@ -516,7 +503,6 @@ def test_create_subscription_rejects_existing_active_subscription(
             db=db,
             user_id=user.id,
             plan_id=2,
-            created_by_user_id=99,
         )
 
     assert exc_info.value.status_code == status.HTTP_409_CONFLICT
@@ -552,7 +538,6 @@ def test_create_subscription_writes_active_subscription(monkeypatch):
         db=db,
         user_id=user.id,
         plan_id=2,
-        created_by_user_id=99,
         now=NOW,
     )
 
@@ -567,7 +552,6 @@ def test_create_subscription_writes_active_subscription(monkeypatch):
     assert subscription.start_date == NOW
     assert subscription.end_date == datetime(2026, 11, 28, 6, 0, tzinfo=timezone.utc)
     assert subscription.cancelled_at is None
-    assert_audit_actor(db, 99)
     db.commit.assert_called_once_with()
 
 
@@ -597,7 +581,6 @@ def test_create_subscription_rolls_back_integrity_error(monkeypatch):
             db=db,
             user_id=user.id,
             plan_id=2,
-            created_by_user_id=99,
             now=NOW,
         )
 
@@ -615,7 +598,6 @@ def test_cancel_subscription_delegates_to_shared_service(monkeypatch):
         db=db,
         user_id=123,
         subscription_id=456,
-        cancelled_by_user_id=99,
         now=NOW,
     )
 
@@ -624,7 +606,6 @@ def test_cancel_subscription_delegates_to_shared_service(monkeypatch):
         db,
         user_id=123,
         subscription_id=456,
-        actor_user_id=99,
         now=NOW,
     )
 
@@ -639,7 +620,6 @@ def test_change_plan_delegates_to_shared_service(monkeypatch):
         db=db,
         user_id=123,
         new_plan_id=3,
-        changed_by_user_id=99,
         now=NOW,
     )
 
@@ -648,7 +628,6 @@ def test_change_plan_delegates_to_shared_service(monkeypatch):
         db,
         user_id=123,
         new_plan_id=3,
-        actor_user_id=99,
         now=NOW,
     )
 

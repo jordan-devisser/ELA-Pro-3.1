@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 from typing import Any, Mapping
 
 from fastapi import HTTPException, status
-from sqlalchemy import and_, func, select, text
+from sqlalchemy import and_, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -70,8 +70,6 @@ def preregister_user (
     )
 
     try:
-        _set_audit_actor(db, created_by_user_id)
-
         db.add(user)
         db.commit()
 
@@ -176,8 +174,6 @@ def set_user_active_state(
         return get_user_for_admin(db, user_id)
 
     try:
-        _set_audit_actor(db, updated_by_user_id)
-
         if should_cancel_subscription:
             current_subscription, _current_plan = current
             cancel_subscription_row(
@@ -257,8 +253,6 @@ def change_user_role(
     changed_at = now or datetime.now(timezone.utc)
 
     try:
-        _set_audit_actor(db, updated_by_user_id)
-
         if should_cancel_subscription:
             current_subscription, _current_plan = current
 
@@ -296,7 +290,6 @@ def create_subscription(
         *,
         user_id: int,
         plan_id: int,
-        created_by_user_id: int,
         now: datetime | None = None
 ) -> FetchedSubscriptionSummaryResponse:
     user = _lock_user_for_management(db, user_id)
@@ -331,8 +324,6 @@ def create_subscription(
     )
 
     try:
-        _set_audit_actor(db, created_by_user_id)
-
         db.add(subscription)
         db.commit()
 
@@ -351,14 +342,12 @@ def cancel_subscription(
         *,
         user_id: int,
         subscription_id: int,
-        cancelled_by_user_id: int,
         now: datetime | None = None
 ) -> FetchedSubscriptionSummaryResponse:
     return cancel_paid_subscription(
         db,
         user_id=user_id,
         subscription_id=subscription_id,
-        actor_user_id=cancelled_by_user_id,
         now=now
     )
 
@@ -367,14 +356,12 @@ def change_subscription_plan(
         *,
         user_id: int,
         new_plan_id: int,
-        changed_by_user_id: int,
         now: datetime | None = None
 ) -> FetchedSubscriptionSummaryResponse:
     return change_plan_for_user(
         db,
         user_id=user_id,
         new_plan_id=new_plan_id,
-        actor_user_id=changed_by_user_id,
         now=now
     )
 
@@ -391,14 +378,6 @@ def _conflict(detail: str) -> HTTPException:
     return HTTPException(
         status_code=status.HTTP_409_CONFLICT,
         detail=detail
-    )
-
-def _set_audit_actor(db: Session, actor_user_id: int) -> None:
-    db.execute(
-        text(
-            "SELECT set_config('app.user_id', :actor_id, true)"
-        ),
-        {"actor_id": str(actor_user_id)}
     )
 
 def _configured_role(db: Session, role: UserRoleEnum) -> UserRoles:
