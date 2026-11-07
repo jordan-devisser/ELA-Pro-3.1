@@ -29,6 +29,7 @@ from app.services.teacher_reviews import (
     ReviewRequestInvalidTeacherError,
     TeacherReviewAlreadyCompletedError,
     TeacherReviewQuotesNotFoundError,
+    TeacherReviewLowersGradeError,
     TeacherReviewSubmissionNotFoundError,
     list_review_requests_for_teacher,
     reassign_review_request,
@@ -180,6 +181,7 @@ def reassign_request(
         response_model=TeacherReviewSubmitResponse,
         status_code=status.HTTP_201_CREATED
 )
+
 def submit_review(
     submission_id: int,
     payload: TeacherReviewSubmitRequest,
@@ -222,6 +224,24 @@ def submit_review(
                 "code": "quotes_not_found",
                 "message": "Some annotation quotes could not be found in the Student's writing",
                 "quotes": exc.quotes
+            }
+        ) from exc
+
+    except TeacherReviewLowersGradeError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={
+                "code": "grade_lowered",
+                "message": "A review can keep a band the same or raise it, but not lower it",
+                "criteria": [
+                    {
+                        "criterion": lowered.criterion,
+                        "current_band": lowered.current_band,
+                        "submitted_band": lowered.submitted_band
+                    }
+                    for lowered in exc.lowered
+                ]
             }
         ) from exc
 

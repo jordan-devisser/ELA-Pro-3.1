@@ -22,7 +22,7 @@ Saving a review
 - TeacherReviewSubmitRequest is a teacher's grade for one task: a feedback summary, and a band, comment and annotations for each
   criterion. It mirrors the AI's grade (see schemas/grading.py), so a teacher who agrees with the AI can send its grade back
   unchanged. Each annotation is a quote copied from the Student's writing, which the backend finds in the text, just as it does
-  for the AI. Text fields are trimmed, and must not be blank.
+  for the AI. Text fields are trimmed, and must not be blank. No criterion's band may be lower than the task's current band.
 """
 
 from datetime import datetime

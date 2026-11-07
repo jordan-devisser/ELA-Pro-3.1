@@ -32,6 +32,10 @@ already been reviewed.
 TeacherReviewQuotesNotFoundError lists the quotes so the teacher can fix them. (The AI's unfound quotes are dropped instead,
 because nobody is there to fix them.)
 
+    3b) As in IELTS, a review can keep a grade the same or raise it, but never lower it. If any criterion's band is below the
+    task's current band for that criterion (the AI's grade), nothing is saved and TeacherReviewLowersGradeError
+    lists those criteria. A task with no grade yet (the AI failed) can be given any bands.
+
 4) Save the review as a new results revision (grader_type 'human', graded_by the teacher), with one results_detail row per
 criterion and one results_annotations row per annotation. The overall band is worked out the same way as for the AI. A teacher
 who agrees with the AI still sends the full grade, and it is still saved as a new revision, so agreement is recorded too.
@@ -96,7 +100,18 @@ class TeacherReviewQuotesNotFoundError(Exception):
         super().__init__("Some quotes could not be found in the Student's writing")
         self.quotes = quotes
 
+class TeacherReviewLowersGradeError(Exception):
+    def __init__(self, lowered: list["LoweredCriterion"]):
+        super().__init__("A review cannot lower a criterion's band")
+        self.lowered = lowered
+
 # INTERNAL DATA CLASSES
+
+@dataclass(frozen=True)
+class LoweredCriterion:
+    criterion: str
+    current_band: float
+    submitted_band: float
 
 @dataclass(frozen=True)
 class TeacherSummary:
@@ -286,6 +301,10 @@ def submit_teacher_review(
         select(func.max(ResultsOverall.revision))
         .where(ResultsOverall.response_id == response.id)
     )
+
+    if latest_revision is not None:
+        _reject_lowered_bands(db, response_id=response.id, revision=latest_revision, criteria=criteria)
+
     revision = (latest_revision or 0) + 1
     overall_band = calculate_overall_band([criterion.band for criterion in criteria.values()])
 
@@ -343,6 +362,30 @@ def submit_teacher_review(
         overall_band=float(overall_band),
         review_request=get_review_request_for_teacher(db, submission_id=submission_id)
     )
+
+def _reject_lowered_bands(db: Session, *, response_id: int, revision: int, criteria: dict) -> None:
+    current_details = db.scalars(
+        select(ResultsDetail)
+        .join(ResultsOverall, ResultsDetail.overall_id == ResultsOverall.id)
+        .where(
+            ResultsOverall.response_id == response_id,
+            ResultsOverall.revision == revision
+        )
+    ).all()
+
+    fields_by_id = {criteria_id: field for field, criteria_id in CRITERIA_IDS.items()}
+    lowered = [
+        LoweredCriterion(
+            criterion=fields_by_id[detail.criteria_id],
+            current_band=float(detail.band),
+            submitted_band=float(criteria[fields_by_id[detail.criteria_id]].band)
+        )
+        for detail in sorted(current_details, key=lambda d: d.criteria_id)
+        if criteria[fields_by_id[detail.criteria_id]].band < detail.band
+    ]
+
+    if lowered:
+        raise TeacherReviewLowersGradeError(lowered)
 
 def _locate_annotations(response_text: str, criteria: dict) -> dict[str, list[tuple[int, int]]]:
     spans_by_field: dict[str, list[tuple[int, int]]] = {}
