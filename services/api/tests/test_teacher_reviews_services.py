@@ -263,3 +263,72 @@ def test_get_review_request_statuses(db):
 
     assert svc.get_review_request_statuses(db, [100, 101, 102]) == {100: Status.pending, 101: Status.completed}
     assert svc.get_review_request_statuses(db, []) == {}
+
+# NO LOWERING A GRADE
+
+def current_bands(db, bands):
+    # The task's current grade: one results_detail row per criterion
+    db.scalars.return_value.all.return_value = [
+        NS(criteria_id=criteria_id, band=Decimal(str(band))) for criteria_id, band in zip((1, 2, 3, 4), bands)
+    ]
+
+
+def test_submit_review_rejects_a_lowered_criterion_and_saves_nothing(db):
+    lock_rows(db, [request_row(11, 1), request_row(12, 2)])
+    current_bands(db, (7, 7, 7, 6))  # review() sends 7, 7, 6, 6
+
+    with pytest.raises(svc.TeacherReviewLowersGradeError) as exc:
+        svc.submit_teacher_review(db, teacher_id=9, submission_id=100, task_number=1, review=review())
+
+    assert exc.value.lowered == [svc.LoweredCriterion("lexical_resource", 7.0, 6.0)]
+    db.add.assert_not_called()
+
+
+def test_submit_review_compares_against_the_latest_revision(db, monkeypatch):
+    lock_rows(db, [request_row(11, 1), request_row(12, 2)], latest_revision=2)
+    current_bands(db, (7, 7, 6, 6))
+    monkeypatch.setattr(svc, "get_review_request_for_teacher", lambda db, submission_id: None)
+
+    saved = svc.submit_teacher_review(db, teacher_id=9, submission_id=100, task_number=1, review=review(), now=NOW)
+
+    assert saved.revision == 3
+    sql = compiled(db.scalars.call_args.args[0])
+    assert "results_overall.response_id = 1" in sql and "results_overall.revision = 2" in sql
+
+
+def test_submit_review_allows_same_or_higher_bands(db, monkeypatch):
+    lock_rows(db, [request_row(11, 1), request_row(12, 2)])
+    current_bands(db, (6, 7, 5, 6))  # review() sends 7, 7, 6, 6: one raised, one raised, two the same
+    monkeypatch.setattr(svc, "get_review_request_for_teacher", lambda db, submission_id: None)
+
+    saved = svc.submit_teacher_review(db, teacher_id=9, submission_id=100, task_number=1, review=review(), now=NOW)
+
+    assert saved.overall_band == 6.5
+
+
+def test_submit_review_has_no_floor_when_the_ai_failed(db, monkeypatch):
+    lock_rows(db, [request_row(11, 1), request_row(12, 2)], latest_revision=None)
+    monkeypatch.setattr(svc, "get_review_request_for_teacher", lambda db, submission_id: None)
+
+    saved = svc.submit_teacher_review(db, teacher_id=9, submission_id=100, task_number=1, review=review(band=1), now=NOW)
+
+    assert saved.revision == 1
+    db.scalars.assert_not_called()
+
+
+# LIST TEACHERS
+
+def test_list_teachers_returns_active_teachers_with_pending_counts(db):
+    db.execute.return_value.all.return_value = [(user(4, "Jill", "Brown"), 13), (user(25, "Grace", "Okafor"), 0)]
+
+    teachers = svc.list_teachers(db)
+
+    assert teachers == [
+        svc.TeacherSummary(4, "Jill", "Brown", "user4@example.com", 13),
+        svc.TeacherSummary(25, "Grace", "Okafor", "user25@example.com", 0),
+    ]
+    sql = compiled(db.execute.call_args.args[0])
+    assert "users.role_id = 2" in sql and "users.is_active IS true" in sql
+    assert "count(DISTINCT submission_responses.submission_id)" in sql
+    assert "review_requests.status = 'pending'" in sql
+    assert "LEFT OUTER JOIN" in sql  # teachers with an empty queue are still listed

@@ -80,6 +80,7 @@ def api(monkeypatch):
 
 @pytest.mark.parametrize("method, path", [
     ("get", "/submissions"),
+    ("get", "/teachers"),
     ("get", "/submissions/100"),
     ("get", "/review-requests"),
     ("patch", "/review-requests/100/assignee"),
@@ -226,6 +227,7 @@ def test_submit_review_rejects_task_3(api):
     (svc.ReviewRequestNotFoundError(), 404, None),
     (svc.TeacherReviewAlreadyCompletedError(), 409, "task_already_reviewed"),
     (svc.TeacherReviewQuotesNotFoundError(["Trains"]), 422, "quotes_not_found"),
+    (svc.TeacherReviewLowersGradeError([svc.LoweredCriterion("lexical_resource", 7.0, 6.0)]), 422, "grade_lowered"),
     (svc.ReviewRequestUnavailableError("bad rows"), 503, None),
 ])
 def test_submit_review_errors_roll_back(api, monkeypatch, error, expected, code):
@@ -284,3 +286,27 @@ def test_teacher_detail_404s_unsubmitted_exam():
 
     with pytest.raises(results_svc.SubmissionResultsNotFoundError):
         results_svc.get_submission_detail_for_teacher(db, submission_id=100)
+
+# TEACHERS
+
+def test_list_teachers_returns_names_and_pending_counts(api, monkeypatch):
+    monkeypatch.setattr(routes, "list_teachers", Mock(return_value=[svc.TeacherSummary(9, "Tess", "Teacher", "tess@example.com", 3)]))
+
+    response = api.client.get(f"{BASE}/teachers")
+
+    assert response.status_code == 200
+    assert response.json() == [
+        {"user_id": 9, "first_name": "Tess", "last_name": "Teacher", "email": "tess@example.com", "pending_review_requests": 3}
+    ]
+
+
+def test_grade_lowered_error_lists_the_criteria(api, monkeypatch):
+    error = svc.TeacherReviewLowersGradeError([svc.LoweredCriterion("lexical_resource", 7.0, 6.0)])
+    monkeypatch.setattr(routes, "submit_teacher_review", Mock(side_effect=error))
+
+    response = api.client.post(f"{BASE}/review-requests/100/tasks/1/review", json=REVIEW)
+
+    assert response.status_code == 422
+    assert response.json()["detail"]["criteria"] == [
+        {"criterion": "lexical_resource", "current_band": 7.0, "submitted_band": 6.0}
+    ]

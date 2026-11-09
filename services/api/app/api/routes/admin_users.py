@@ -137,8 +137,7 @@ def create_user_subscription(
     return create_subscription(
         db=db,
         user_id=user_id,
-        plan_id=request.plan_id,
-        created_by_user_id=current.user.id
+        plan_id=request.plan_id
     )
 
 @router.post(
@@ -154,8 +153,7 @@ def cancel_user_subscription(
     return cancel_subscription(
         db=db,
         user_id=user_id,
-        subscription_id=subscription_id,
-        cancelled_by_user_id=current.user.id
+        subscription_id=subscription_id
     )
 
 @router.post(
@@ -171,8 +169,7 @@ def change_user_subscription_plan(
     return change_subscription_plan(
         db=db,
         user_id=user_id,
-        new_plan_id=request.plan_id,
-        changed_by_user_id=current.user.id
+        new_plan_id=request.plan_id
     )
 
 @subscription_plans_router.get(

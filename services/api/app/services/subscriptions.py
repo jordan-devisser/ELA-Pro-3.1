@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
 from fastapi import HTTPException, status
-from sqlalchemy import or_, select, text
+from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -197,7 +197,6 @@ def change_subscription_plan(
         *,
         user_id: int,
         new_plan_id: int,
-        actor_user_id: int,
         now: datetime | None = None
 ) -> FetchedSubscriptionSummaryResponse:
     user = lock_user_for_subscription_management(db, user_id=user_id)
@@ -227,8 +226,6 @@ def change_subscription_plan(
     changed_at = _utc_now(now)
 
     try:
-        _set_audit_actor(db, actor_user_id)
-
         cancel_subscription_row(current_subscription, cancelled_at=changed_at)
 
         # Cease active row before inserting replacement
@@ -259,7 +256,6 @@ def cancel_paid_subscription(
         *,
         user_id: int,
         subscription_id: int,
-        actor_user_id: int,
         now: datetime | None = None
 ) -> FetchedSubscriptionSummaryResponse:
     user = lock_user_for_subscription_management(db, user_id=user_id)
@@ -299,8 +295,6 @@ def cancel_paid_subscription(
     cancelled_at = _utc_now(now)
 
     try:
-        _set_audit_actor(db, actor_user_id)
-
         cancel_subscription_row(
             current_subscription,
             cancelled_at=cancelled_at
@@ -599,17 +593,6 @@ def _validate_supported_plan(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="This subscription plan is temporarily unavailable. Please select another plan. (e09ea1)"
         )
-
-def _set_audit_actor(
-        db: Session,
-        actor_user_id: int
-) -> None:
-    db.execute(
-        text(
-            "SELECT set_config('app.user_id', :actor_id, true)"
-        ),
-        {"actor_id": str(actor_user_id)}
-    )
 
 def _utc_now(value: datetime | None) -> datetime:
     if value is None:

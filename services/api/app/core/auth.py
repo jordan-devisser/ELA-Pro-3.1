@@ -13,7 +13,7 @@ from collections.abc import Iterable
 from typing import Callable
 
 from app.core.settings import get_settings
-from app.db.session import get_db
+from app.db.session import get_db, set_audit_user
 from app.services.subscriptions import create_free_subscription
 from app.models.tables import Users, UserIdentities, UserRoles
 from app.schemas.me import (
@@ -61,6 +61,9 @@ def get_current_user(
 
     claims = _validate_access_token(credentials.credentials)
     user = _sync_user_from_entra_claims(db, claims)
+
+    # Every change this request makes from here on is logged as made by this user
+    set_audit_user(db, user.id)
 
     return AuthenticatedUser(user=user, claims=claims)
 

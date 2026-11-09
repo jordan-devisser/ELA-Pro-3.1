@@ -115,7 +115,7 @@ def test_active_plan_endpoint_calls_filtered_plan_service(api, monkeypatch):
     service.assert_called_once_with(api.db)
 
 
-def test_change_plan_endpoint_uses_authenticated_student_as_actor(api, monkeypatch):
+def test_change_plan_endpoint_uses_authenticated_user_id(api, monkeypatch):
     expected = make_subscription_response(
         subscription_id=200,
         plan_id=3,
@@ -135,7 +135,6 @@ def test_change_plan_endpoint_uses_authenticated_student_as_actor(api, monkeypat
         api.db,
         user_id=42,
         new_plan_id=3,
-        actor_user_id=42,
     )
 
 
@@ -171,7 +170,6 @@ def test_cancel_endpoint_uses_authenticated_student_id(api, monkeypatch):
         api.db,
         user_id=42,
         subscription_id=100,
-        actor_user_id=42,
     )
 
 

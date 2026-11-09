@@ -28,7 +28,6 @@ class FakeDb:
         self.commit_error = commit_error
 
         self.scalar_statements = []
-        self.executed = []
         self.added = []
         self.refreshed = []
 
@@ -38,9 +37,6 @@ class FakeDb:
     def scalar(self, statement):
         self.scalar_statements.append(statement)
         return self.scalar_results.pop(0)
-
-    def execute(self, statement, params):
-        self.executed.append((statement, params))
 
     def add(self, obj):
         self.added.append(obj)
@@ -129,14 +125,6 @@ def test_preregister_user_creates_requested_privileged_user(
     assert role_id in role_statement.compile().params.values()
     assert "WHERE user_roles.id" in role_query
 
-    # The audit actor is configured before the insert.
-    assert len(db.executed) == 1
-    audit_statement, audit_params = db.executed[0]
-    assert str(audit_statement) == (
-        "SELECT set_config('app.user_id', :actor_id, true)"
-    )
-    assert audit_params == {"actor_id": "99"}
-
 
 def test_preregister_user_rejects_existing_email_before_writing():
     db = FakeDb([456])
@@ -151,7 +139,6 @@ def test_preregister_user_rejects_existing_email_before_writing():
     assert exc_info.value.status_code == status.HTTP_409_CONFLICT
 
     assert len(db.scalar_statements) == 1
-    assert db.executed == []
     assert db.added == []
     assert db.commits == 0
     assert db.rollbacks == 0
@@ -182,7 +169,6 @@ def test_preregister_user_fails_when_database_role_is_missing(
         == status.HTTP_500_INTERNAL_SERVER_ERROR
     )
 
-    assert db.executed == []
     assert db.added == []
     assert db.commits == 0
     assert db.rollbacks == 0

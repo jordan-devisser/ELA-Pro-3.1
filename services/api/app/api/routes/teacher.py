@@ -9,6 +9,7 @@ from app.schemas.me import UserRoleEnum
 from app.schemas.review_requests import ReviewRequestStatus
 from app.schemas.teacher import (
     ReviewRequestReassignRequest,
+    TeacherListItemResponse,
     TeacherReviewRequestResponse,
     TeacherReviewSubmitRequest,
     TeacherReviewSubmitResponse,
@@ -23,10 +24,12 @@ from app.services.submission_results import (
     list_submission_summaries_for_teacher
 )
 from app.services.teacher_reviews import (
+    list_teachers,
     ReviewRequestAlreadyCompletedError,
     ReviewRequestInvalidTeacherError,
     TeacherReviewAlreadyCompletedError,
     TeacherReviewQuotesNotFoundError,
+    TeacherReviewLowersGradeError,
     TeacherReviewSubmissionNotFoundError,
     list_review_requests_for_teacher,
     reassign_review_request,
@@ -83,6 +86,15 @@ def get_submission(
         ) from exc
 
     return TeacherSubmissionDetailResponse.model_validate(detail)
+
+# TEACHERS
+
+@router.get("/teachers", response_model=list[TeacherListItemResponse])
+def get_teachers(
+    current: AuthenticatedUser = Depends(require_role(UserRoleEnum.TEACHER)),
+    db: Session = Depends(get_db)
+) -> list[TeacherListItemResponse]:
+    return [TeacherListItemResponse.model_validate(teacher) for teacher in list_teachers(db)]
 
 # REVIEW REQUESTS
 
@@ -169,6 +181,7 @@ def reassign_request(
         response_model=TeacherReviewSubmitResponse,
         status_code=status.HTTP_201_CREATED
 )
+
 def submit_review(
     submission_id: int,
     payload: TeacherReviewSubmitRequest,
@@ -211,6 +224,24 @@ def submit_review(
                 "code": "quotes_not_found",
                 "message": "Some annotation quotes could not be found in the Student's writing",
                 "quotes": exc.quotes
+            }
+        ) from exc
+
+    except TeacherReviewLowersGradeError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={
+                "code": "grade_lowered",
+                "message": "A review can keep a band the same or raise it, but not lower it",
+                "criteria": [
+                    {
+                        "criterion": lowered.criterion,
+                        "current_band": lowered.current_band,
+                        "submitted_band": lowered.submitted_band
+                    }
+                    for lowered in exc.lowered
+                ]
             }
         ) from exc
 

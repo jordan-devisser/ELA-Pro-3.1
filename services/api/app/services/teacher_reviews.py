@@ -11,6 +11,9 @@ list_review_requests_for_teacher() returns review requests, one per exam, filter
 - 'completed' means both tasks have been reviewed. These come newest first.
 - None means both. Cancelled requests are never returned.
 
+list_teachers() returns every active teacher, with how many exams are waiting in their queue, so the frontend can offer a
+list to reassign requests to.
+
 get_review_request_for_teacher() returns one exam's active request, or None, for the teacher's exam screen.
 get_review_request_statuses() returns the request status of each exam that has one, for the teacher's exam list.
 
@@ -28,6 +31,10 @@ already been reviewed.
 3) Find each annotation's quote in the Student's writing. If any quote cannot be found, nothing is saved, and
 TeacherReviewQuotesNotFoundError lists the quotes so the teacher can fix them. (The AI's unfound quotes are dropped instead,
 because nobody is there to fix them.)
+
+    3b) As in IELTS, a review can keep a grade the same or raise it, but never lower it. If any criterion's band is below the
+    task's current band for that criterion (the AI's grade), nothing is saved and TeacherReviewLowersGradeError
+    lists those criteria. A task with no grade yet (the AI failed) can be given any bands.
 
 4) Save the review as a new results revision (grader_type 'human', graded_by the teacher), with one results_detail row per
 criterion and one results_annotations row per annotation. The overall band is worked out the same way as for the AI. A teacher
@@ -93,7 +100,26 @@ class TeacherReviewQuotesNotFoundError(Exception):
         super().__init__("Some quotes could not be found in the Student's writing")
         self.quotes = quotes
 
+class TeacherReviewLowersGradeError(Exception):
+    def __init__(self, lowered: list["LoweredCriterion"]):
+        super().__init__("A review cannot lower a criterion's band")
+        self.lowered = lowered
+
 # INTERNAL DATA CLASSES
+
+@dataclass(frozen=True)
+class LoweredCriterion:
+    criterion: str
+    current_band: float
+    submitted_band: float
+
+@dataclass(frozen=True)
+class TeacherSummary:
+    user_id: int
+    first_name: str
+    last_name: str
+    email: str
+    pending_review_requests: int
 
 @dataclass(frozen=True)
 class UserSummary:
@@ -155,6 +181,40 @@ def list_review_requests_for_teacher(
         if summary is not None:
             summaries.append(summary)
     return summaries
+
+def list_teachers(db: Session) -> list[TeacherSummary]:
+    # Exams with at least one task still pending in each teacher's queue
+    pending = (
+        select(
+            ReviewRequests.assigned_to.label("teacher_id"),
+            func.count(SubmissionResponses.submission_id.distinct()).label("pending_count")
+        )
+        .join(SubmissionResponses, ReviewRequests.response_id == SubmissionResponses.id)
+        .where(ReviewRequests.status == PENDING)
+        .group_by(ReviewRequests.assigned_to)
+        .subquery()
+    )
+
+    rows = db.execute(
+        select(Users, func.coalesce(pending.c.pending_count, 0))
+        .outerjoin(pending, pending.c.teacher_id == Users.id)
+        .where(
+            Users.role_id == UserRoleEnum.TEACHER.database_id,
+            Users.is_active.is_(True)
+        )
+        .order_by(Users.first_name, Users.last_name, Users.id)
+    ).all()
+
+    return [
+        TeacherSummary(
+            user_id=user.id,
+            first_name=user.first_name,
+            last_name=user.last_name,
+            email=user.email,
+            pending_review_requests=pending_count
+        )
+        for user, pending_count in rows
+    ]
 
 def get_review_request_for_teacher(db: Session, *, submission_id: int) -> TeacherReviewRequestSummary | None:
     rows = _load_request_rows(db, [submission_id]).get(submission_id, [])
@@ -241,6 +301,10 @@ def submit_teacher_review(
         select(func.max(ResultsOverall.revision))
         .where(ResultsOverall.response_id == response.id)
     )
+
+    if latest_revision is not None:
+        _reject_lowered_bands(db, response_id=response.id, revision=latest_revision, criteria=criteria)
+
     revision = (latest_revision or 0) + 1
     overall_band = calculate_overall_band([criterion.band for criterion in criteria.values()])
 
@@ -298,6 +362,30 @@ def submit_teacher_review(
         overall_band=float(overall_band),
         review_request=get_review_request_for_teacher(db, submission_id=submission_id)
     )
+
+def _reject_lowered_bands(db: Session, *, response_id: int, revision: int, criteria: dict) -> None:
+    current_details = db.scalars(
+        select(ResultsDetail)
+        .join(ResultsOverall, ResultsDetail.overall_id == ResultsOverall.id)
+        .where(
+            ResultsOverall.response_id == response_id,
+            ResultsOverall.revision == revision
+        )
+    ).all()
+
+    fields_by_id = {criteria_id: field for field, criteria_id in CRITERIA_IDS.items()}
+    lowered = [
+        LoweredCriterion(
+            criterion=fields_by_id[detail.criteria_id],
+            current_band=float(detail.band),
+            submitted_band=float(criteria[fields_by_id[detail.criteria_id]].band)
+        )
+        for detail in sorted(current_details, key=lambda d: d.criteria_id)
+        if criteria[fields_by_id[detail.criteria_id]].band < detail.band
+    ]
+
+    if lowered:
+        raise TeacherReviewLowersGradeError(lowered)
 
 def _locate_annotations(response_text: str, criteria: dict) -> dict[str, list[tuple[int, int]]]:
     spans_by_field: dict[str, list[tuple[int, int]]] = {}

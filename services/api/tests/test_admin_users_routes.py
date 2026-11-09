@@ -549,7 +549,6 @@ def test_create_subscription_endpoint_calls_service(
         db=api.db,
         user_id=123,
         plan_id=2,
-        created_by_user_id=99,
     )
 
 
@@ -573,7 +572,6 @@ def test_cancel_subscription_endpoint_calls_service(
         db=api.db,
         user_id=123,
         subscription_id=456,
-        cancelled_by_user_id=99,
     )
 
 
@@ -600,7 +598,6 @@ def test_change_plan_endpoint_calls_service(api, monkeypatch):
         db=api.db,
         user_id=123,
         new_plan_id=3,
-        changed_by_user_id=99,
     )
 
 
