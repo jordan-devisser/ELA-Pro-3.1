@@ -194,6 +194,19 @@ export function useSubmissionHistory() {
     setSubmissionDetails(current => ({ ...current, [submissionId]: detail }))
   }, [requestApi])
 
+  const loadReviewRequests = useCallback(async (submissionIds: number[]) => {
+    const details = await Promise.all(
+      submissionIds.map(submissionId =>
+        requestApi<SubmissionDetail>(`${SUBMISSIONS_PATH}/${submissionId}`),
+      ),
+    )
+    setSubmissionDetails(current => ({
+      ...current,
+      ...Object.fromEntries(details.map(detail => [detail.submission_id, detail])),
+    }))
+    return details.flatMap(detail => detail.review_request ? [detail.review_request] : [])
+  }, [requestApi])
+
   const requestTeacherReview = useCallback(
     async (submissionId: number, task1Comment: string, task2Comment: string) => {
       setReviewActionLoadingId(submissionId)
@@ -364,6 +377,7 @@ export function useSubmissionHistory() {
     expandedRow,
     isLoadingSubmissions,
     loadingDetailId,
+    loadReviewRequests,
     requestTeacherReview,
     reviewActionError,
     reviewActionLoadingId,

@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useStudentSubscriptions } from '../../components/Subscription'
 import WelcomeBanner from '../../components/WelcomeBanner'
@@ -37,58 +37,11 @@ const formatDate = (date: string | null) =>
       })
     : '—'
 
-const addBillingInterval = (date: Date, plan: { billing_interval: string; interval_count: number }) => {
-  const monthsToAdd = plan.billing_interval === 'year'
-    ? plan.interval_count * 12
-    : plan.billing_interval === 'month'
-      ? plan.interval_count
-      : null
-  if (monthsToAdd === null) return null
-
-  const monthIndex = date.getUTCFullYear() * 12 + date.getUTCMonth() + monthsToAdd
-  const year = Math.floor(monthIndex / 12)
-  const month = monthIndex % 12
-  const day = Math.min(date.getUTCDate(), new Date(Date.UTC(year, month + 1, 0)).getUTCDate())
-  return new Date(Date.UTC(
-    year,
-    month,
-    day,
-    date.getUTCHours(),
-    date.getUTCMinutes(),
-    date.getUTCSeconds(),
-    date.getUTCMilliseconds(),
-  ))
-}
-
-const currentBillingPeriod = (
-  startedAt: string,
-  plan: { billing_interval: string; interval_count: number },
-  now: Date,
-) => {
-  const start = new Date(startedAt)
-  if (Number.isNaN(start.getTime())) return { start: now, end: null }
-
-  let periodStart = start
-  let periodEnd = addBillingInterval(periodStart, plan)
-  while (periodEnd && periodEnd <= now) {
-    periodStart = periodEnd
-    periodEnd = addBillingInterval(periodStart, plan)
-  }
-  while (periodStart > now) {
-    const previousStart = new Date(periodStart)
-    if (plan.billing_interval === 'month') {
-      previousStart.setUTCMonth(previousStart.getUTCMonth() - plan.interval_count)
-    } else if (plan.billing_interval === 'year') {
-      previousStart.setUTCFullYear(previousStart.getUTCFullYear() - plan.interval_count)
-    } else {
-      break
-    }
-    if (previousStart >= periodStart) break
-    periodStart = previousStart
-    periodEnd = addBillingInterval(periodStart, plan)
-  }
-  return { start: periodStart, end: periodEnd }
-}
+const formatCurrency = (amount: number) =>
+  new Intl.NumberFormat('en-AU', {
+      style: 'currency',
+      currency: 'AUD',
+  }).format(amount)
 
 const formatCountdown = (seconds: number) => {
   const hours = Math.floor(seconds / 3600)
@@ -138,6 +91,7 @@ function StudentDashboard({
     isLoadingSubmissions,
     loadingDetailId,
     cancelTeacherReview,
+    loadReviewRequests,
     requestTeacherReview,
     reviewActionError,
     reviewActionLoadingId,
@@ -157,22 +111,24 @@ function StudentDashboard({
     reload: reloadSubscription,
   } = useStudentSubscriptions()
   const currentPlan = plans.find(plan => plan.id === currentSubscription?.plan_id)
-  const planName = currentPlan?.name.toLowerCase()
-  const isFreePlan = planName === 'free'
-  const canViewFullFeedback = planName === 'starter' || planName === 'pro'
+  const canViewFullFeedback = currentPlan?.detailed_feedback ?? false
+  const isFreePlan = currentPlan?.name.toLowerCase() === 'free'
   const visibleAttempts = useMemo(() => {
     if (!currentPlan) return []
-    if (isFreePlan) return sortedAttempts.slice(0, 5)
-    if (planName === 'starter') {
+    let attempts = sortedAttempts
+    if (currentPlan.submission_history_months !== null) {
       const historyStart = new Date()
-      historyStart.setFullYear(historyStart.getFullYear() - 1)
-      return sortedAttempts.filter(attempt => {
+      historyStart.setMonth(historyStart.getMonth() - currentPlan.submission_history_months)
+      attempts = attempts.filter(attempt => {
         const submissionDate = new Date(attempt.submitted_at ?? attempt.started_at)
         return submissionDate >= historyStart
       })
     }
-    return sortedAttempts
-  }, [currentPlan, isFreePlan, planName, sortedAttempts])
+    if (currentPlan.submission_history_limit !== null) {
+      attempts = attempts.slice(0, currentPlan.submission_history_limit)
+    }
+    return attempts
+  }, [currentPlan, sortedAttempts])
   const visibleSubmissionIds = useMemo(
     () => new Set(visibleAttempts.map(attempt => attempt.submission_id)),
     [visibleAttempts],
@@ -181,18 +137,100 @@ function StudentDashboard({
     () => trendPoints.filter(point => visibleSubmissionIds.has(Number(point.id))),
     [trendPoints, visibleSubmissionIds],
   )
+  const reviewPeriod = useMemo(() => ({
+    start: currentSubscription ? new Date(currentSubscription.start_date) : null,
+    end: currentSubscription?.expires_at ? new Date(currentSubscription.expires_at) : null,
+  }), [currentSubscription])
+  const reviewPeriodSubmissionIds = useMemo(() => {
+    const { start, end } = reviewPeriod
+    if (!start || !end) return []
+    return sortedAttempts
+      .filter(attempt => {
+        if (!attempt.submitted_at) return false
+        const submittedAt = new Date(attempt.submitted_at)
+        return submittedAt >= start && submittedAt < end
+      })
+      .map(attempt => attempt.submission_id)
+  }, [reviewPeriod, sortedAttempts])
+  const [reviewUsageRefresh, setReviewUsageRefresh] = useState(0)
+  const reviewUsageKey = `${currentSubscription?.id ?? ''}:${reviewPeriodSubmissionIds.join(',')}:${reviewUsageRefresh}`
+  const [reviewUsageState, setReviewUsageState] = useState<{
+    key: string
+    requests: { requested_at: string }[]
+    error: string | null
+  }>({ key: '', requests: [], error: null })
+  useEffect(() => {
+    if (isLoadingSubmissions || isLoadingSubscription || submissionError || subscriptionError) return
+    if (currentPlan?.reviews_per_month === 0 || currentPlan?.reviews_per_month === null) return
+
+    let active = true
+    void loadReviewRequests(reviewPeriodSubmissionIds)
+      .then(requests => {
+        if (active) {
+          setReviewUsageState({
+            key: reviewUsageKey,
+            requests,
+            error: null,
+          })
+        }
+      })
+      .catch(error => {
+        if (active) {
+          setReviewUsageState({
+            key: reviewUsageKey,
+            requests: [],
+            error: error instanceof Error ? error.message : 'Unable to check monthly review usage.',
+          })
+        }
+      })
+    return () => {
+      active = false
+    }
+  }, [
+    isLoadingSubmissions,
+    isLoadingSubscription,
+    currentPlan,
+    loadReviewRequests,
+    reviewPeriodSubmissionIds,
+    reviewUsageKey,
+    submissionError,
+    subscriptionError,
+  ])
+  const reviewUsageIsLoading = reviewUsageState.key !== reviewUsageKey
+  const reviewUsageError = reviewUsageIsLoading ? null : reviewUsageState.error
+  const includedReviewsUsed = reviewUsageIsLoading || reviewUsageError
+    ? null
+    : reviewUsageState.requests.filter(request => {
+      const requestedAt = new Date(request.requested_at)
+      return reviewPeriod.start !== null
+        && reviewPeriod.end !== null
+        && requestedAt >= reviewPeriod.start
+        && requestedAt < reviewPeriod.end
+    }).length
+  const includedReviewsRemaining = currentPlan?.reviews_per_month === null
+    ? null
+    : currentPlan?.reviews_per_month === 0
+      ? 0
+      : currentPlan && includedReviewsUsed !== null
+        ? Math.max(0, currentPlan.reviews_per_month - includedReviewsUsed)
+        : null
+  const reviewQuotaIsKnown = currentPlan?.reviews_per_month === 0
+    || currentPlan?.reviews_per_month === null
+    || (!reviewUsageIsLoading && !reviewUsageError)
+  const [pendingExtraReviewSubmission, setPendingExtraReviewSubmission] = useState<number | null>(null)
+  const [extraReviewCredits, setExtraReviewCredits] = useState(0)
   const submissionStats = useMemo(() => {
     const now = new Date()
-    const period = currentSubscription && currentPlan
-      ? currentBillingPeriod(currentSubscription.started_at, currentPlan, now)
-      : {
-        start: new Date(now.getFullYear(), now.getMonth(), 1),
-        end: new Date(now.getFullYear(), now.getMonth() + 1, 1),
-      }
+    const periodStart = currentSubscription
+      ? new Date(currentSubscription.start_date)
+      : new Date(now.getFullYear(), now.getMonth(), 1)
+    const periodEnd = currentSubscription?.expires_at
+      ? new Date(currentSubscription.expires_at)
+      : new Date(now.getFullYear(), now.getMonth() + 1, 1)
     const monthlySubmissions = sortedAttempts.filter(attempt => {
       if (!attempt.submitted_at) return false
       const submittedAt = new Date(attempt.submitted_at)
-      return submittedAt >= period.start && (!period.end || submittedAt < period.end)
+      return submittedAt >= periodStart && submittedAt < periodEnd
     }).length
     const scoredSubmissions = sortedAttempts.filter(
       attempt => typeof attempt.overall_band === 'number',
@@ -209,17 +247,17 @@ function StudentDashboard({
       totalSubmissions: sortedAttempts.length,
       monthlySubmissions,
       averageBand,
-      periodEnd: period.end,
+      periodEnd,
     }
-  }, [currentPlan, currentSubscription, sortedAttempts])
+  }, [currentSubscription, sortedAttempts])
   const isCheckingSubmissionAllowance = isLoadingSubmissions || isLoadingSubscription
   const isSubmissionAllowanceUnavailable = Boolean(submissionError || subscriptionError)
     || (!isCheckingSubmissionAllowance && (!currentSubscription || !currentPlan))
   const hasNoRemainingSubmissions = !isCheckingSubmissionAllowance
     && !isSubmissionAllowanceUnavailable
     && currentPlan !== undefined
-    && currentPlan.submissions_per_period !== null
-    && submissionStats.monthlySubmissions >= currentPlan.submissions_per_period
+    && currentPlan.submissions_per_month !== null
+    && submissionStats.monthlySubmissions >= currentPlan.submissions_per_month
   const canStartNewExam = !isLoadingCurrentExam
     && !isCheckingSubmissionAllowance
     && !isSubmissionAllowanceUnavailable
@@ -241,13 +279,25 @@ function StudentDashboard({
   const [requestCommentSubmission, setRequestCommentSubmission] = useState<number | null>(null)
   const [requestComments, setRequestComments] = useState({ task1: '', task2: '' })
 
+  const confirmExtraReview = () => {
+    if (pendingExtraReviewSubmission === null || currentPlan?.extra_review_price == null) return
+    setExtraReviewCredits(credits => credits + 1)
+    setRequestComments({ task1: '', task2: '' })
+    setRequestCommentSubmission(pendingExtraReviewSubmission)
+    setPendingExtraReviewSubmission(null)
+  }
+
   const submitReviewRequest = async (submissionId: number) => {
+    const usesExtraReview = includedReviewsRemaining === 0
+    if (usesExtraReview && extraReviewCredits === 0) return
     const requested = await requestTeacherReview(
       submissionId,
       requestComments.task1,
       requestComments.task2,
     )
     if (requested) {
+      if (usesExtraReview) setExtraReviewCredits(credits => Math.max(0, credits - 1))
+      setReviewUsageRefresh(refresh => refresh + 1)
       setRequestCommentSubmission(null)
       setRequestComments({ task1: '', task2: '' })
     }
@@ -288,7 +338,7 @@ function StudentDashboard({
           monthlySubmissions: isLoadingSubmissions || submissionError
             ? null
             : submissionStats.monthlySubmissions,
-          submissionLimit: currentPlan?.submissions_per_period ?? null,
+          submissionLimit: currentPlan?.submissions_per_month ?? null,
           submissionLimitKnown: Boolean(currentPlan),
           averageBandScore: isLoadingSubmissions || submissionError
             ? null
@@ -519,11 +569,29 @@ function StudentDashboard({
                   const status = gradingStatus(attempt.grading_state)
                   const detail = submissionDetails[attempt.submission_id]
                   const reviewRequest = detail?.review_request
-                  const canRequestReview = canViewFullFeedback
+                  const reviewIsEligible = canViewFullFeedback
                     && detail !== undefined
                     && !reviewRequest
                     && detail.task_1.grading_state !== 'pending'
                     && detail.task_2.grading_state !== 'pending'
+                  const canRequestReview = reviewIsEligible
+                    && reviewQuotaIsKnown
+                    && (
+                      includedReviewsRemaining === null
+                      || includedReviewsRemaining > 0
+                      || extraReviewCredits > 0
+                    )
+                  const canPurchaseExtraReview = reviewIsEligible
+                    && currentPlan?.extra_review_price !== null
+                    && currentPlan?.extra_review_price !== undefined
+                    && (
+                      currentPlan.reviews_per_month === 0
+                      || (
+                        includedReviewsRemaining === 0
+                        && !reviewUsageIsLoading
+                        && !reviewUsageError
+                      )
+                    )
                   const canCancelReview = reviewRequest?.status === 'pending'
                     && reviewRequest.task_1.status === 'pending'
                     && reviewRequest.task_2.status === 'pending'
@@ -702,6 +770,16 @@ function StudentDashboard({
                                       </form>
                                     ) : (
                                       <div>
+                                        {canPurchaseExtraReview && (
+                                          <button
+                                            type="button"
+                                            className="review-button review-button--purchase"
+                                            title={`An extra teacher review is available. Price: ${formatCurrency(Number(currentPlan.extra_review_price))}.`}
+                                            onClick={() => setPendingExtraReviewSubmission(attempt.submission_id)}
+                                          >
+                                            Continue with extra review · {formatCurrency(Number(currentPlan.extra_review_price))}
+                                          </button>
+                                        )}
                                         <button
                                           type="button"
                                           disabled={!canRequestReview}
@@ -713,6 +791,13 @@ function StudentDashboard({
                                           title={
                                             canRequestReview
                                               ? 'Request a teacher review'
+                                              : reviewUsageError
+                                                ? 'Unable to verify your included teacher-review usage.'
+                                                : reviewUsageIsLoading
+                                                  && currentPlan?.reviews_per_month !== 0
+                                                    ? 'Checking included teacher-review usage.'
+                                                  : includedReviewsRemaining === 0
+                                                    ? 'No included reviews remain. Continue with an extra review at the displayed price.'
                                               : 'Teacher review is available after AI grading has finished.'
                                           }
                                         >
@@ -722,6 +807,12 @@ function StudentDashboard({
                                           <p className="student-review-request-note">
                                             {isFreePlan
                                               ? 'Upgrade your subscription to access teacher-review requests.'
+                                              : reviewUsageError
+                                                ? `Unable to verify teacher-review usage: ${reviewUsageError}`
+                                                : reviewUsageIsLoading && currentPlan?.reviews_per_month !== 0
+                                                  ? 'Checking your included teacher-review allowance...'
+                                                  : includedReviewsRemaining === 0
+                                                    ? `No included teacher reviews remain. ${canPurchaseExtraReview ? 'Use the extra-review option above to continue.' : 'An extra review is not available for this plan.'}`
                                               : isLoadingSubscription || !currentPlan
                                                 ? 'Checking your subscription before enabling teacher-review requests.'
                                                 : canViewFullFeedback
@@ -759,6 +850,45 @@ function StudentDashboard({
           freeTier={isFreePlan}
         />
       </div>
+      {pendingExtraReviewSubmission !== null && currentPlan?.extra_review_price != null && (
+        <div
+          className="current-exam-dialog-backdrop"
+          onMouseDown={event => {
+            if (event.target === event.currentTarget) setPendingExtraReviewSubmission(null)
+          }}
+        >
+          <section
+            className="current-exam-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="extra-review-confirmation-title"
+          >
+            <h2 id="extra-review-confirmation-title">Continue with an extra teacher review?</h2>
+            <p>
+              The extra-review price is {formatCurrency(Number(currentPlan.extra_review_price))}.
+            </p>
+            <p>
+              Continuing opens the teacher-review request form. This frontend workflow does not charge you or record a purchase.
+            </p>
+            <div className="current-exam-dialog-actions">
+              <button
+                type="button"
+                className="current-exam-dialog-cancel"
+                onClick={() => setPendingExtraReviewSubmission(null)}
+              >
+                Go back
+              </button>
+              <button
+                type="button"
+                className="review-button"
+                onClick={confirmExtraReview}
+              >
+                Continue to request form
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
     </main>
   )
 }

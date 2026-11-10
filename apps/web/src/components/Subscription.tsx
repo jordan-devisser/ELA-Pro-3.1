@@ -16,9 +16,9 @@ interface StudentSubscription {
   id: number
   plan_id: number
   plan_name: string
-  started_at: string
+  start_date: string
   expires_at: string | null
-  ended_at: string | null
+  end_date: string
   cancelled_at: string | null
   status_name: 'Active' | 'Cancelled' | 'Expired'
 }
@@ -26,11 +26,15 @@ interface StudentSubscription {
 interface StudentSubscriptionPlan {
   id: number
   name: string
-  price: number
-  currency: string
+  price: number | string
   billing_interval: string
   interval_count: number
-  submissions_per_period: number | null
+  submissions_per_month: number | null
+  reviews_per_month: number | null
+  extra_review_price: number | string | null
+  submission_history_limit: number | null
+  submission_history_months: number | null
+  detailed_feedback: boolean
   is_active: boolean
 }
 
@@ -207,12 +211,12 @@ export function useStudentSubscriptions({
   }
 }
 
-const formatPrice = (price: number, currency: string) =>
+const formatPrice = (price: number | string) =>
   new Intl.NumberFormat('en-AU', {
     style: 'currency',
-    currency,
+    currency: 'AUD',
     minimumFractionDigits: 2,
-  }).format(price)
+  }).format(Number(price))
 
 const formatDate = (date: string | null) =>
   date
@@ -224,54 +228,43 @@ const formatDate = (date: string | null) =>
     : null
 
 const billingPeriodLabel = (plan: StudentSubscriptionPlan) => {
-  const interval = plan.interval_count === 1 ? plan.billing_interval : `${plan.billing_interval}s`
+  const interval = plan.interval_count === 1
+    ? plan.billing_interval
+    : `${plan.billing_interval}s`
   return plan.interval_count === 1 ? interval : `${plan.interval_count} ${interval}`
 }
 
-const submissionAllowance = (plan: StudentSubscriptionPlan) => {
-  const period = plan.billing_interval === 'month'
-    ? 'per month'
-    : plan.billing_interval === 'year'
-      ? 'per year'
-      : 'per billing period'
-  return plan.submissions_per_period === null
-    ? `Unlimited exam submissions ${period}`
-    : `${plan.submissions_per_period} exam submissions ${period}`
-}
+const submissionAllowance = (plan: StudentSubscriptionPlan) =>
+  plan.submissions_per_month === null
+    ? 'Unlimited exam submissions per month'
+    : `${plan.submissions_per_month} exam submissions per month`
 
-const planFeatures = (plan: StudentSubscriptionPlan) => {
-  switch (plan.name.toLowerCase()) {
-    case 'free':
-      return [
-        submissionAllowance(plan),
-        'Overall band score and overall feedback only (no criteria breakdown)',
-        'No human-review requests',
-        'Last 5 submissions kept in history',
-      ]
-    case 'starter':
-      return [
-        submissionAllowance(plan),
-        'Full feedback, including a criteria breakdown',
-        'Teacher-review requests available',
-        '12 months of submission history',
-      ]
-    case 'pro':
-      return [
-        submissionAllowance(plan),
-        'Full feedback with a criteria breakdown',
-        'Teacher-review requests available',
-        'Full submission history for as long as the subscription is active',
-      ]
-    default:
-      return [submissionAllowance(plan)]
-  }
-}
+const planFeatures = (plan: StudentSubscriptionPlan) => [
+  submissionAllowance(plan),
+  plan.reviews_per_month === null
+    ? 'Unlimited teacher-review requests included per month'
+    : plan.reviews_per_month === 0
+      ? 'No included teacher-review requests'
+      : `${plan.reviews_per_month} teacher-review requests included per month`,
+  plan.extra_review_price === null
+    ? 'Additional teacher reviews are not available'
+    : `Additional teacher reviews: ${formatPrice(plan.extra_review_price)} each`,
+  plan.submission_history_limit !== null
+    ? `Most recent ${plan.submission_history_limit} submissions kept in history`
+    : plan.submission_history_months !== null
+      ? `${plan.submission_history_months} months of submission history`
+      : 'Full submission history while the subscription is active',
+  plan.detailed_feedback
+    ? 'Detailed feedback with criteria breakdown'
+    : 'Overall band score and feedback only; no criteria breakdown',
+  `Plan availability: ${plan.is_active ? 'Active' : 'Inactive'}`,
+]
 
 const subscriptionPeriod = (subscription: StudentSubscription) => {
-  const start = formatDate(subscription.started_at)
+  const start = formatDate(subscription.start_date)
   const endDate = subscription.status_name === 'Active'
     ? subscription.expires_at
-    : subscription.ended_at ?? subscription.cancelled_at ?? subscription.expires_at
+    : subscription.end_date ?? subscription.cancelled_at ?? subscription.expires_at
   const end = formatDate(endDate)
   if (!start) return 'Dates unavailable'
   if (!end) return `${start} · No expiry date`
@@ -343,7 +336,7 @@ function Subscriptions({ firstName }: SubscriptionProps) {
               )}
               {currentPlan && (
                 <p className="subscription-price">
-                  {formatPrice(currentPlan.price, currentPlan.currency)}
+                  {formatPrice(currentPlan.price)}
                   {currentPlan.billing_interval !== 'once' && (
                     <span>/{billingPeriodLabel(currentPlan)}</span>
                   )}
@@ -352,7 +345,7 @@ function Subscriptions({ firstName }: SubscriptionProps) {
               <p className="subscription-next-billing">
                 {currentSubscription.status_name === 'Active' && paidSubscription
                   ? `Renews or expires ${formatDate(currentSubscription.expires_at) ?? 'date unavailable'}`
-                  : `Started ${formatDate(currentSubscription.started_at) ?? 'date unavailable'}`}
+                  : `Started ${formatDate(currentSubscription.start_date) ?? 'date unavailable'}`}
               </p>
               {currentSubscription.expires_at === null && paidSubscription && (
                 <p className="subscription-next-billing" role="alert">
@@ -448,7 +441,7 @@ function Subscriptions({ firstName }: SubscriptionProps) {
                     <div className="subscription-option-heading">
                       <h3>{plan.name}</h3>
                       <strong>
-                        {formatPrice(plan.price, plan.currency)}
+                        {formatPrice(plan.price)}
                         {plan.billing_interval !== 'once' && (
                           <span>/{billingPeriodLabel(plan)}</span>
                         )}
