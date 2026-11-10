@@ -30,7 +30,7 @@ with engine.begin() as conn:
     # Empty the tables. CASCADE also empties anything pointing at them (e.g. audit_log).
     # Reference tables like countries have no CSV, so they are untouched.
     conn.execute(text(f"TRUNCATE {', '.join(tables)} RESTART IDENTITY CASCADE"))
-
+    
     for file, table in zip(files, tables):
         with open(file, encoding="utf-8", newline="") as f:
             rows = list(csv.DictReader(f))
@@ -56,3 +56,6 @@ with engine.begin() as conn:
             ))
 
         print(f"{table}: {len(rows)} rows")
+
+    # Loading the CSVs fired the audit triggers. Clear that out so the activity log starts empty.
+    conn.execute(text("TRUNCATE audit_log RESTART IDENTITY"))

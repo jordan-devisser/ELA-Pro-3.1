@@ -61,10 +61,10 @@ def get_current_submission(
         ) from exc
 
     except SubmissionPreparationUnavailableError as exc:
-        # TODO: Log this error, indicating something went wrong with reloading the user's currently-open exam
+        # Internal Detail: Unexpected error when reloading the user's currently-open exam
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=str(exc)
+            detail="Unable to load your current exam. Please try again. (27fd49)"
         ) from exc
 
     return SubmissionExamResponse(
@@ -117,19 +117,18 @@ def begin_submission(
         db.commit()
 
     except SubmissionAlreadyInProgressError as exc:
-        # TODO: ? Should we log denied duplicate events?
         db.rollback()
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="An exam is already in progress for this Student."
+            detail="An exam is already in progress."
         ) from exc
 
     except SubmissionPreparationUnavailableError as exc:
-        # TODO: Log this error so we can determine what has gone wrong with building a new exam.
+        # Internal Detail: Unexpected issue when creating a new exam.
         db.rollback()
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=str(exc)
+            detail="Unable to start an exam right now. Please try again later. (65f094)"
         ) from exc
 
     except Exception:
@@ -194,19 +193,19 @@ def autosave_submission_draft(
         ) from exc
 
     except SubmissionDraftNotFoundError as exc:
-        # TODO: Log attempts to publish autosaves for unknown drafts
+        # Internal Detail: Attempted to publish an autosave for an unknown draft.
         db.rollback()
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Unable to autosave, draft not found"
+            detail="Unable to autosave, draft not found."
         ) from exc
 
     except SubmissionPreparationUnavailableError as exc:
-        # TODO: Log misc service issue with autosave
+        # Internal Detail: Unexpected issue with autosaving a draft.
         db.rollback()
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=str(exc)
+            detail="Unable to save your draft right now. (2134dc)"
         ) from exc
 
     except Exception:
@@ -295,11 +294,11 @@ def submit_submission(
         ) from exc
 
     except SubmissionFinalizationUnavailableError as exc:
+        # Internal Detail: Issue with submitting an exam, most likely caused by a request with a non-2 number of draft responses.
         db.rollback()
-        # TODO: Log this event, most likely a non-2 number of draft responses were found
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=str(exc)
+            detail="Unable to submit your exam. Please try again. (4d47af)"
         ) from exc
 
     except Exception:
@@ -353,10 +352,10 @@ def get_submission(
         ) from exc
 
     except SubmissionResultsUnavailableError as exc:
-        # TODO: Log this error, the submission's responses are not in the expected shape
+        # Internal Detail: Couldn't load submission because responses were not in the expected shape.
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=str(exc)
+            detail="Unable to load this submission. Please try again later. (038650)"
         ) from exc
 
     return SubmissionDetailResponse.model_validate(detail)

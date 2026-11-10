@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 from typing import Any, Mapping
 
 from fastapi import HTTPException, status
-from sqlalchemy import and_, func, select, text
+from sqlalchemy import and_, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -15,6 +15,7 @@ from app.models.tables import (
     Users
 )
 from app.services.subscriptions import (
+    add_subscription_month,
     build_subscription_response,
     calculate_subscription_expires_at,
     cancel_paid_subscription,
@@ -50,9 +51,10 @@ def preregister_user (
     )
 
     if existing_user_id is not None:
+        # Internal Detail: User already exists with this email.
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="A user with this email already exists"
+            detail="Unable to create a user with the provided details. (f127b1)"
         )
 
     role = _configured_role(db, request.role)
@@ -68,8 +70,6 @@ def preregister_user (
     )
 
     try:
-        _set_audit_actor(db, created_by_user_id)
-
         db.add(user)
         db.commit()
 
@@ -83,14 +83,15 @@ def preregister_user (
         )
 
         if constraint_name == "users_email_key":
+            # Internal Detail: User already exists with this email.
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail="A user with this email already exists"
+                detail="Unable to create a user with the provided details. (dcc882)"
             ) from exc
 
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Unable to preregister user"
+            detail="Unable to preregister user. (21d3c7)"
         ) from exc
 
     db.refresh(user)
@@ -173,8 +174,6 @@ def set_user_active_state(
         return get_user_for_admin(db, user_id)
 
     try:
-        _set_audit_actor(db, updated_by_user_id)
-
         if should_cancel_subscription:
             current_subscription, _current_plan = current
             cancel_subscription_row(
@@ -191,7 +190,7 @@ def set_user_active_state(
             create_free_subscription(
                 db,
                 user_id=user.id,
-                started_at=changed_at
+                start_date=changed_at
             )
 
         db.commit()
@@ -254,8 +253,6 @@ def change_user_role(
     changed_at = now or datetime.now(timezone.utc)
 
     try:
-        _set_audit_actor(db, updated_by_user_id)
-
         if should_cancel_subscription:
             current_subscription, _current_plan = current
 
@@ -274,7 +271,7 @@ def change_user_role(
             create_free_subscription(
                 db,
                 user_id=user.id,
-                started_at=changed_at
+                start_date=changed_at
             )
 
         db.commit()
@@ -293,7 +290,6 @@ def create_subscription(
         *,
         user_id: int,
         plan_id: int,
-        created_by_user_id: int,
         now: datetime | None = None
 ) -> FetchedSubscriptionSummaryResponse:
     user = _lock_user_for_management(db, user_id)
@@ -316,18 +312,18 @@ def create_subscription(
     if existing_subscription is not None:
         raise _conflict("The user already has an active subscription")
 
+    start_date = now or datetime.now(timezone.utc)
+
     subscription = Subscriptions(
         user_id=user.id,
         plan_id=plan.id,
         status_id=(SubscriptionStatusEnum.ACTIVE.database_id),
-        started_at=now or datetime.now(timezone.utc),
-        ended_at=None,
+        start_date=start_date,
+        end_date=add_subscription_month(start_date),
         cancelled_at=None
     )
 
     try:
-        _set_audit_actor(db, created_by_user_id)
-
         db.add(subscription)
         db.commit()
 
@@ -346,14 +342,12 @@ def cancel_subscription(
         *,
         user_id: int,
         subscription_id: int,
-        cancelled_by_user_id: int,
         now: datetime | None = None
 ) -> FetchedSubscriptionSummaryResponse:
     return cancel_paid_subscription(
         db,
         user_id=user_id,
         subscription_id=subscription_id,
-        actor_user_id=cancelled_by_user_id,
         now=now
     )
 
@@ -362,14 +356,12 @@ def change_subscription_plan(
         *,
         user_id: int,
         new_plan_id: int,
-        changed_by_user_id: int,
         now: datetime | None = None
 ) -> FetchedSubscriptionSummaryResponse:
     return change_plan_for_user(
         db,
         user_id=user_id,
         new_plan_id=new_plan_id,
-        actor_user_id=changed_by_user_id,
         now=now
     )
 
@@ -388,24 +380,16 @@ def _conflict(detail: str) -> HTTPException:
         detail=detail
     )
 
-def _set_audit_actor(db: Session, actor_user_id: int) -> None:
-    db.execute(
-        text(
-            "SELECT set_config('app.user_id', :actor_id, true)"
-        ),
-        {"actor_id": str(actor_user_id)}
-    )
-
 def _configured_role(db: Session, role: UserRoleEnum) -> UserRoles:
     role_row = db.scalar(
         select(UserRoles).where(UserRoles.id == role.database_id)
     )
 
     if role_row is None:
-        # TODO: Log this event, an unrecognised role ID was found
+        # Internal Detail: Found an unrecognised role ID
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Database role ID not configured: " + str(role.database_id)
+            detail="Unable to process the requested role. Please contact an administrator. (1c380e)"
         )
 
     return role_row
@@ -415,9 +399,9 @@ def _user_role(user: Users) -> UserRoleEnum:
         return UserRoleEnum.from_database_id(user.role_id)
     except ValueError as exc:
         raise HTTPException(
-            # TODO: Log this event, the backend has not configured this role
+            # Internal Detail: Found an unrecognised role ID
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="The user has an unsupported role configuration"
+            detail="Unable to process this user account. Please contact an administrator. (45bbb7)"
         ) from exc
 
 def _configured_subscription_status(
@@ -431,10 +415,10 @@ def _configured_subscription_status(
     )
 
     if status_row is None:
-        # TODO: Log this event, an unrecognised subscription status was found
+        # Internal Detail: Found an unrecognised subscription status
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Database subscription status ID is not configured: " + str(subscription_status.database_id)
+            detail="Unable to process the subscription. Please contact an administrator. (73317e)"
         )
 
     return status_row
@@ -450,8 +434,8 @@ def _configured_plan(
     )
 
     if plan is None:
-        # TODO: Log this event, an unknown subscription plan ID was encountered
-        raise _not_found("Subscription plan not found with ID: " + str(plan_id))
+        # Internal Detail: Found an unrecognised subscription plan ID
+        raise _not_found("Subscription plan not found. (60cc65)")
 
     return plan
 
@@ -465,8 +449,8 @@ def _lock_user_for_management(
     )
 
     if user is None:
-        # TODO: Log this event? Attempted to lock a user row for a user ID that does not exist
-        raise _not_found("User not found with id: " + str(user_id))
+        # Internal Detail: Attempted to lock a user row for a user ID that does not exist
+        raise _not_found("User not found. (d9ed82)")
 
     return user
 
@@ -483,7 +467,7 @@ def _find_active_subscription(
                 Subscriptions.status_id == SubscriptionStatusEnum.ACTIVE.database_id
             )
             .order_by(
-                Subscriptions.started_at.desc(),
+                Subscriptions.start_date.desc(),
                 Subscriptions.id.desc()
             )
             .limit(2)
@@ -492,10 +476,10 @@ def _find_active_subscription(
     )
 
     if len(subscriptions) > 1:
-        # TODO: Critical! Log this event: multiple active subs found for a user
+        # Internal Detail: Multiple active subscriptions found for this user
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="The user has multiple active subscriptions. Requires manual repair"
+            detail="Unable to update this subscription. Please contact an administrator."
         )
 
     if not subscriptions: return None
@@ -524,14 +508,14 @@ def _user_summary_statement(
             SubscriptionPlans.billing_interval.label("subscription_billing_interval"),
             SubscriptionPlans.interval_count.label("subscription_interval_count"),
             Subscriptions.status_id.label("subscription_status_id"),
-            Subscriptions.started_at.label("subscription_started_at"),
-            Subscriptions.ended_at.label("subscription_ended_at"),
+            Subscriptions.start_date.label("subscription_start_date"),
+            Subscriptions.end_date.label("subscription_end_date"),
             Subscriptions.cancelled_at.label("subscription_cancelled_at"),
             func.row_number()
             .over(
                 partition_by=Subscriptions.user_id,
                 order_by=(
-                    Subscriptions.started_at.desc(),
+                    Subscriptions.start_date.desc(),
                     Subscriptions.id.desc()
                 )
             )
@@ -564,8 +548,8 @@ def _user_summary_statement(
             active_subscriptions.c.subscription_billing_interval,
             active_subscriptions.c.subscription_interval_count,
             active_subscriptions.c.subscription_status_id,
-            active_subscriptions.c.subscription_started_at,
-            active_subscriptions.c.subscription_ended_at,
+            active_subscriptions.c.subscription_start_date,
+            active_subscriptions.c.subscription_end_date,
             active_subscriptions.c.subscription_cancelled_at
         )
         .outerjoin(
@@ -586,10 +570,10 @@ def _user_summary_from_row(row: Mapping[str, Any]) -> FetchedUserSummaryResponse
     try:
         role = UserRoleEnum.from_database_id(row["role_id"])
     except ValueError as exc:
-        # TODO: Log this event? Attempted to summarise a user with an unrecognised role
+        # Internal Detail: Attempted to create a summary for a user with an unrecognised role
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="A user has an unsupported role configuration"
+            detail="Unable to load this user. Please contact an administrator. (747575)"
         ) from exc
 
     subscription = None
@@ -598,14 +582,14 @@ def _user_summary_from_row(row: Mapping[str, Any]) -> FetchedUserSummaryResponse
         try:
             subscription_status = SubscriptionStatusEnum.from_database_id(row["subscription_status_id"])
         except ValueError as exc:
-            # TODO: Log this event? Attempted to summarise a user with an unrecognised subscription status id
+            # Internal Detail: Attempted to create a summary for a user with an unrecognised subscription status ID
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail="A subscription has an unrecognised status ID"
+                detail="Unable to load this subscription. Please contact an administrator. (88c2ff)"
             ) from exc
 
         expires_at = calculate_subscription_expires_at(
-            row["subscription_started_at"],
+            row["subscription_start_date"],
             plan_name=row["subscription_plan_name"],
             billing_interval=row["subscription_billing_interval"],
             interval_count=row["subscription_interval_count"]
@@ -616,9 +600,9 @@ def _user_summary_from_row(row: Mapping[str, Any]) -> FetchedUserSummaryResponse
                 id=row["subscription_id"],
                 plan_id=row["subscription_plan_id"],
                 plan_name=row["subscription_plan_name"],
-                started_at=row["subscription_started_at"],
+                start_date=row["subscription_start_date"],
                 expires_at=expires_at,
-                ended_at=row["subscription_ended_at"],
+                end_date=row["subscription_end_date"],
                 cancelled_at=row["subscription_cancelled_at"],
                 status_name=subscription_status
             )
@@ -651,7 +635,7 @@ def _subscription_response(
     if plan is None:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="The subscription plan was not recognised"
+            detail="The subscription plan was not recognised. (5a5eff)"
         )
 
     return build_subscription_response(subscription, plan)

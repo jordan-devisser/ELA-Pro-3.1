@@ -106,16 +106,16 @@ def test_detail_returns_feedback(api, monkeypatch):
     service.assert_called_once_with(api.db, student_id=42, submission_id=100)
 
 
-@pytest.mark.parametrize("error, status, detail", [
-    (svc.SubmissionResultsNotFoundError(), 404, "Submission not found"),
-    (svc.SubmissionResultsUnavailableError("Bad shape"), 503, "Bad shape"),
+@pytest.mark.parametrize("error, status", [
+    (svc.SubmissionResultsNotFoundError(), 404),
+    (svc.SubmissionResultsUnavailableError("Bad shape"), 503),
 ])
-def test_detail_errors(api, monkeypatch, error, status, detail):
+def test_detail_errors(api, monkeypatch, error, status):
     monkeypatch.setattr(routes, "get_submission_detail_for_student", Mock(side_effect=error))
 
     response = api.client.get(BASE + "/100")
 
-    assert (response.status_code, response.json()["detail"]) == (status, detail)
+    assert response.status_code == status
 
 
 def test_current_exam_route_is_not_mistaken_for_a_submission_id(api, monkeypatch):

@@ -45,9 +45,9 @@ class FetchedSubscriptionSummaryResponse(BaseModel):
     id: int
     plan_id: int
     plan_name: str
-    started_at: datetime
+    start_date: datetime
     expires_at: datetime | None = None
-    ended_at: datetime | None
+    end_date: datetime
     cancelled_at: datetime | None
     status_name: SubscriptionStatusEnum
 
@@ -81,8 +81,12 @@ class SubscriptionPlanResponse(BaseModel):
     id: int
     name: str
     price: Decimal
-    currency: str
     billing_interval: str
     interval_count: int
-    submissions_per_period: int | None
+    submissions_per_month: int | None
+    reviews_per_month: int | None
+    extra_review_price: Decimal | None
+    submission_history_limit: int | None
+    submission_history_months: int | None
+    detailed_feedback: bool
     is_active: bool

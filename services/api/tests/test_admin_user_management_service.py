@@ -21,6 +21,7 @@ from app.schemas.me import (
 
 NOW = datetime(2026, 10, 28, 6, 0, tzinfo=timezone.utc)
 STARTED = NOW - timedelta(days=10)
+ENDS = datetime(2026, 11, 18, 6, 0, tzinfo=timezone.utc)  # one subscription month after STARTED
 
 
 def integrity_error(constraint_name=None):
@@ -56,15 +57,15 @@ def make_subscription(
     user_id=123,
     plan_id=2,
     subscription_status=SubscriptionStatusEnum.ACTIVE,
-    started_at=STARTED,
+    start_date=STARTED,
 ):
     return NS(
         id=subscription_id,
         user_id=user_id,
         plan_id=plan_id,
         status_id=subscription_status.database_id,
-        started_at=started_at,
-        ended_at=None,
+        start_date=start_date,
+        end_date=ENDS,
         cancelled_at=None,
     )
 
@@ -106,9 +107,9 @@ def make_subscription_response(
         id=subscription_id,
         plan_id=plan_id,
         plan_name=plan_name,
-        started_at=STARTED,
+        start_date=STARTED,
         expires_at=expires_at,
-        ended_at=None,
+        end_date=ENDS,
         cancelled_at=None,
         status_name=subscription_status,
     )
@@ -138,8 +139,8 @@ def make_summary_row(
         "subscription_billing_interval": "month",
         "subscription_interval_count": 1,
         "subscription_status_id": subscription_status_id,
-        "subscription_started_at": STARTED,
-        "subscription_ended_at": None,
+        "subscription_start_date": STARTED,
+        "subscription_end_date": ENDS,
         "subscription_cancelled_at": None,
     }
 
@@ -152,14 +153,6 @@ def patch_status_configuration(monkeypatch):
             id=subscription_status.database_id
         ),
     )
-
-
-def assert_audit_actor(db, actor_id):
-    statement, params = db.execute.call_args.args
-    assert str(statement) == (
-        "SELECT set_config('app.user_id', :actor_id, true)"
-    )
-    assert params == {"actor_id": str(actor_id)}
 
 
 def patch_subscription_lifecycle(monkeypatch, *, user, current):
@@ -206,10 +199,8 @@ def test_set_active_state_deactivates_user_and_subscription(monkeypatch):
     assert user.updated_by == 99
     assert subscription.status_id == SubscriptionStatusEnum.CANCELLED.database_id
     assert subscription.cancelled_at == NOW
-    assert subscription.ended_at == NOW
+    assert subscription.end_date == NOW
     db.commit.assert_called_once_with()
-    assert_audit_actor(db, 99)
-
 
 def test_set_active_state_reactivation_creates_free(monkeypatch):
     db = MagicMock(spec=Session)
@@ -234,7 +225,7 @@ def test_set_active_state_reactivation_creates_free(monkeypatch):
 
     assert result is expected
     assert user.is_active is True
-    create_free.assert_called_once_with(db, user_id=user.id, started_at=NOW)
+    create_free.assert_called_once_with(db, user_id=user.id, start_date=NOW)
     db.commit.assert_called_once_with()
 
 
@@ -277,7 +268,7 @@ def test_set_active_state_rolls_back_integrity_error(monkeypatch):
             now=NOW,
         )
 
-    assert exc_info.value.detail == "Unable to update user active state"
+    assert exc_info.value.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
     db.rollback.assert_called_once_with()
 
 
@@ -299,7 +290,6 @@ def test_change_role_rejects_admin_user(monkeypatch):
         )
 
     assert exc_info.value.status_code == status.HTTP_409_CONFLICT
-    assert exc_info.value.detail == "Administrator users cannot have their role changed"
 
 
 def test_change_role_student_to_teacher_cancels_subscription(monkeypatch):
@@ -367,8 +357,7 @@ def test_change_role_teacher_to_student_creates_free(monkeypatch):
 
     assert result is expected
     assert user.role_id == UserRoleEnum.STUDENT.database_id
-    create_free.assert_called_once_with(db, user_id=user.id, started_at=NOW)
-    assert_audit_actor(db, 99)
+    create_free.assert_called_once_with(db, user_id=user.id, start_date=NOW)
     db.commit.assert_called_once_with()
 
 
@@ -418,27 +407,24 @@ def test_change_role_rolls_back_integrity_error(monkeypatch):
             now=NOW,
         )
 
-    assert exc_info.value.detail == "Unable to change user role"
+    assert exc_info.value.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
     db.rollback.assert_called_once_with()
 
 
 @pytest.mark.parametrize(
-    ("role", "is_active", "detail"),
+    ("role", "is_active"),
     [
         (
             UserRoleEnum.TEACHER,
             True,
-            "Only Student users can hold subscriptions",
         ),
         (
             UserRoleEnum.ADMIN,
             True,
-            "Only Student users can hold subscriptions",
         ),
         (
             UserRoleEnum.STUDENT,
             False,
-            "Inactive users may not hold subscriptions",
         ),
     ],
 )
@@ -446,7 +432,6 @@ def test_create_subscription_rejects_ineligible_user(
     monkeypatch,
     role,
     is_active,
-    detail,
 ):
     db = MagicMock(spec=Session)
     user = make_user(role=role, is_active=is_active)
@@ -461,11 +446,9 @@ def test_create_subscription_rejects_ineligible_user(
             db=db,
             user_id=user.id,
             plan_id=2,
-            created_by_user_id=99,
         )
 
     assert exc_info.value.status_code == status.HTTP_409_CONFLICT
-    assert exc_info.value.detail == detail
     db.add.assert_not_called()
 
 
@@ -488,13 +471,9 @@ def test_create_subscription_rejects_inactive_plan(monkeypatch):
             db=db,
             user_id=user.id,
             plan_id=2,
-            created_by_user_id=99,
         )
 
     assert exc_info.value.status_code == status.HTTP_409_CONFLICT
-    assert exc_info.value.detail == (
-        "This subscription plan is inactive"
-    )
 
 
 def test_create_subscription_rejects_existing_active_subscription(
@@ -524,13 +503,9 @@ def test_create_subscription_rejects_existing_active_subscription(
             db=db,
             user_id=user.id,
             plan_id=2,
-            created_by_user_id=99,
         )
 
     assert exc_info.value.status_code == status.HTTP_409_CONFLICT
-    assert exc_info.value.detail == (
-        "The user already has an active subscription"
-    )
 
 
 def test_create_subscription_writes_active_subscription(monkeypatch):
@@ -563,7 +538,6 @@ def test_create_subscription_writes_active_subscription(monkeypatch):
         db=db,
         user_id=user.id,
         plan_id=2,
-        created_by_user_id=99,
         now=NOW,
     )
 
@@ -575,10 +549,9 @@ def test_create_subscription_writes_active_subscription(monkeypatch):
     assert subscription.status_id == (
         SubscriptionStatusEnum.ACTIVE.database_id
     )
-    assert subscription.started_at == NOW
-    assert subscription.ended_at is None
+    assert subscription.start_date == NOW
+    assert subscription.end_date == datetime(2026, 11, 28, 6, 0, tzinfo=timezone.utc)
     assert subscription.cancelled_at is None
-    assert_audit_actor(db, 99)
     db.commit.assert_called_once_with()
 
 
@@ -608,11 +581,10 @@ def test_create_subscription_rolls_back_integrity_error(monkeypatch):
             db=db,
             user_id=user.id,
             plan_id=2,
-            created_by_user_id=99,
             now=NOW,
         )
 
-    assert exc_info.value.detail == "Unable to create subscription"
+    assert exc_info.value.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
     db.rollback.assert_called_once_with()
 
 
@@ -626,7 +598,6 @@ def test_cancel_subscription_delegates_to_shared_service(monkeypatch):
         db=db,
         user_id=123,
         subscription_id=456,
-        cancelled_by_user_id=99,
         now=NOW,
     )
 
@@ -635,7 +606,6 @@ def test_cancel_subscription_delegates_to_shared_service(monkeypatch):
         db,
         user_id=123,
         subscription_id=456,
-        actor_user_id=99,
         now=NOW,
     )
 
@@ -650,7 +620,6 @@ def test_change_plan_delegates_to_shared_service(monkeypatch):
         db=db,
         user_id=123,
         new_plan_id=3,
-        changed_by_user_id=99,
         now=NOW,
     )
 
@@ -659,7 +628,6 @@ def test_change_plan_delegates_to_shared_service(monkeypatch):
         db,
         user_id=123,
         new_plan_id=3,
-        actor_user_id=99,
         now=NOW,
     )
 
@@ -714,7 +682,6 @@ def test_get_user_for_admin_returns_not_found():
         service.get_user_for_admin(db, 999)
 
     assert exc_info.value.status_code == status.HTTP_404_NOT_FOUND
-    assert exc_info.value.detail == "User not found"
 
 
 def test_user_summary_rejects_unknown_subscription_status():
@@ -724,9 +691,6 @@ def test_user_summary_rejects_unknown_subscription_status():
         service._user_summary_from_row(row)
 
     assert exc_info.value.status_code == 500
-    assert exc_info.value.detail == (
-        "A subscription has an unrecognised status ID"
-    )
 
 
 @pytest.mark.parametrize("role", list(UserRoleEnum))
@@ -744,9 +708,6 @@ def test_user_role_rejects_unknown_id():
         service._user_role(user)
 
     assert exc_info.value.status_code == 500
-    assert exc_info.value.detail == (
-        "The user has an unsupported role configuration"
-    )
 
 
 def test_configured_role_uses_enum_database_id():
@@ -770,9 +731,6 @@ def test_configured_role_rejects_missing_row():
         service._configured_role(db, UserRoleEnum.ADMIN)
 
     assert exc_info.value.status_code == 500
-    assert exc_info.value.detail == (
-        "Database role ID not configured: 3"
-    )
 
 
 def test_configured_subscription_status_rejects_missing_row():
@@ -786,9 +744,6 @@ def test_configured_subscription_status_rejects_missing_row():
         )
 
     assert exc_info.value.status_code == 500
-    assert exc_info.value.detail == (
-        "Database subscription status ID is not configured: 2"
-    )
 
 
 def test_configured_subscription_status_uses_enum_database_id():
@@ -815,9 +770,6 @@ def test_configured_plan_returns_not_found():
         service._configured_plan(db, 999)
 
     assert exc_info.value.status_code == status.HTTP_404_NOT_FOUND
-    assert exc_info.value.detail == (
-        "Subscription plan not found with ID: 999"
-    )
 
 
 def test_configured_plan_returns_matching_plan():
@@ -849,7 +801,6 @@ def test_lock_user_returns_not_found():
         service._lock_user_for_management(db, 999)
 
     assert exc_info.value.status_code == status.HTTP_404_NOT_FOUND
-    assert exc_info.value.detail == "User not found with id: 999"
 
 
 @pytest.mark.parametrize(
@@ -889,11 +840,10 @@ def test_find_active_subscription_rejects_duplicates():
         )
 
     assert exc_info.value.status_code == 500
-    assert "multiple active subscriptions" in exc_info.value.detail
 
 
 def test_cancel_row_sets_status_and_satisfies_date_constraint():
-    subscription = make_subscription(started_at=NOW)
+    subscription = make_subscription(start_date=NOW)
     cancellation_time = NOW - timedelta(seconds=1)
 
     service.cancel_subscription_row(
@@ -905,7 +855,7 @@ def test_cancel_row_sets_status_and_satisfies_date_constraint():
         SubscriptionStatusEnum.CANCELLED.database_id
     )
     assert subscription.cancelled_at == cancellation_time
-    assert subscription.ended_at == NOW + timedelta(microseconds=1)
+    assert subscription.end_date == NOW + timedelta(microseconds=1)
 
 
 def test_subscription_response_maps_plan_and_status():
@@ -934,9 +884,6 @@ def test_subscription_response_rejects_missing_plan():
         )
 
     assert exc_info.value.status_code == 500
-    assert exc_info.value.detail == (
-        "The subscription plan was not recognised"
-    )
 
 
 def test_subscription_response_rejects_unknown_status():
@@ -954,6 +901,3 @@ def test_subscription_response_rejects_unknown_status():
         service._subscription_response(db, subscription)
 
     assert exc_info.value.status_code == 500
-    assert exc_info.value.detail == (
-        "The subscription status was not recognised"
-    )

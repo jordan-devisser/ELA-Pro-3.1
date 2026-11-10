@@ -79,26 +79,20 @@ def test_request_review_rejects_long_comment(api, monkeypatch):
     service.assert_not_called()
 
 
-@pytest.mark.parametrize("error, status, detail", [
-    (svc.ReviewRequestSubmissionNotFoundError(), 404, "Submission not found"),
-    (svc.ReviewRequestAlreadyExistsError(), 409, {
-        "code": "review_already_requested",
-        "message": "A teacher review has already been requested for this exam",
-    }),
-    (svc.ReviewRequestGradingPendingError(), 409, {
-        "code": "grading_in_progress",
-        "message": "This exam is still being graded.",
-    }),
-    (svc.ReviewRequestUnavailableError("No active teacher is available to review this exam"), 503,
-     "No active teacher is available to review this exam"),
+@pytest.mark.parametrize("error, status, code", [
+    (svc.ReviewRequestSubmissionNotFoundError(), 404, None),
+    (svc.ReviewRequestAlreadyExistsError(), 409, "review_already_requested"),
+    (svc.ReviewRequestGradingPendingError(), 409, "grading_in_progress"),
+    (svc.ReviewRequestUnavailableError("service unavailable"), 503, None),
 ])
-def test_request_review_maps_errors(api, monkeypatch, error, status, detail):
+def test_request_review_maps_errors(api, monkeypatch, error, status, code):
     monkeypatch.setattr(routes, "request_review_for_student", Mock(side_effect=error))
 
     response = api.client.post(URL, json={})
 
     assert response.status_code == status
-    assert response.json()["detail"] == detail
+    if code:
+        assert response.json()["detail"]["code"] == code
     api.db.commit.assert_not_called()
     api.db.rollback.assert_called_once()
 
@@ -117,21 +111,19 @@ def test_cancel_review_request_returns_no_content(api, monkeypatch):
     api.db.commit.assert_called_once()
 
 
-@pytest.mark.parametrize("error, status, detail", [
-    (svc.ReviewRequestSubmissionNotFoundError(), 404, "Submission not found"),
-    (svc.ReviewRequestNotFoundError(), 404, "No active review request for this exam"),
-    (svc.ReviewRequestNotCancellableError(), 409, {
-        "code": "review_in_progress",
-        "message": "A teacher has already reviewed part of this exam, so the request can no longer be cancelled",
-    }),
+@pytest.mark.parametrize("error, status, code", [
+    (svc.ReviewRequestSubmissionNotFoundError(), 404, None),
+    (svc.ReviewRequestNotFoundError(), 404, None),
+    (svc.ReviewRequestNotCancellableError(), 409, "review_in_progress"),
 ])
-def test_cancel_review_request_maps_errors(api, monkeypatch, error, status, detail):
+def test_cancel_review_request_maps_errors(api, monkeypatch, error, status, code):
     monkeypatch.setattr(routes, "cancel_review_request_for_student", Mock(side_effect=error))
 
     response = api.client.delete(URL)
 
     assert response.status_code == status
-    assert response.json()["detail"] == detail
+    if code:
+        assert response.json()["detail"]["code"] == code
     api.db.commit.assert_not_called()
     api.db.rollback.assert_called_once()
 

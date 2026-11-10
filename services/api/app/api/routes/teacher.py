@@ -9,6 +9,7 @@ from app.schemas.me import UserRoleEnum
 from app.schemas.review_requests import ReviewRequestStatus
 from app.schemas.teacher import (
     ReviewRequestReassignRequest,
+    TeacherListItemResponse,
     TeacherReviewRequestResponse,
     TeacherReviewSubmitRequest,
     TeacherReviewSubmitResponse,
@@ -23,10 +24,12 @@ from app.services.submission_results import (
     list_submission_summaries_for_teacher
 )
 from app.services.teacher_reviews import (
+    list_teachers,
     ReviewRequestAlreadyCompletedError,
     ReviewRequestInvalidTeacherError,
     TeacherReviewAlreadyCompletedError,
     TeacherReviewQuotesNotFoundError,
+    TeacherReviewLowersGradeError,
     TeacherReviewSubmissionNotFoundError,
     list_review_requests_for_teacher,
     reassign_review_request,
@@ -76,13 +79,22 @@ def get_submission(
         ) from exc
 
     except SubmissionResultsUnavailableError as exc:
-        # TODO: Log this error, the submission's responses are not in the expected shape
+        # Internal Detail: Couldn't load submission because submission responses were not in the expected shape.
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=str(exc)
+            detail="Unable to load this submission. Please try again later. (091f1f)"
         ) from exc
 
     return TeacherSubmissionDetailResponse.model_validate(detail)
+
+# TEACHERS
+
+@router.get("/teachers", response_model=list[TeacherListItemResponse])
+def get_teachers(
+    current: AuthenticatedUser = Depends(require_role(UserRoleEnum.TEACHER)),
+    db: Session = Depends(get_db)
+) -> list[TeacherListItemResponse]:
+    return [TeacherListItemResponse.model_validate(teacher) for teacher in list_teachers(db)]
 
 # REVIEW REQUESTS
 
@@ -151,11 +163,11 @@ def reassign_request(
         ) from exc
 
     except ReviewRequestUnavailableError as exc:
-        # TODO: Log this error, the exam's review request rows are not in the expected shape
+        # Internal Detail: Couldn't reassign review request because rows were not in the expected shape.
         db.rollback()
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=str(exc)
+            detail="Unable to reassign this review request. Please try again. (a6cff8)"
         ) from exc
 
     except Exception:
@@ -169,6 +181,7 @@ def reassign_request(
         response_model=TeacherReviewSubmitResponse,
         status_code=status.HTTP_201_CREATED
 )
+
 def submit_review(
     submission_id: int,
     payload: TeacherReviewSubmitRequest,
@@ -214,12 +227,30 @@ def submit_review(
             }
         ) from exc
 
+    except TeacherReviewLowersGradeError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={
+                "code": "grade_lowered",
+                "message": "A review can keep a band the same or raise it, but not lower it",
+                "criteria": [
+                    {
+                        "criterion": lowered.criterion,
+                        "current_band": lowered.current_band,
+                        "submitted_band": lowered.submitted_band
+                    }
+                    for lowered in exc.lowered
+                ]
+            }
+        ) from exc
+
     except ReviewRequestUnavailableError as exc:
-        # TODO: Log this error, the exam's review request rows are not in the expected shape
+        # Internal Detail: Couldn't save review because review request rows were not in the expected shape.
         db.rollback()
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=str(exc)
+            detail="Unable to save this review. Please try again. (3420e4)"
         ) from exc
 
     except Exception:

@@ -132,9 +132,6 @@ def test_preregister_endpoint_requires_admin_role(
     )
 
     assert response.status_code == status.HTTP_403_FORBIDDEN
-    assert response.json() == {
-        "detail": "Role mismatch, requires role: admin"
-    }
     service.assert_not_called()
 
 
@@ -218,7 +215,7 @@ def test_preregister_endpoint_preserves_service_http_error(
     service = Mock(
         side_effect=HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="A user with this email already exists",
+            detail="sentinel-detail",
         )
     )
     monkeypatch.setattr(routes, "preregister_user", service)
@@ -235,7 +232,7 @@ def test_preregister_endpoint_preserves_service_http_error(
 
     assert response.status_code == status.HTTP_409_CONFLICT
     assert response.json() == {
-        "detail": "A user with this email already exists"
+        "detail": "sentinel-detail"
     }
 
 def test_list_users_endpoint_returns_all_users(
@@ -267,8 +264,8 @@ def test_list_users_endpoint_returns_all_users(
             id=456,
             plan_id=2,
             plan_name="Starter",
-            started_at=timestamp,
-            ended_at=None,
+            start_date=timestamp,
+            end_date=datetime(2026, 2, 2, 3, 4, 5, tzinfo=timezone.utc),
             cancelled_at=None,
             status_name=SubscriptionStatusEnum.ACTIVE,
         ),
@@ -317,11 +314,11 @@ def test_list_users_endpoint_returns_all_users(
                 "id": 456,
                 "plan_id": 2,
                 "plan_name": "Starter",
-                "started_at": (
+                "start_date": (
                     "2026-01-02T03:04:05Z"
                 ),
-                    "expires_at": None,
-                "ended_at": None,
+                "expires_at": None,
+                "end_date": "2026-02-02T03:04:05Z",
                 "cancelled_at": None,
                 "status_name": "Active",
             },
@@ -419,8 +416,8 @@ def make_subscription_response(
         id=subscription_id,
         plan_id=plan_id,
         plan_name=plan_name,
-        started_at=timestamp,
-        ended_at=None,
+        start_date=timestamp,
+        end_date=datetime(2026, 11, 28, 6, 0, tzinfo=timezone.utc),
         cancelled_at=None,
         status_name=status_name,
     )
@@ -552,7 +549,6 @@ def test_create_subscription_endpoint_calls_service(
         db=api.db,
         user_id=123,
         plan_id=2,
-        created_by_user_id=99,
     )
 
 
@@ -576,7 +572,6 @@ def test_cancel_subscription_endpoint_calls_service(
         db=api.db,
         user_id=123,
         subscription_id=456,
-        cancelled_by_user_id=99,
     )
 
 
@@ -603,7 +598,6 @@ def test_change_plan_endpoint_calls_service(api, monkeypatch):
         db=api.db,
         user_id=123,
         new_plan_id=3,
-        changed_by_user_id=99,
     )
 
 
@@ -613,12 +607,16 @@ def test_list_subscription_plans_endpoint_calls_service(
 ):
     plan = SubscriptionPlanResponse(
         id=2,
-        name="Starter",
+        name="Standard",
         price=Decimal("9.99"),
-        currency="AUD",
         billing_interval="month",
         interval_count=1,
-        submissions_per_period=30,
+        submissions_per_month=30,
+        reviews_per_month=0,
+        extra_review_price=Decimal("9.99"),
+        submission_history_limit=None,
+        submission_history_months=12,
+        detailed_feedback=True,
         is_active=True,
     )
     service = Mock(return_value=[plan])
@@ -636,12 +634,16 @@ def test_list_subscription_plans_endpoint_calls_service(
     assert response.json() == [
         {
             "id": 2,
-            "name": "Starter",
+            "name": "Standard",
             "price": "9.99",
-            "currency": "AUD",
             "billing_interval": "month",
             "interval_count": 1,
-            "submissions_per_period": 30,
+            "submissions_per_month": 30,
+            "reviews_per_month": 0,
+            "extra_review_price": "9.99",
+            "submission_history_limit": None,
+            "submission_history_months": 12,
+            "detailed_feedback": True,
             "is_active": True,
         }
     ]
@@ -705,9 +707,6 @@ def test_management_endpoints_require_admin_role(
     )
 
     assert response.status_code == status.HTTP_403_FORBIDDEN
-    assert response.json() == {
-        "detail": "Role mismatch, requires role: admin"
-    }
 
 
 @pytest.mark.parametrize(
@@ -814,7 +813,7 @@ def test_management_endpoint_preserves_service_http_error(
     service = Mock(
         side_effect=HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="The user already has an active subscription",
+            detail="sentinel-detail",
         )
     )
     monkeypatch.setattr(routes, "create_subscription", service)
@@ -826,5 +825,5 @@ def test_management_endpoint_preserves_service_http_error(
 
     assert response.status_code == status.HTTP_409_CONFLICT
     assert response.json() == {
-        "detail": "The user already has an active subscription"
+        "detail": "sentinel-detail"
     }

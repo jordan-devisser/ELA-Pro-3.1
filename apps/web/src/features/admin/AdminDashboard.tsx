@@ -49,7 +49,7 @@ interface AdminUserResponse {
     id: number
     plan_id: number
     plan_name: string
-    ended_at: string | null
+    end_date: string
     status_name: SubscriptionStatus
   } | null
 }
@@ -58,7 +58,6 @@ interface SubscriptionPlanResponse {
   id: number
   name: string
   price: string | number
-  currency: string
   billing_interval: 'month' | 'year' | 'once'
   interval_count: number
   is_active: boolean
@@ -113,7 +112,7 @@ function formatPlanPrice(plan: SubscriptionPlanResponse): string {
   if (!Number.isFinite(price)) throw new Error(`The API returned an invalid price for ${plan.name}.`)
   return new Intl.NumberFormat(undefined, {
     style: 'currency',
-    currency: plan.currency,
+    currency: 'AUD',
   }).format(price)
 }
 
@@ -237,7 +236,7 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
   const [editingSubscriptionId, setEditingSubscriptionId] = useState<string | null>(null)
   const [subscriptionMutationError, setSubscriptionMutationError] = useState<string | null>(null)
   const [isSavingSubscription, setIsSavingSubscription] = useState(false)
-  const [draftPlan, setDraftPlan] = useState<SubscriptionPlan>('')
+  const [draftPlanId, setDraftPlanId] = useState<string>('')
   const [filterSubscriptionPlan, setFilterSubscriptionPlan] = useState<SubscriptionPlanFilter>('All')
   const [filterSubscriptionCycle, setFilterSubscriptionCycle] = useState<SubscriptionCycleFilter>('All')
   const [userSearch, setUserSearch] = useState('')
@@ -277,7 +276,7 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
     count: (subscriptions ?? []).filter(subscription => subscription.plan === name).length,
     color: ['#7c3aed', '#a78bfa', '#ddd6fe', '#059669', '#2563eb'][index % 5],
   }))
-  const selectedDraftPlan = subscriptionPlans.find(plan => plan.name === draftPlan)
+  const selectedDraftPlan = subscriptionPlans.find(plan => String(plan.id) === draftPlanId)
 
   useEffect(() => {
     let isCurrent = true
@@ -337,7 +336,7 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
               typeof user.subscription.plan_id !== 'number' ||
               typeof user.subscription.plan_name !== 'string' ||
               !['Active', 'Cancelled', 'Expired'].includes(user.subscription.status_name) ||
-              (user.subscription.ended_at !== null && typeof user.subscription.ended_at !== 'string')
+              typeof user.subscription.end_date !== 'string'
             )),
           )
         ) {
@@ -349,7 +348,6 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
             typeof plan?.id !== 'number' ||
             typeof plan.name !== 'string' ||
             !['string', 'number'].includes(typeof plan.price) ||
-            typeof plan.currency !== 'string' ||
             !['month', 'year', 'once'].includes(plan.billing_interval) ||
             typeof plan.interval_count !== 'number' ||
             typeof plan.is_active !== 'boolean',
@@ -370,7 +368,7 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
             name: `${user.first_name} ${user.last_name}`,
             plan: user.subscription.plan_name,
             status: user.subscription.status_name,
-            expiryDate: formatApiDate(user.subscription.ended_at),
+            expiryDate: formatApiDate(user.subscription.end_date),
             cycle: plan ? formatPlanCycle(plan.billing_interval, plan.interval_count) : '—',
             amount: plan ? formatPlanPrice(plan) : '—',
           }]
@@ -417,13 +415,13 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
 
   const openSubscriptionEditor = (subscription: AdminSubscription) => {
     setEditingSubscriptionId(subscription.id)
-    setDraftPlan(subscription.plan)
+    setDraftPlanId(String(subscription.planId))
     setSubscriptionMutationError(null)
   }
 
   const saveSubscriptionChanges = async () => {
     if (!editingSubscription) return
-    const plan = subscriptionPlans.find(option => option.name === draftPlan)
+    const plan = selectedDraftPlan
     if (!plan) {
       setSubscriptionMutationError('Select an active subscription plan.')
       return
@@ -469,7 +467,7 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
         id: number
         plan_id: number
         plan_name: string
-        ended_at: string | null
+        end_date: string
         status_name: SubscriptionStatus
       }
       if (
@@ -489,7 +487,7 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
             planId: updated.plan_id,
             plan: updated.plan_name,
             status: updated.status_name,
-            expiryDate: formatApiDate(updated.ended_at),
+            expiryDate: formatApiDate(updated.end_date),
             cycle: formatPlanCycle(plan.billing_interval, plan.interval_count),
             amount: formatPlanPrice(plan),
           }
@@ -1043,21 +1041,23 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
               <select
                 className="admin-filter"
                 id="admin-subscription-plan"
-                onChange={event => setDraftPlan(event.target.value as SubscriptionPlan)}
-                value={draftPlan}
+                onChange={event => setDraftPlanId(event.target.value)}
+                value={draftPlanId}
               >
-                {!subscriptionPlans.some(plan => plan.name === editingSubscription.plan) && (
-                  <option value={editingSubscription.plan} disabled>
+                {!subscriptionPlans.some(plan => plan.id === editingSubscription.planId) && (
+                  <option value={String(editingSubscription.planId)} disabled>
                     {editingSubscription.plan} (inactive)
                   </option>
                 )}
                 {subscriptionPlans.map(plan => (
-                  <option key={plan.id} value={plan.name}>{plan.name}</option>
+                  <option key={plan.id} value={String(plan.id)}>
+                    {plan.name} ({formatPlanCycle(plan.billing_interval, plan.interval_count)})
+                  </option>
                 ))}
               </select>
               <Badge
-                label={draftPlan}
-                tone={draftPlan === 'Premium' ? 'purple' : draftPlan === 'Standard' ? 'blue' : 'gray'}
+                label={selectedDraftPlan?.name ?? editingSubscription.plan}
+                tone={selectedDraftPlan?.name === 'Premium' ? 'purple' : selectedDraftPlan?.name === 'Standard' ? 'blue' : 'gray'}
               />
             </label>
             <div className="admin-modal-field admin-modal-amount">

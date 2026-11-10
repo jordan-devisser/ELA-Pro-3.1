@@ -164,7 +164,7 @@ def test_sync_creates_student_user_identity_and_free_subscription_for_new_email(
     create_free.assert_called_once()
     assert create_free.call_args.args == (db,)
     assert create_free.call_args.kwargs["user_id"] == 123
-    assert create_free.call_args.kwargs["started_at"].tzinfo is not None
+    assert create_free.call_args.kwargs["start_date"].tzinfo is not None
 
     assert db.flushes == 1
     assert db.commits == 1
