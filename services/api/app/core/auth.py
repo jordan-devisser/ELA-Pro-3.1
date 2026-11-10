@@ -202,6 +202,10 @@ def _sync_user_from_entra_claims(db: Session, claims: dict[str, Any]) -> Users:
     db.add(user)
     db.flush()
 
+    # The account row is written before anyone is signed in, so it is logged with no user. From here on (their Free
+    # subscription), changes are logged as made by the new Student.
+    set_audit_user(db, user.id)
+
     db.add(
         UserIdentities(
             user_id=user.id,
