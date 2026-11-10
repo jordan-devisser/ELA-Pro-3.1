@@ -141,6 +141,8 @@ def test_sync_creates_student_user_identity_and_free_subscription_for_new_email(
     ])
     create_free = Mock()
     monkeypatch.setattr(auth, "create_free_subscription", create_free)
+    set_audit_user = Mock()
+    monkeypatch.setattr(auth, "set_audit_user", set_audit_user)
 
     result = auth._sync_user_from_entra_claims(db, claims())
 
@@ -165,6 +167,9 @@ def test_sync_creates_student_user_identity_and_free_subscription_for_new_email(
     assert create_free.call_args.args == (db,)
     assert create_free.call_args.kwargs["user_id"] == 123
     assert create_free.call_args.kwargs["start_date"].tzinfo is not None
+
+    # The Free subscription is logged as made by the new Student
+    set_audit_user.assert_called_once_with(db, 123)
 
     assert db.flushes == 1
     assert db.commits == 1
