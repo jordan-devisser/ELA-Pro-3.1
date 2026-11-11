@@ -31,6 +31,7 @@ def make_plan(
     interval_count=1,
     is_active=True,
     price=9.99,
+    tier=1,
 ):
     return NS(
         id=plan_id,
@@ -39,6 +40,7 @@ def make_plan(
         interval_count=interval_count,
         is_active=is_active,
         price=price,
+        tier=tier,
     )
 
 
@@ -51,6 +53,7 @@ def make_subscription(
     start_date=datetime(2026, 1, 6, 15, 45, tzinfo=timezone.utc),
     end_date=datetime(2026, 2, 6, 15, 45, tzinfo=timezone.utc),
     cancelled_at=None,
+    scheduled_plan_id=None,
 ):
     return NS(
         id=subscription_id,
@@ -60,6 +63,22 @@ def make_subscription(
         start_date=start_date,
         end_date=end_date,
         cancelled_at=cancelled_at,
+        scheduled_plan_id=scheduled_plan_id,
+    )
+
+
+FREE = dict(plan_id=1, name="Free", price=0, tier=0)
+STANDARD_ANNUAL = dict(plan_id=4, name="Standard", billing_interval="year", price=99, tier=1)
+PREMIUM_MONTHLY = dict(plan_id=3, name="Premium", price=29.99, tier=2)
+PREMIUM_ANNUAL = dict(plan_id=5, name="Premium", billing_interval="year", price=299, tier=2)
+
+
+def patch_current(monkeypatch, user, subscription, plan):
+    monkeypatch.setattr(svc, "lock_user_for_subscription_management", lambda db, user_id: user)
+    monkeypatch.setattr(
+        svc,
+        "find_active_subscription_with_plan",
+        lambda db, user_id, for_update: (subscription, plan),
     )
 
 
@@ -68,143 +87,83 @@ def integrity_error():
 
 
 @pytest.mark.parametrize(
-    ("start_date", "interval_count", "expected"),
+    ("start_date", "months", "expected"),
     [
-        (
-            datetime(2026, 2, 6, 23, 59, tzinfo=timezone.utc),
-            1,
-            datetime(2026, 3, 6, tzinfo=timezone.utc),
-        ),
-        (
-            datetime(2027, 1, 31, 9, 0, tzinfo=timezone.utc),
-            1,
-            datetime(2027, 2, 28, tzinfo=timezone.utc),
-        ),
-        (
-            datetime(2028, 1, 31, 9, 0, tzinfo=timezone.utc),
-            1,
-            datetime(2028, 2, 29, tzinfo=timezone.utc),
-        ),
-        (
-            datetime(2026, 2, 28, tzinfo=timezone.utc),
-            1,
-            datetime(2026, 3, 28, tzinfo=timezone.utc),
-        ),
-        (
-            datetime(2026, 12, 31, 1, 0, tzinfo=timezone.utc),
-            2,
-            datetime(2027, 2, 28, tzinfo=timezone.utc),
-        ),
-        (
-            datetime(
-                2026,
-                2,
-                6,
-                10,
-                0,
-                tzinfo=timezone(timedelta(hours=10)),
-            ),
-            1,
-            datetime(2026, 3, 6, tzinfo=timezone.utc),
-        ),
-    ],
-)
-def test_calculate_subscription_expiry_uses_calendar_months(
-    start_date,
-    interval_count,
-    expected,
-):
-    assert svc.calculate_subscription_expires_at(
-        start_date,
-        plan_name="Starter",
-        billing_interval="month",
-        interval_count=interval_count,
-    ) == expected
-
-@pytest.mark.parametrize(
-    ("start_date", "expected"),
-    [
-        (datetime(2026, 5, 5, 9, 30, tzinfo=timezone.utc), datetime(2026, 6, 5, 9, 30, tzinfo=timezone.utc)),
-        (datetime(2027, 1, 31, 9, 0, tzinfo=timezone.utc), datetime(2027, 2, 28, 9, 0, tzinfo=timezone.utc)),
-        (datetime(2028, 1, 31, 9, 0, tzinfo=timezone.utc), datetime(2028, 2, 29, 9, 0, tzinfo=timezone.utc)),
-        (datetime(2026, 12, 15, 23, 59, tzinfo=timezone.utc), datetime(2027, 1, 15, 23, 59, tzinfo=timezone.utc)),
+        (datetime(2026, 5, 5, 9, 30, tzinfo=timezone.utc), 1, datetime(2026, 6, 5, 9, 30, tzinfo=timezone.utc)),
+        (datetime(2027, 1, 31, 9, 0, tzinfo=timezone.utc), 1, datetime(2027, 2, 28, 9, 0, tzinfo=timezone.utc)),
+        (datetime(2028, 1, 31, 9, 0, tzinfo=timezone.utc), 1, datetime(2028, 2, 29, 9, 0, tzinfo=timezone.utc)),
+        (datetime(2026, 12, 15, 23, 59, tzinfo=timezone.utc), 1, datetime(2027, 1, 15, 23, 59, tzinfo=timezone.utc)),
+        (datetime(2026, 12, 31, 1, 0, tzinfo=timezone.utc), 2, datetime(2027, 2, 28, 1, 0, tzinfo=timezone.utc)),
+        (datetime(2028, 2, 29, 8, 0, tzinfo=timezone.utc), 12, datetime(2029, 2, 28, 8, 0, tzinfo=timezone.utc)),
         (
             datetime(2026, 2, 6, 10, 0, tzinfo=timezone(timedelta(hours=10))),
+            1,
             datetime(2026, 3, 6, 0, 0, tzinfo=timezone.utc),
         ),
     ],
 )
-def test_add_subscription_month_keeps_time_of_day_and_clamps_short_months(start_date, expected):
-    assert svc.add_subscription_month(start_date) == expected
+def test_add_months_keeps_time_of_day_and_clamps_short_months(start_date, months, expected):
+    assert svc.add_months(start_date, months) == expected
 
 
-def test_add_subscription_month_rejects_naive_datetime():
+def test_add_months_rejects_naive_datetime():
     with pytest.raises(svc.SubscriptionConfigurationError):
-        svc.add_subscription_month(datetime(2026, 5, 5, 9, 30))
-
-
-def test_create_subscription_row_ends_one_subscription_month_later():
-    db = MagicMock()
-
-    row = svc._create_subscription_row(
-        db,
-        user_id=42,
-        plan_id=2,
-        start_date=datetime(2027, 1, 31, 9, 0, tzinfo=timezone.utc),
-    )
-
-    assert row.start_date == datetime(2027, 1, 31, 9, 0, tzinfo=timezone.utc)
-    assert row.end_date == datetime(2027, 2, 28, 9, 0, tzinfo=timezone.utc)
-    db.add.assert_called_once_with(row)
-
-def test_calculate_subscription_expiry_returns_none_for_free():
-    assert svc.calculate_subscription_expires_at(
-        datetime(2026, 1, 1),
-        plan_name=svc.FREE_PLAN_NAME,
-        billing_interval="month",
-        interval_count=1,
-    ) is None
+        svc.add_months(datetime(2026, 5, 5, 9, 30), 1)
 
 
 @pytest.mark.parametrize(
-    ("start_date", "billing_interval", "interval_count", "message"),
+    ("billing_interval", "interval_count", "months"),
+    [("month", 1, 1), ("month", 3, 3), ("year", 1, 12), ("year", 2, 24)],
+)
+def test_term_months(billing_interval, interval_count, months):
+    plan = make_plan(billing_interval=billing_interval, interval_count=interval_count)
+
+    assert svc.term_months(plan) == months
+
+
+@pytest.mark.parametrize(
+    ("billing_interval", "interval_count", "message"),
+    [("once", 1, "Unsupported subscription billing interval"), ("month", 0, "interval_count must be positive")],
+)
+def test_term_months_rejects_invalid_configuration(billing_interval, interval_count, message):
+    plan = make_plan(billing_interval=billing_interval, interval_count=interval_count)
+
+    with pytest.raises(svc.SubscriptionConfigurationError, match=message):
+        svc.term_months(plan)
+
+
+@pytest.mark.parametrize(
+    ("plan", "expected_end"),
     [
-        (
-            datetime(2026, 1, 1),
-            "month",
-            1,
-            "timezone-aware",
-        ),
-        (
-            datetime(2026, 1, 1, tzinfo=timezone.utc),
-            "year",
-            1,
-            "Unsupported subscription billing interval",
-        ),
-        (
-            datetime(2026, 1, 1, tzinfo=timezone.utc),
-            "month",
-            0,
-            "interval_count must be positive",
-        ),
+        (make_plan(), datetime(2027, 2, 28, 9, 0, tzinfo=timezone.utc)),
+        (make_plan(**STANDARD_ANNUAL), datetime(2028, 1, 31, 9, 0, tzinfo=timezone.utc)),
     ],
 )
-def test_calculate_subscription_expiry_rejects_invalid_configuration(
-    start_date,
-    billing_interval,
-    interval_count,
-    message,
-):
-    with pytest.raises(svc.SubscriptionConfigurationError, match=message):
-        svc.calculate_subscription_expires_at(
-            start_date,
-            plan_name="Starter",
-            billing_interval=billing_interval,
-            interval_count=interval_count,
-        )
+def test_start_subscription_term_ends_one_term_later(plan, expected_end):
+    db = MagicMock()
+
+    row = svc.start_subscription_term(
+        db,
+        user_id=42,
+        plan=plan,
+        start_date=datetime(2027, 1, 31, 9, 0, tzinfo=timezone.utc),
+    )
+
+    assert row.plan_id == plan.id
+    assert row.status_id == SubscriptionStatusEnum.ACTIVE.database_id
+    assert row.start_date == datetime(2027, 1, 31, 9, 0, tzinfo=timezone.utc)
+    assert row.end_date == expected_end
+    db.add.assert_called_once_with(row)
 
 
-def test_build_subscription_response_includes_runtime_expiry():
+def test_subscription_expires_at_is_end_date_except_for_free():
+    end_date = datetime(2026, 2, 6, tzinfo=timezone.utc)
+
+    assert svc.subscription_expires_at("Standard", end_date) == end_date
+    assert svc.subscription_expires_at(svc.FREE_PLAN_NAME, end_date) is None
+
+
+def test_build_subscription_response_maps_term():
     subscription = make_subscription()
     plan = make_plan()
 
@@ -212,13 +171,21 @@ def test_build_subscription_response_includes_runtime_expiry():
 
     assert response.id == subscription.id
     assert response.plan_name == "Starter"
-    assert response.expires_at == datetime(
-        2026,
-        2,
-        6,
-        tzinfo=timezone.utc,
-    )
+    assert response.expires_at == subscription.end_date
+    assert response.cancels_at_period_end is False
+    assert response.scheduled_plan_id is None
     assert response.status_name is SubscriptionStatusEnum.ACTIVE
+
+
+def test_build_subscription_response_shows_pending_cancellation_and_scheduled_plan():
+    cancelled = make_subscription(cancelled_at=NOW)
+    scheduled = make_subscription(scheduled_plan_id=4)
+    ended = make_subscription(status_value=SubscriptionStatusEnum.CANCELLED, cancelled_at=NOW)
+
+    assert svc.build_subscription_response(cancelled, make_plan()).cancels_at_period_end is True
+    assert svc.build_subscription_response(scheduled, make_plan()).scheduled_plan_id == 4
+    # A term that has already ended isn't pending anything
+    assert svc.build_subscription_response(ended, make_plan()).cancels_at_period_end is False
 
 
 def test_build_subscription_response_rejects_unknown_status():
@@ -257,7 +224,7 @@ def test_get_current_subscription_maps_active_row(monkeypatch):
     response = svc.get_current_subscription_for_student(db, student_id=42)
 
     assert response.id == subscription.id
-    assert response.expires_at == datetime(2026, 2, 6, tzinfo=timezone.utc)
+    assert response.expires_at == subscription.end_date
 
 
 def test_get_current_subscription_rejects_missing_active_row(monkeypatch):
@@ -307,12 +274,12 @@ def test_visible_history_returns_not_found_for_unknown_user():
     db.execute.assert_not_called()
 
 
-def test_change_plan_cancels_old_and_creates_new_atomically(monkeypatch):
+def test_change_plan_upgrade_ends_current_term_and_starts_new_one(monkeypatch):
     db = MagicMock(spec=Session)
     user = make_user()
-    current = make_subscription()
+    current = make_subscription(scheduled_plan_id=4)
     current_plan = make_plan()
-    new_plan = make_plan(plan_id=3, name="Pro", price=19.99)
+    new_plan = make_plan(**PREMIUM_MONTHLY)
     replacement = make_subscription(
         subscription_id=200,
         plan_id=3,
@@ -320,18 +287,9 @@ def test_change_plan_cancels_old_and_creates_new_atomically(monkeypatch):
     )
     create = Mock(return_value=replacement)
 
-    monkeypatch.setattr(
-        svc,
-        "lock_user_for_subscription_management",
-        lambda db, user_id: user,
-    )
+    patch_current(monkeypatch, user, current, current_plan)
     monkeypatch.setattr(svc, "_configured_plan", lambda db, plan_id: new_plan)
-    monkeypatch.setattr(
-        svc,
-        "find_active_subscription_with_plan",
-        lambda db, user_id, for_update: (current, current_plan),
-    )
-    monkeypatch.setattr(svc, "_create_subscription_row", create)
+    monkeypatch.setattr(svc, "start_subscription_term", create)
 
     response = svc.change_subscription_plan(
         db,
@@ -346,13 +304,72 @@ def test_change_plan_cancels_old_and_creates_new_atomically(monkeypatch):
     create.assert_called_once_with(
         db,
         user_id=42,
-        plan_id=3,
+        plan=new_plan,
         start_date=NOW,
     )
     assert response.id == 200
-    assert response.plan_name == "Pro"
+    assert response.plan_name == "Premium"
     db.flush.assert_called_once_with()
     db.commit.assert_called_once_with()
+
+
+@pytest.mark.parametrize(
+    ("current_plan", "new_plan", "immediate"),
+    [
+        (FREE, dict(plan_id=2, name="Standard"), True),
+        (dict(plan_id=2, name="Standard"), PREMIUM_MONTHLY, True),
+        (dict(plan_id=2, name="Standard"), PREMIUM_ANNUAL, True),
+        (STANDARD_ANNUAL, PREMIUM_ANNUAL, True),
+        (STANDARD_ANNUAL, PREMIUM_MONTHLY, False),  # can't leave an annual term early for a monthly plan
+        (PREMIUM_MONTHLY, dict(plan_id=2, name="Standard"), False),
+        (dict(plan_id=2, name="Standard"), STANDARD_ANNUAL, False),
+        (PREMIUM_ANNUAL, PREMIUM_MONTHLY, False),
+        (PREMIUM_ANNUAL, STANDARD_ANNUAL, False),
+    ],
+)
+def test_only_a_higher_tier_on_an_equal_or_longer_term_is_immediate(current_plan, new_plan, immediate):
+    assert svc._is_upgrade(make_plan(**current_plan), make_plan(**new_plan)) is immediate
+
+
+def test_change_plan_downgrade_waits_for_end_of_term(monkeypatch):
+    db = MagicMock(spec=Session)
+    user = make_user()
+    current = make_subscription(plan_id=3, cancelled_at=NOW - timedelta(days=1))
+    current_plan = make_plan(**PREMIUM_MONTHLY)
+    new_plan = make_plan()
+    create = Mock()
+
+    patch_current(monkeypatch, user, current, current_plan)
+    monkeypatch.setattr(svc, "_configured_plan", lambda db, plan_id: new_plan)
+    monkeypatch.setattr(svc, "start_subscription_term", create)
+
+    response = svc.change_subscription_plan(db, user_id=42, new_plan_id=2, now=NOW)
+
+    assert current.scheduled_plan_id == 2
+    assert current.cancelled_at is None  # the downgrade replaces the earlier cancellation
+    assert current.status_id == SubscriptionStatusEnum.ACTIVE.database_id
+    assert current.end_date == datetime(2026, 2, 6, 15, 45, tzinfo=timezone.utc)
+    create.assert_not_called()
+    assert (response.id, response.plan_name, response.scheduled_plan_id) == (100, "Premium", 2)
+    db.commit.assert_called_once_with()
+
+
+def test_change_plan_to_free_cancels_at_end_of_term(monkeypatch):
+    db = MagicMock(spec=Session)
+    user = make_user()
+    current = make_subscription(scheduled_plan_id=4)
+    free_plan = make_plan(**FREE)
+
+    patch_current(monkeypatch, user, current, make_plan())
+    monkeypatch.setattr(svc, "_configured_plan", lambda db, plan_id: free_plan)
+
+    response = svc.change_subscription_plan(db, user_id=42, new_plan_id=1, now=NOW)
+
+    assert (current.cancelled_at, current.scheduled_plan_id) == (NOW, None)
+    assert current.status_id == SubscriptionStatusEnum.ACTIVE.database_id
+    assert response.cancels_at_period_end is True
+    db.commit.assert_called_once_with()
+
 
 @pytest.mark.parametrize(
     "user",
@@ -424,7 +441,7 @@ def test_change_plan_rolls_back_integrity_error(monkeypatch):
     user = make_user()
     current = make_subscription()
     current_plan = make_plan()
-    new_plan = make_plan(plan_id=3, name="Pro")
+    new_plan = make_plan(**PREMIUM_MONTHLY)
     replacement = make_subscription(subscription_id=200, plan_id=3, start_date=NOW)
 
     monkeypatch.setattr(
@@ -440,7 +457,7 @@ def test_change_plan_rolls_back_integrity_error(monkeypatch):
     )
     monkeypatch.setattr(
         svc,
-        "_create_subscription_row",
+        "start_subscription_term",
         lambda *args, **kwargs: replacement,
     )
 
@@ -456,31 +473,14 @@ def test_change_plan_rolls_back_integrity_error(monkeypatch):
     db.rollback.assert_called_once_with()
 
 
-def test_cancel_paid_subscription_replaces_it_with_free(monkeypatch):
+def test_cancel_paid_subscription_runs_to_end_of_term(monkeypatch):
     db = MagicMock(spec=Session)
     user = make_user()
-    current = make_subscription()
-    paid_plan = make_plan()
-    free_plan = make_plan(plan_id=1, name="Free", price=0)
-    replacement = make_subscription(
-        subscription_id=201,
-        plan_id=1,
-        start_date=NOW,
-    )
-    create = Mock(return_value=replacement)
+    current = make_subscription(scheduled_plan_id=4)
+    create = Mock()
 
-    monkeypatch.setattr(
-        svc,
-        "lock_user_for_subscription_management",
-        lambda db, user_id: user,
-    )
-    monkeypatch.setattr(
-        svc,
-        "find_active_subscription_with_plan",
-        lambda db, user_id, for_update: (current, paid_plan),
-    )
-    monkeypatch.setattr(svc, "_configured_free_plan", lambda db: free_plan)
-    monkeypatch.setattr(svc, "_create_subscription_row", create)
+    patch_current(monkeypatch, user, current, make_plan())
+    monkeypatch.setattr(svc, "start_subscription_term", create)
 
     response = svc.cancel_paid_subscription(
         db,
@@ -489,18 +489,25 @@ def test_cancel_paid_subscription_replaces_it_with_free(monkeypatch):
         now=NOW,
     )
 
-    assert current.status_id == SubscriptionStatusEnum.CANCELLED.database_id
+    assert current.status_id == SubscriptionStatusEnum.ACTIVE.database_id
     assert current.cancelled_at == NOW
-    assert response.id == 201
-    assert response.plan_name == "Free"
-    assert response.expires_at is None
-    create.assert_called_once_with(
-        db,
-        user_id=42,
-        plan_id=1,
-        start_date=NOW,
-    )
+    assert current.scheduled_plan_id is None
+    assert current.end_date == datetime(2026, 2, 6, 15, 45, tzinfo=timezone.utc)
+    assert response.id == 100
+    assert response.cancels_at_period_end is True
+    create.assert_not_called()
     db.commit.assert_called_once_with()
+
+
+def test_cancel_rejects_already_cancelled_subscription(monkeypatch):
+    db = MagicMock(spec=Session)
+    patch_current(monkeypatch, make_user(), make_subscription(cancelled_at=NOW), make_plan())
+
+    with pytest.raises(HTTPException) as exc_info:
+        svc.cancel_paid_subscription(db, user_id=42, subscription_id=100, now=NOW)
+
+    assert exc_info.value.status_code == status.HTTP_409_CONFLICT
+    db.commit.assert_not_called()
 
 
 def test_cancel_rejects_free_subscription(monkeypatch):
@@ -562,10 +569,49 @@ def test_cancel_rejects_non_current_subscription(
     assert exc_info.value.status_code == expected_status
 
 
+@pytest.mark.parametrize(
+    "pending",
+    [dict(cancelled_at=NOW), dict(scheduled_plan_id=4)],
+)
+def test_resume_clears_cancellation_and_scheduled_change(monkeypatch, pending):
+    db = MagicMock(spec=Session)
+    current = make_subscription(**pending)
+    patch_current(monkeypatch, make_user(), current, make_plan())
+
+    response = svc.resume_subscription(db, user_id=42, subscription_id=100)
+
+    assert (current.cancelled_at, current.scheduled_plan_id) == (None, None)
+    assert (response.cancels_at_period_end, response.scheduled_plan_id) == (False, None)
+    db.commit.assert_called_once_with()
+
+
+def test_resume_rejects_subscription_with_nothing_pending(monkeypatch):
+    db = MagicMock(spec=Session)
+    patch_current(monkeypatch, make_user(), make_subscription(), make_plan())
+
+    with pytest.raises(HTTPException) as exc_info:
+        svc.resume_subscription(db, user_id=42, subscription_id=100)
+
+    assert exc_info.value.status_code == status.HTTP_409_CONFLICT
+    db.commit.assert_not_called()
+
+
+@pytest.mark.parametrize(("requested_exists", "expected_status"), [(None, 404), (50, 409)])
+def test_resume_rejects_non_current_subscription(monkeypatch, requested_exists, expected_status):
+    db = MagicMock(spec=Session)
+    db.scalar.return_value = requested_exists
+    patch_current(monkeypatch, make_user(), make_subscription(cancelled_at=NOW), make_plan())
+
+    with pytest.raises(HTTPException) as exc_info:
+        svc.resume_subscription(db, user_id=42, subscription_id=50)
+
+    assert exc_info.value.status_code == expected_status
+
+
 def test_reconcile_creates_free_for_active_student_without_subscription(monkeypatch):
     db = MagicMock(spec=Session)
     user = make_user()
-    free_plan = make_plan(plan_id=1, name="Free", price=0)
+    free_plan = make_plan(**FREE)
     create = Mock(return_value=make_subscription(plan_id=1, start_date=NOW))
     monkeypatch.setattr(
         svc,
@@ -578,7 +624,7 @@ def test_reconcile_creates_free_for_active_student_without_subscription(monkeypa
         lambda db, user_id, for_update: None,
     )
     monkeypatch.setattr(svc, "_configured_free_plan", lambda db: free_plan)
-    monkeypatch.setattr(svc, "_create_subscription_row", create)
+    monkeypatch.setattr(svc, "start_subscription_term", create)
 
     result = svc.reconcile_user_subscription(db, user_id=42, now=NOW)
 
@@ -586,7 +632,7 @@ def test_reconcile_creates_free_for_active_student_without_subscription(monkeypa
     create.assert_called_once_with(
         db,
         user_id=42,
-        plan_id=1,
+        plan=free_plan,
         start_date=NOW,
     )
 
@@ -631,13 +677,13 @@ def test_reconcile_preserves_every_missed_period(monkeypatch):
     )
     created = []
 
-    def create_row(db, *, user_id, plan_id, start_date):
+    def create_row(db, *, user_id, plan, start_date):
         row = make_subscription(
             subscription_id=200 + len(created),
             user_id=user_id,
-            plan_id=plan_id,
+            plan_id=plan.id,
             start_date=start_date,
-            end_date=svc.add_subscription_month(start_date),
+            end_date=svc.calculate_term_end(start_date, plan),
         )
         created.append(row)
         return row
@@ -652,7 +698,7 @@ def test_reconcile_preserves_every_missed_period(monkeypatch):
         "find_active_subscription_with_plan",
         lambda db, user_id, for_update: (original, plan),
     )
-    monkeypatch.setattr(svc, "_create_subscription_row", create_row)
+    monkeypatch.setattr(svc, "start_subscription_term", create_row)
 
     result = svc.reconcile_user_subscription(
         db,
@@ -676,28 +722,84 @@ def test_reconcile_preserves_every_missed_period(monkeypatch):
 def test_reconcile_renews_free_the_same_way_as_paid(monkeypatch):
     db = MagicMock(spec=Session)
     user = make_user()
-    free_plan = make_plan(plan_id=1, name="Free", price=0)
+    free_plan = make_plan(**FREE)
     current = make_subscription(
         plan_id=1,
         start_date=datetime(2026, 3, 20, 12, 30, tzinfo=timezone.utc),
         end_date=NOW,
     )
-    create = Mock(return_value=make_subscription(plan_id=1, start_date=NOW, end_date=svc.add_subscription_month(NOW)))
+    create = Mock(return_value=make_subscription(plan_id=1, start_date=NOW, end_date=svc.add_months(NOW, 1)))
     monkeypatch.setattr(svc, "lock_user_for_subscription_management", lambda db, user_id: user)
     monkeypatch.setattr(svc, "find_active_subscription_with_plan", lambda db, user_id, for_update: (current, free_plan))
-    monkeypatch.setattr(svc, "_create_subscription_row", create)
+    monkeypatch.setattr(svc, "start_subscription_term", create)
 
     result = svc.reconcile_user_subscription(db, user_id=42, now=NOW)
 
     assert result == svc.SubscriptionReconciliationResult(renewed_periods=1)
     assert current.status_id == SubscriptionStatusEnum.EXPIRED.database_id
     assert current.end_date == NOW
-    create.assert_called_once_with(db, user_id=42, plan_id=1, start_date=NOW)
+    create.assert_called_once_with(db, user_id=42, plan=free_plan, start_date=NOW)
+
+
+def test_reconcile_moves_cancelled_term_to_free_when_it_ends(monkeypatch):
+    db = MagicMock(spec=Session)
+    free_plan = make_plan(**FREE)
+    current = make_subscription(end_date=NOW, cancelled_at=NOW - timedelta(days=10))
+    create = Mock(return_value=make_subscription(plan_id=1, start_date=NOW, end_date=svc.add_months(NOW, 1)))
+    patch_current(monkeypatch, make_user(), current, make_plan())
+    monkeypatch.setattr(svc, "_configured_free_plan", lambda db: free_plan)
+    monkeypatch.setattr(svc, "start_subscription_term", create)
+
+    result = svc.reconcile_user_subscription(db, user_id=42, now=NOW)
+
+    assert result.renewed_periods == 1
+    assert current.status_id == SubscriptionStatusEnum.CANCELLED.database_id
+    assert current.cancelled_at == NOW - timedelta(days=10)
+    assert current.end_date == NOW
+    create.assert_called_once_with(db, user_id=42, plan=free_plan, start_date=NOW)
+
+
+def test_reconcile_starts_scheduled_plan_when_term_ends(monkeypatch):
+    db = MagicMock(spec=Session)
+    annual = make_plan(**STANDARD_ANNUAL)
+    db.get.return_value = annual
+    current = make_subscription(end_date=NOW, scheduled_plan_id=4)
+    created = []
+
+    def create_row(db, *, user_id, plan, start_date):
+        row = make_subscription(subscription_id=200, plan_id=plan.id, start_date=start_date,
+                                end_date=svc.calculate_term_end(start_date, plan))
+        created.append(row)
+        return row
+
+    patch_current(monkeypatch, make_user(), current, make_plan())
+    monkeypatch.setattr(svc, "start_subscription_term", create_row)
+
+    result = svc.reconcile_user_subscription(db, user_id=42, now=NOW)
+
+    assert result.renewed_periods == 1
+    assert current.status_id == SubscriptionStatusEnum.EXPIRED.database_id
+    [term] = created
+    assert (term.plan_id, term.start_date, term.end_date) == (4, NOW, svc.add_months(NOW, 12))
+    assert term.scheduled_plan_id is None
+
+
+def test_reconcile_leaves_annual_term_alone_until_it_ends(monkeypatch):
+    db = MagicMock(spec=Session)
+    annual = make_plan(**STANDARD_ANNUAL)
+    current = make_subscription(plan_id=4, start_date=NOW - timedelta(days=200), end_date=NOW + timedelta(days=165))
+    create = Mock()
+    patch_current(monkeypatch, make_user(), current, annual)
+    monkeypatch.setattr(svc, "start_subscription_term", create)
+
+    assert svc.reconcile_user_subscription(db, user_id=42, now=NOW) == svc.SubscriptionReconciliationResult()
+    create.assert_not_called()
+
 
 def test_reconcile_leaves_current_free_and_not_yet_due_paid_unchanged(monkeypatch):
     db = MagicMock(spec=Session)
     user = make_user()
-    current = make_subscription(start_date=NOW, end_date=svc.add_subscription_month(NOW))
+    current = make_subscription(start_date=NOW, end_date=svc.add_months(NOW, 1))
     pair = [
         (current, make_plan(plan_id=1, name="Free", price=0)),
         (current, make_plan()),
@@ -723,7 +825,7 @@ def test_reconcile_leaves_current_free_and_not_yet_due_paid_unchanged(monkeypatc
 
 def test_create_free_subscription_uses_requested_start_time(monkeypatch):
     db = MagicMock(spec=Session)
-    free_plan = make_plan(plan_id=1, name="Free", price=0)
+    free_plan = make_plan(**FREE)
     expected = make_subscription(plan_id=1, start_date=NOW)
     create = Mock(return_value=expected)
     monkeypatch.setattr(
@@ -732,7 +834,7 @@ def test_create_free_subscription_uses_requested_start_time(monkeypatch):
         lambda db, user_id, for_update: None,
     )
     monkeypatch.setattr(svc, "_configured_free_plan", lambda db: free_plan)
-    monkeypatch.setattr(svc, "_create_subscription_row", create)
+    monkeypatch.setattr(svc, "start_subscription_term", create)
 
     assert svc.create_free_subscription(
         db,
@@ -742,7 +844,7 @@ def test_create_free_subscription_uses_requested_start_time(monkeypatch):
     create.assert_called_once_with(
         db,
         user_id=42,
-        plan_id=1,
+        plan=free_plan,
         start_date=NOW,
     )
 
@@ -792,12 +894,15 @@ def test_row_state_helpers_preserve_database_date_constraint():
     assert subscription.cancelled_at == before_start
     assert subscription.end_date == NOW + timedelta(microseconds=1)
 
-    renewed = make_subscription(start_date=NOW)
-    expiry = datetime(2026, 5, 20, tzinfo=timezone.utc)
-    svc.expire_subscription_row(renewed, expired_at=expiry)
+    renewed = make_subscription(start_date=NOW, end_date=datetime(2026, 5, 20, tzinfo=timezone.utc))
+    svc.end_subscription_term(renewed)
     assert renewed.status_id == SubscriptionStatusEnum.EXPIRED.database_id
-    assert renewed.end_date == expiry
-    assert renewed.cancelled_at is None
+    assert renewed.end_date == datetime(2026, 5, 20, tzinfo=timezone.utc)
+
+    cancelled = make_subscription(start_date=NOW, cancelled_at=NOW)
+    svc.end_subscription_term(cancelled)
+    assert cancelled.status_id == SubscriptionStatusEnum.CANCELLED.database_id
+    assert cancelled.cancelled_at == NOW
 
 
 def test_lock_user_uses_select_for_update_and_returns_not_found():

@@ -103,6 +103,7 @@ def test_active_plan_endpoint_calls_filtered_plan_service(api, monkeypatch):
         submission_history_limit=None,
         submission_history_months=12,
         detailed_feedback=True,
+        tier=1,
         is_active=True,
     )
     service = Mock(return_value=[plan])
@@ -152,20 +153,31 @@ def test_change_plan_endpoint_validates_plan_id(api, monkeypatch):
 
 
 def test_cancel_endpoint_uses_authenticated_student_id(api, monkeypatch):
-    expected = make_subscription_response(
-        subscription_id=201,
-        plan_id=1,
-        plan_name="Free",
-        expires_at=None,
-    )
+    # The subscription keeps running to the end of its term
+    expected = make_subscription_response().model_copy(update={"cancelled_at": NOW, "cancels_at_period_end": True})
     service = Mock(return_value=expected)
     monkeypatch.setattr(routes, "cancel_paid_subscription", service)
 
     response = api.client.post(BASE + "/100/cancel")
 
     assert response.status_code == status.HTTP_200_OK
-    assert response.json()["plan_name"] == "Free"
-    assert response.json()["expires_at"] is None
+    assert response.json()["plan_name"] == "Starter"
+    assert response.json()["cancels_at_period_end"] is True
+    service.assert_called_once_with(
+        api.db,
+        user_id=42,
+        subscription_id=100,
+    )
+
+
+def test_resume_endpoint_uses_authenticated_student_id(api, monkeypatch):
+    service = Mock(return_value=make_subscription_response())
+    monkeypatch.setattr(routes, "resume_subscription", service)
+
+    response = api.client.post(BASE + "/100/resume")
+
+    assert response.status_code == status.HTTP_200_OK
+    assert response.json()["cancels_at_period_end"] is False
     service.assert_called_once_with(
         api.db,
         user_id=42,
@@ -181,6 +193,7 @@ def test_cancel_endpoint_uses_authenticated_student_id(api, monkeypatch):
         ("GET", "/api/v1/student/subscription-plans", None),
         ("POST", BASE + "/change-plan", {"plan_id": 2}),
         ("POST", BASE + "/100/cancel", None),
+        ("POST", BASE + "/100/resume", None),
     ],
 )
 def test_subscription_endpoints_reject_non_students(api, method, path, json):
