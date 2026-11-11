@@ -21,12 +21,12 @@ created before the request knows who is signed in, so it has no user, but it is 
 """
 
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import and_, or_, select, tuple_, func
 from sqlalchemy.orm import Session
 
 from app.models.tables import (
@@ -34,6 +34,7 @@ from app.models.tables import (
     SubmissionResponses,
     Submissions,
     SubscriptionPlans,
+    Subscriptions,
     Tasks,
     TaskTypes,
     Users,
@@ -125,6 +126,8 @@ class Lookups:
     plans: dict[int, PlanInfo]
     essays: dict[int, EssayInfo]
     task_types: dict[int, str]
+    # For a term the renewal worker started: the plan of the term it follows, by the new term's subscription id
+    previous_plans: dict[int, int] = field(default_factory=dict)
 
     def user(self, user_id: int | None) -> ActivityUser | None:
         return None if user_id is None else self.users.get(user_id)
@@ -178,6 +181,7 @@ def _load_lookups(db: Session, entries) -> Lookups:
     user_ids: set[int] = set()
     plan_ids: set[int] = set()
     essay_ids: set[int] = set()
+    renewals: dict[tuple[int, datetime], int] = {}  # (user, start_date) -> new term's subscription id
     needs_task_types = False
 
     for entry in entries:
@@ -193,6 +197,10 @@ def _load_lookups(db: Session, entries) -> Lookups:
                 case AuditedTable.SUBSCRIPTIONS:
                     user_ids.add(data["user_id"])
                     plan_ids.add(data["plan_id"])
+                    if data.get("scheduled_plan_id") is not None:
+                        plan_ids.add(data["scheduled_plan_id"])
+                    if entry.action == AuditAction.INSERT and entry.logged_by is None:
+                        renewals[(data["user_id"], datetime.fromisoformat(data["start_date"]))] = entry.record_id
                 case AuditedTable.REVIEW_REQUESTS:
                     essay_ids.add(data["response_id"])
                     if data.get("assigned_to") is not None:
@@ -219,6 +227,17 @@ def _load_lookups(db: Session, entries) -> Lookups:
                   for essay_id, submission_id, student_id, task_number in rows}
         user_ids.update(info.student_id for info in essays.values())
 
+    previous_plans: dict[int, int] = {}
+    if renewals:
+        # The term a renewal follows ends exactly when the new one starts
+        rows = db.execute(
+            select(Subscriptions.user_id, Subscriptions.end_date, Subscriptions.plan_id)
+            .where(tuple_(Subscriptions.user_id, Subscriptions.end_date).in_(list(renewals)))
+        ).all()
+        previous_plans = {renewals[(user_id, end_date)]: plan_id for user_id, end_date, plan_id in rows
+                          if (user_id, end_date) in renewals}
+        plan_ids.update(previous_plans.values())
+
     users: dict[int, ActivityUser] = {}
     if user_ids:
         rows = db.execute(
@@ -238,7 +257,7 @@ def _load_lookups(db: Session, entries) -> Lookups:
     if needs_task_types:
         task_types = dict(db.execute(select(TaskTypes.id, TaskTypes.name)).all())
 
-    return Lookups(users=users, plans=plans, essays=essays, task_types=task_types)
+    return Lookups(users=users, plans=plans, essays=essays, task_types=task_types, previous_plans=previous_plans)
 
 def activity_filter_clauses(filters: ActivityFilters) -> tuple:
     clauses = [
@@ -470,7 +489,14 @@ def _describe_subscription(e: _Entry) -> tuple[Event, str, int]:
 
     if e.action is AuditAction.INSERT:
         if e.actor_id is None:
-            return Event.SUBSCRIPTION_RENEWED, f"{owner}'s {plan} subscription renewed", owner_id
+            # Started by the renewal worker when the previous term ended
+            previous_id = e.lookups.previous_plans.get(e.entry.record_id, e.data["plan_id"])
+            if previous_id == e.data["plan_id"]:
+                return Event.SUBSCRIPTION_RENEWED, f"{owner}'s {plan} subscription renewed", owner_id
+            if is_free:
+                return Event.SUBSCRIPTION_STARTED, f"{owner} moved to the Free plan", owner_id
+            previous = _plan_label(e.lookups.plans.get(previous_id), previous_id)
+            return Event.SUBSCRIPTION_STARTED, f"{owner} moved from {previous} to {plan}", owner_id        
         if e.is_actor(owner_id):
             text = f"{owner} started on the Free plan" if is_free else f"{owner} subscribed to {plan}"
         else:
@@ -485,15 +511,27 @@ def _describe_subscription(e: _Entry) -> tuple[Event, str, int]:
 
     if status := e.status_change("status_id"):
         new_status = _subscription_status(status[1])
-        if new_status is SubscriptionStatusEnum.CANCELLED:
-            if is_free:
-                # Free is only cancelled to make way for a paid plan, or when an account is deactivated
-                return Event.SUBSCRIPTION_CANCELLED, f"{e.actor_name} ended {whose} Free plan", owner_id
-            return Event.SUBSCRIPTION_CANCELLED, f"{e.actor_name} cancelled {whose} {plan} subscription", owner_id
-        if new_status is SubscriptionStatusEnum.EXPIRED:
+        if new_status in (SubscriptionStatusEnum.CANCELLED, SubscriptionStatusEnum.EXPIRED):
             if e.actor_id is None:
-                return Event.SUBSCRIPTION_ENDED, f"{owner}'s {plan} subscription period ended", owner_id
-            return Event.SUBSCRIPTION_ENDED, f"{e.actor_name} ended {whose} {plan} subscription", owner_id
+                # The renewal worker ending a term that reached its end_date (or one held by an ineligible user)
+                return Event.SUBSCRIPTION_ENDED, f"{owner}'s {plan} term ended", owner_id
+            # Ended straight away: replaced by an upgrade, or the account was deactivated
+            what = "Free plan" if is_free else f"{plan} subscription"
+            return Event.SUBSCRIPTION_ENDED, f"{e.actor_name} ended {whose} {what}", owner_id
+
+    # Changes that take effect at the end of the term
+    if "cancelled_at" in e.changed and e.new.get("cancelled_at") is not None:
+        return (Event.SUBSCRIPTION_CANCELLED,
+                f"{e.actor_name} cancelled {whose} {plan} subscription (ends {_date(e.new['end_date'])})", owner_id)
+
+    if "scheduled_plan_id" in e.changed and e.new.get("scheduled_plan_id") is not None:
+        scheduled = _plan_label(e.lookups.plans.get(e.new["scheduled_plan_id"]), e.new["scheduled_plan_id"])
+        return (Event.SUBSCRIPTION_CHANGE_SCHEDULED,
+                f"{e.actor_name} scheduled {whose} move from {plan} to {scheduled} on {_date(e.new['end_date'])}",
+                owner_id)
+
+    if "cancelled_at" in e.changed or "scheduled_plan_id" in e.changed:
+        return Event.SUBSCRIPTION_RESUMED, f"{e.actor_name} resumed {whose} {plan} subscription", owner_id
 
     if plan_change := e.status_change("plan_id"):
         old_plan = _plan_label(e.lookups.plans.get(plan_change[0]), plan_change[0])
@@ -501,6 +539,11 @@ def _describe_subscription(e: _Entry) -> tuple[Event, str, int]:
                 f"{e.actor_name} moved {whose} subscription from {old_plan} to {plan}", owner_id)
 
     return Event.SUBSCRIPTION_UPDATED, f"{e.actor_name} updated {whose} {plan} subscription ({e.fields_text()})", owner_id
+
+
+def _date(value: str) -> str:
+    moment = datetime.fromisoformat(value)
+    return f"{moment.day} {moment:%b %Y}"
 
 
 def _subscription_status(status_id: int) -> SubscriptionStatusEnum | None:

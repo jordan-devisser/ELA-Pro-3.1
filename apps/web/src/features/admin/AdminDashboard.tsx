@@ -3,6 +3,7 @@ import { InteractionRequiredAuthError } from '@azure/msal-browser'
 import { useMsal } from '@azure/msal-react'
 
 import { tokenRequest } from '../../auth/msalConfig'
+import toastService from '../../services/toastService'
 import './AdminDashboard.css'
 
 interface AdminDashboardProps {
@@ -469,14 +470,28 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
         plan_name: string
         end_date: string
         status_name: SubscriptionStatus
+        cancels_at_period_end: boolean
+        scheduled_plan_id: number | null
       }
+      // Moving up a tier takes effect now. Any other change (and moving to Free) waits for the end of the term,
+      // so the current plan stays as it is until then.
+      const changedNow = updated.plan_id === plan.id && updated.plan_name === plan.name
+      const changesAtEndOfTerm = updated.scheduled_plan_id === plan.id ||
+        (plan.name === 'Free' && updated.cancels_at_period_end)
       if (
         typeof updated.id !== 'number' ||
-        updated.plan_id !== plan.id ||
-        updated.plan_name !== plan.name ||
+        !(changedNow || changesAtEndOfTerm) ||
         !['Active', 'Cancelled', 'Expired'].includes(updated.status_name)
       ) {
         throw new Error('The admin API returned an unexpected subscription response.')
+      }
+
+      if (!changedNow) {
+        toastService.info(`${updated.plan_name} continues until ${formatApiDate(updated.end_date)}, then moves to ${plan.name}.`, {
+          title: 'Plan change scheduled',
+        })
+        setEditingSubscriptionId(null)
+        return
       }
 
       setSubscriptions(current => (current ?? []).map(subscription =>
