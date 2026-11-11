@@ -22,6 +22,13 @@ from app.schemas.me import (
 
 FREE_PLAN_NAME = "Free"
 
+# Each subscriptions row is one billing term: a month for monthly plans (and Free), a year for annual plans.
+# - Moving up a tier (Free < Standard < Premium) starts a new term straight away. Any other change waits for the end
+#   of the term: the term's scheduled_plan_id is the plan the next term starts on.
+# - Cancelling sets cancelled_at and the term runs to its end_date. The next term is on Free.
+# - Quotas are monthly whatever the term length, counted in months from the term's start_date.
+MONTHS_PER_BILLING_INTERVAL = {"month": 1, "year": 12}
+
 @dataclass(frozen=True)
 class SubscriptionReconciliationResult:
     created_free: bool = False
@@ -31,57 +38,42 @@ class SubscriptionReconciliationResult:
 class SubscriptionConfigurationError(RuntimeError):
     pass
 
-def calculate_subscription_expires_at(
-        start_date: datetime,
-        *,
-        plan_name: str,
-        billing_interval: str,
-        interval_count: int
-) -> datetime | None:
-    if plan_name == FREE_PLAN_NAME:
-        return None
-
-    if start_date.tzinfo is None or start_date.utcoffset() is None:
-        raise SubscriptionConfigurationError("Subscription start_date must be timezone-aware")
-
-    if billing_interval != "month":
-        raise SubscriptionConfigurationError("Unsupported subscription billing interval: " + billing_interval)
-
-    if interval_count <= 0:
-        raise SubscriptionConfigurationError("Subscription interval_count must be positive")
-
-    start_date_utc = start_date.astimezone(timezone.utc)
-
-    target_month_index = (start_date_utc.year * 12) + (start_date_utc.month - 1) + interval_count
-    target_year, zero_based_target_month = divmod(target_month_index, 12)
-
-    target_month = zero_based_target_month + 1
-    target_day = min(start_date_utc.day, monthrange(target_year, target_month)[1])
-
-    expires_at = datetime(
-        target_year,
-        target_month,
-        target_day,
-        tzinfo=timezone.utc
-    )
-
-    if expires_at <= start_date_utc:
-        raise SubscriptionConfigurationError("Calculated subscription expiry must follow start_date")
-
-    return expires_at
-
-def add_subscription_month(start_date: datetime) -> datetime:
-    # The same date and time one calendar month later, in UTC. A day the next month doesn't have is clamped to its
-    # last day (31 Jan -> 28 Feb).
+def add_months(start_date: datetime, months: int) -> datetime:
+    # The same date and time a number of calendar months later, in UTC. A day the target month doesn't have is clamped
+    # to its last day (31 Jan + 1 month -> 28 Feb).
     if start_date.tzinfo is None or start_date.utcoffset() is None:
         raise SubscriptionConfigurationError("Subscription start_date must be timezone-aware")
 
     start_date_utc = start_date.astimezone(timezone.utc)
-    target_year, zero_based_target_month = divmod((start_date_utc.year * 12) + start_date_utc.month, 12)
+    target_year, zero_based_target_month = divmod((start_date_utc.year * 12) + (start_date_utc.month - 1) + months, 12)
     target_month = zero_based_target_month + 1
     target_day = min(start_date_utc.day, monthrange(target_year, target_month)[1])
 
     return start_date_utc.replace(year=target_year, month=target_month, day=target_day)
+
+def term_months(plan: SubscriptionPlans) -> int:
+    months_per_interval = MONTHS_PER_BILLING_INTERVAL.get(plan.billing_interval)
+
+    if months_per_interval is None:
+        raise SubscriptionConfigurationError("Unsupported subscription billing interval: " + plan.billing_interval)
+
+    if plan.interval_count <= 0:
+        raise SubscriptionConfigurationError("Subscription interval_count must be positive")
+
+    return months_per_interval * plan.interval_count
+
+def calculate_term_end(start_date: datetime, plan: SubscriptionPlans) -> datetime:
+    return add_months(start_date, term_months(plan))
+
+def subscription_expires_at(plan_name: str, end_date: datetime) -> datetime | None:
+    # Free never expires: it renews until the student moves to a paid plan
+    return None if plan_name == FREE_PLAN_NAME else end_date
+
+def is_pending_cancellation(subscription: Subscriptions) -> bool:
+    return (
+        subscription.status_id == SubscriptionStatusEnum.ACTIVE.database_id
+        and subscription.cancelled_at is not None
+    )
 
 def build_subscription_response(
         subscription: Subscriptions,
@@ -97,21 +89,16 @@ def build_subscription_response(
             detail="Unable to load your subscription. Please contact an administrator. (9d99d5)"
         ) from exc
 
-    expires_at = calculate_subscription_expires_at(
-        subscription.start_date,
-        plan_name=plan.name,
-        billing_interval=plan.billing_interval,
-        interval_count=plan.interval_count
-    )
-
     return FetchedSubscriptionSummaryResponse(
         id=subscription.id,
         plan_id=subscription.plan_id,
         plan_name=plan.name,
         start_date=subscription.start_date,
-        expires_at=expires_at,
+        expires_at=subscription_expires_at(plan.name, subscription.end_date),
         end_date=subscription.end_date,
         cancelled_at=subscription.cancelled_at,
+        cancels_at_period_end=is_pending_cancellation(subscription),
+        scheduled_plan_id=subscription.scheduled_plan_id,
         status_name=subscription_status
     )
 
@@ -218,7 +205,7 @@ def change_subscription_plan(
             detail="Unable to change your subscription plan. Please contact an administrator. (21a940)"
         )
 
-    current_subscription, _current_plan = current
+    current_subscription, current_plan = current
 
     if current_subscription.plan_id == new_plan.id:
         raise _conflict("The user is already subscribed to that plan")
@@ -226,19 +213,31 @@ def change_subscription_plan(
     changed_at = _utc_now(now)
 
     try:
-        cancel_subscription_row(current_subscription, cancelled_at=changed_at)
+        if new_plan.name == FREE_PLAN_NAME:
+            # Moving to Free is the same as cancelling: the term runs to its end, then Free starts
+            _request_cancellation(current_subscription, cancelled_at=changed_at)
+            response = build_subscription_response(current_subscription, current_plan)
 
-        # Cease active row before inserting replacement
-        db.flush()
+        elif _is_upgrade(current_plan, new_plan):
+            cancel_subscription_row(current_subscription, cancelled_at=changed_at)
 
-        replacement = _create_subscription_row(
-            db,
-            user_id=user.id,
-            plan_id=new_plan.id,
-            start_date=changed_at
-        )
+            # Cease active row before inserting replacement
+            db.flush()
 
-        response = build_subscription_response(replacement, new_plan)
+            replacement = start_subscription_term(
+                db,
+                user_id=user.id,
+                plan=new_plan,
+                start_date=changed_at
+            )
+            response = build_subscription_response(replacement, new_plan)
+
+        else:
+            # Waits for the end of the term. Replaces any earlier scheduled change or cancellation.
+            current_subscription.scheduled_plan_id = new_plan.id
+            current_subscription.cancelled_at = None
+            db.flush()
+            response = build_subscription_response(current_subscription, current_plan)
 
         db.commit()
 
@@ -261,54 +260,25 @@ def cancel_paid_subscription(
     user = lock_user_for_subscription_management(db, user_id=user_id)
     _require_active_student(user)
 
-    current = find_active_subscription_with_plan(db, user_id=user.id, for_update=True)
-
-    if current is None:
-        # Internal Detail: Active Student does not have a current Subscription.
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Unable to cancel your subscription. Please contact an administrator. (993751)"
-        )
-
-    current_subscription, current_plan = current
-
-    if current_subscription.id != subscription_id:
-        requested_exists = db.scalar(
-            select(Subscriptions.id).where(
-                Subscriptions.id == subscription_id,
-                Subscriptions.user_id == user.id
-            )
-        )
-
-        if requested_exists is None:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Subscription not found"
-            )
-
-        raise _conflict("Only the current active subscription can be cancelled")
+    current_subscription, current_plan = _current_subscription_matching(
+        db,
+        user=user,
+        subscription_id=subscription_id,
+        action="cancelled",
+        missing_error_code="993751"
+    )
 
     if current_plan.name == FREE_PLAN_NAME:
         raise _conflict("A Free subscription cannot be cancelled")
 
-    free_plan = _configured_free_plan(db)
-    cancelled_at = _utc_now(now)
+    if is_pending_cancellation(current_subscription):
+        raise _conflict("This subscription is already cancelled and ends at the end of its term")
 
     try:
-        cancel_subscription_row(
-            current_subscription,
-            cancelled_at=cancelled_at
-        )
+        _request_cancellation(current_subscription, cancelled_at=_utc_now(now))
         db.flush()
 
-        replacement = _create_subscription_row(
-            db,
-            user_id=user.id,
-            plan_id=free_plan.id,
-            start_date=cancelled_at
-        )
-
-        response = build_subscription_response(replacement, free_plan)
+        response = build_subscription_response(current_subscription, current_plan)
 
         db.commit()
 
@@ -317,6 +287,45 @@ def cancel_paid_subscription(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Unable to cancel subscription"
+        ) from exc
+
+    return response
+
+def resume_subscription(
+        db: Session,
+        *,
+        user_id: int,
+        subscription_id: int
+) -> FetchedSubscriptionSummaryResponse:
+    # Undoes a cancellation or a scheduled plan change, so the term renews on the same plan
+    user = lock_user_for_subscription_management(db, user_id=user_id)
+    _require_active_student(user)
+
+    current_subscription, current_plan = _current_subscription_matching(
+        db,
+        user=user,
+        subscription_id=subscription_id,
+        action="resumed",
+        missing_error_code="5c1e07"
+    )
+
+    if current_subscription.cancelled_at is None and current_subscription.scheduled_plan_id is None:
+        raise _conflict("This subscription has no cancellation or plan change to undo")
+
+    try:
+        current_subscription.cancelled_at = None
+        current_subscription.scheduled_plan_id = None
+        db.flush()
+
+        response = build_subscription_response(current_subscription, current_plan)
+
+        db.commit()
+
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Unable to resume subscription"
         ) from exc
 
     return response
@@ -352,10 +361,10 @@ def reconcile_user_subscription(
     if current is None:
         free_plan = _configured_free_plan(db)
 
-        _create_subscription_row(
+        start_subscription_term(
             db,
             user_id=user.id,
-            plan_id=free_plan.id,
+            plan=free_plan,
             start_date=reconciliation_time
         )
 
@@ -365,27 +374,27 @@ def reconcile_user_subscription(
 
     _validate_supported_plan(current_plan)
 
-    # Every plan renews the same way, Free included: when a subscription month ends, the next one starts exactly where
-    # it ended. Catches up on every missed month if the worker hasn't run for a while.
+    # When a term ends, the next one starts exactly where it ended: on Free if the term was cancelled, on the scheduled
+    # plan if a change is waiting, otherwise on the same plan. Catches up on every missed term if the worker hasn't run
+    # for a while.
 
     renewed_periods = 0
 
     while reconciliation_time >= current_subscription.end_date:
         renewal_start = current_subscription.end_date
+        next_plan = _next_term_plan(db, current_subscription, current_plan)
 
-        expire_subscription_row(
-            current_subscription,
-            expired_at=renewal_start
-        )
+        end_subscription_term(current_subscription)
 
         db.flush()
 
-        current_subscription = _create_subscription_row(
+        current_subscription = start_subscription_term(
             db,
             user_id=user.id,
-            plan_id=current_plan.id,
+            plan=next_plan,
             start_date=renewal_start
         )
+        current_plan = next_plan
         renewed_periods += 1
 
     return SubscriptionReconciliationResult(renewed_periods=renewed_periods)
@@ -407,10 +416,10 @@ def create_free_subscription(
 
     free_plan = _configured_free_plan(db)
 
-    return _create_subscription_row(
+    return start_subscription_term(
         db,
         user_id=user_id,
-        plan_id=free_plan.id,
+        plan=free_plan,
         start_date=_utc_now(start_date)
     )
 
@@ -489,35 +498,28 @@ def cancel_subscription_row(
     subscription.cancelled_at = cancelled_at
     subscription.end_date = max(cancelled_at, subscription.start_date + timedelta(microseconds=1))
 
-def expire_subscription_row(
-        subscription: Subscriptions,
-        *,
-        expired_at: datetime
-) -> None:
-    expired_at = _utc_now(expired_at)
+def end_subscription_term(subscription: Subscriptions) -> None:
+    # The term ran to its end_date: Cancelled if the student cancelled it, otherwise Expired
+    if subscription.cancelled_at is not None:
+        subscription.status_id = SubscriptionStatusEnum.CANCELLED.database_id
+    else:
+        subscription.status_id = SubscriptionStatusEnum.EXPIRED.database_id
 
-    if expired_at <= subscription.start_date:
-        raise SubscriptionConfigurationError("Subscription expiry must follow start_date")
-
-    subscription.status_id = SubscriptionStatusEnum.EXPIRED.database_id
-    subscription.end_date = expired_at
-    subscription.cancelled_at = None
-
-def _create_subscription_row(
+def start_subscription_term(
         db: Session,
         *,
         user_id: int,
-        plan_id: int,
+        plan: SubscriptionPlans,
         start_date: datetime
 ) -> Subscriptions:
     start_date = _utc_now(start_date)
-    
+
     subscription = Subscriptions(
         user_id=user_id,
-        plan_id=plan_id,
+        plan_id=plan.id,
         status_id=SubscriptionStatusEnum.ACTIVE.database_id,
         start_date=start_date,
-        end_date=add_subscription_month(start_date),
+        end_date=calculate_term_end(start_date, plan),
         cancelled_at=None
     )
 
@@ -525,6 +527,74 @@ def _create_subscription_row(
     db.flush()
 
     return subscription
+
+def _request_cancellation(subscription: Subscriptions, *, cancelled_at: datetime) -> None:
+    # The term keeps running to its end_date; the renewal worker then moves the student to Free
+    subscription.cancelled_at = _utc_now(cancelled_at)
+    subscription.scheduled_plan_id = None
+
+def _is_upgrade(current_plan: SubscriptionPlans, new_plan: SubscriptionPlans) -> bool:
+    # An upgrade is a higher tier on a term at least as long. An annual Standard subscriber can move straight to annual
+    # Premium, but monthly Premium has to wait for the year to end.
+    return new_plan.tier > current_plan.tier and term_months(new_plan) >= term_months(current_plan)
+
+def _next_term_plan(
+        db: Session,
+        subscription: Subscriptions,
+        plan: SubscriptionPlans
+) -> SubscriptionPlans:
+    if subscription.cancelled_at is not None:
+        return _configured_free_plan(db)
+
+    if subscription.scheduled_plan_id is not None:
+        scheduled_plan = db.get(SubscriptionPlans, subscription.scheduled_plan_id)
+
+        if scheduled_plan is None:
+            raise SubscriptionConfigurationError(
+                "Scheduled subscription plan not found: " + str(subscription.scheduled_plan_id)
+            )
+
+        _validate_supported_plan(scheduled_plan)
+        return scheduled_plan
+
+    return plan
+
+def _current_subscription_matching(
+        db: Session,
+        *,
+        user: Users,
+        subscription_id: int,
+        action: str,
+        missing_error_code: str
+) -> tuple[Subscriptions, SubscriptionPlans]:
+    current = find_active_subscription_with_plan(db, user_id=user.id, for_update=True)
+
+    if current is None:
+        # Internal Detail: Active Student does not have a current Subscription.
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Unable to update your subscription. Please contact an administrator. ({missing_error_code})"
+        )
+
+    current_subscription, current_plan = current
+
+    if current_subscription.id != subscription_id:
+        requested_exists = db.scalar(
+            select(Subscriptions.id).where(
+                Subscriptions.id == subscription_id,
+                Subscriptions.user_id == user.id
+            )
+        )
+
+        if requested_exists is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Subscription not found"
+            )
+
+        raise _conflict(f"Only the current active subscription can be {action}")
+
+    return current_subscription, current_plan
 
 def _configured_plan(
         db: Session,
@@ -577,22 +647,15 @@ def _require_active_student(user: Users) -> None:
 def _validate_supported_plan(
         plan: SubscriptionPlans
 ) -> None:
-    if plan.name == FREE_PLAN_NAME:
-        return
+    try:
+        term_months(plan)
 
-    if plan.billing_interval != "month":
-        # Internal Detail: Selected plan uses an unsupported billing interval.
+    except SubscriptionConfigurationError as exc:
+        # Internal Detail: Selected plan uses an unsupported billing interval or an invalid interval count.
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="This subscription plan is temporarily unavailable. Please select another plan. (40c082)"
-        )
-
-    if plan.interval_count <= 0:
-        # Internal Detail: Selected plan has an invalid interval count.
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="This subscription plan is temporarily unavailable. Please select another plan. (e09ea1)"
-        )
+        ) from exc
 
 def _utc_now(value: datetime | None) -> datetime:
     if value is None:
