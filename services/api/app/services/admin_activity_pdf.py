@@ -1,8 +1,9 @@
+from datetime import timezone
 from functools import lru_cache
 from io import BytesIO
 from pathlib import Path
 from xml.sax.saxutils import escape
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_CENTER
@@ -75,7 +76,11 @@ def _event_label(event_value: str) -> str:
 
 def render_activity_report(report: ActivityReport) -> bytes:
     regular_font, bold_font = _font_names()
-    report_timezone = ZoneInfo(report.timezone_name)
+
+    try:
+        report_timezone = ZoneInfo(report.timezone_name)
+    except ZoneInfoNotFoundError:
+        report_timezone = timezone.utc
 
     styles = getSampleStyleSheet()
     styles.add(

@@ -88,7 +88,7 @@ def build_activity_report(
         report_timezone = ZoneInfo(timezone_name)
     except ZoneInfoNotFoundError:
         timezone_name = "UTC"
-        report_timezone = ZoneInfo("UTC")
+        report_timezone = timezone.utc
 
     event_counts: Counter[ActivityEvent] = Counter()
     actor_counts: Counter[int] = Counter()

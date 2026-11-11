@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta, timezone
 from io import BytesIO
 from unittest.mock import MagicMock
+from zoneinfo import ZoneInfoNotFoundError
 
 import pytest
 from pypdf import PdfReader
@@ -188,3 +189,40 @@ def test_rendered_pdf_has_expected_content(monkeypatch):
     assert "Exam: Submitted" in text
     assert "Erika Admin" in text
     assert "Methodology" in text
+
+def test_build_report_falls_back_to_utc_when_timezone_data_is_unavailable(
+    monkeypatch,
+):
+    db = MagicMock(spec=Session)
+
+    monkeypatch.setattr(
+        report_service,
+        "count_activity",
+        MagicMock(return_value=0),
+    )
+    monkeypatch.setattr(
+        report_service,
+        "iter_activity",
+        MagicMock(return_value=iter(())),
+    )
+    monkeypatch.setattr(
+        report_service,
+        "ZoneInfo",
+        MagicMock(
+            side_effect=ZoneInfoNotFoundError(
+                "Timezone database unavailable"
+            )
+        ),
+    )
+
+    report = build_activity_report(
+        db,
+        filters=ActivityFilters(),
+        generated_by="Erika Admin",
+        timezone_name="Australia/Brisbane",
+        generated_at=NOW,
+    )
+
+    assert report.timezone_name == "UTC"
+    assert report.total_events == 0
+    assert report.day_counts == ()
