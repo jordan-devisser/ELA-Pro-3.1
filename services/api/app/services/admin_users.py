@@ -15,9 +15,7 @@ from app.models.tables import (
     Users
 )
 from app.services.subscriptions import (
-    add_subscription_month,
     build_subscription_response,
-    calculate_subscription_expires_at,
     cancel_paid_subscription,
     cancel_subscription_row,
     change_subscription_plan as change_plan_for_user,
@@ -25,7 +23,10 @@ from app.services.subscriptions import (
     find_active_subscription_with_plan,
     list_active_subscription_plans as list_configured_active_plans,
     list_visible_subscription_history,
-    lock_user_for_subscription_management
+    lock_user_for_subscription_management,
+    resume_subscription as resume_subscription_for_user,
+    start_subscription_term,
+    subscription_expires_at
 )
 from app.schemas.admin_users import (
     FetchedSubscriptionSummaryResponse,
@@ -314,17 +315,13 @@ def create_subscription(
 
     start_date = now or datetime.now(timezone.utc)
 
-    subscription = Subscriptions(
-        user_id=user.id,
-        plan_id=plan.id,
-        status_id=(SubscriptionStatusEnum.ACTIVE.database_id),
-        start_date=start_date,
-        end_date=add_subscription_month(start_date),
-        cancelled_at=None
-    )
-
     try:
-        db.add(subscription)
+        subscription = start_subscription_term(
+            db,
+            user_id=user.id,
+            plan=plan,
+            start_date=start_date
+        )
         db.commit()
 
     except IntegrityError as exc:
@@ -363,6 +360,18 @@ def change_subscription_plan(
         user_id=user_id,
         new_plan_id=new_plan_id,
         now=now
+    )
+
+def resume_subscription(
+        db: Session,
+        *,
+        user_id: int,
+        subscription_id: int
+) -> FetchedSubscriptionSummaryResponse:
+    return resume_subscription_for_user(
+        db,
+        user_id=user_id,
+        subscription_id=subscription_id
     )
 
 def list_active_subscription_plans(db: Session) -> list[SubscriptionPlans]:
@@ -505,12 +514,11 @@ def _user_summary_statement(
             Subscriptions.user_id.label("subscription_user_id"),
             Subscriptions.plan_id.label("subscription_plan_id"),
             SubscriptionPlans.name.label("subscription_plan_name"),
-            SubscriptionPlans.billing_interval.label("subscription_billing_interval"),
-            SubscriptionPlans.interval_count.label("subscription_interval_count"),
             Subscriptions.status_id.label("subscription_status_id"),
             Subscriptions.start_date.label("subscription_start_date"),
             Subscriptions.end_date.label("subscription_end_date"),
             Subscriptions.cancelled_at.label("subscription_cancelled_at"),
+            Subscriptions.scheduled_plan_id.label("subscription_scheduled_plan_id"),
             func.row_number()
             .over(
                 partition_by=Subscriptions.user_id,
@@ -545,12 +553,11 @@ def _user_summary_statement(
             active_subscriptions.c.subscription_id,
             active_subscriptions.c.subscription_plan_id,
             active_subscriptions.c.subscription_plan_name,
-            active_subscriptions.c.subscription_billing_interval,
-            active_subscriptions.c.subscription_interval_count,
             active_subscriptions.c.subscription_status_id,
             active_subscriptions.c.subscription_start_date,
             active_subscriptions.c.subscription_end_date,
-            active_subscriptions.c.subscription_cancelled_at
+            active_subscriptions.c.subscription_cancelled_at,
+            active_subscriptions.c.subscription_scheduled_plan_id
         )
         .outerjoin(
             active_subscriptions,
@@ -588,12 +595,6 @@ def _user_summary_from_row(row: Mapping[str, Any]) -> FetchedUserSummaryResponse
                 detail="Unable to load this subscription. Please contact an administrator. (88c2ff)"
             ) from exc
 
-        expires_at = calculate_subscription_expires_at(
-            row["subscription_start_date"],
-            plan_name=row["subscription_plan_name"],
-            billing_interval=row["subscription_billing_interval"],
-            interval_count=row["subscription_interval_count"]
-        )
 
         subscription = (
             FetchedSubscriptionSummaryResponse(
@@ -601,9 +602,12 @@ def _user_summary_from_row(row: Mapping[str, Any]) -> FetchedUserSummaryResponse
                 plan_id=row["subscription_plan_id"],
                 plan_name=row["subscription_plan_name"],
                 start_date=row["subscription_start_date"],
-                expires_at=expires_at,
+                expires_at=subscription_expires_at(row["subscription_plan_name"], row["subscription_end_date"]),
                 end_date=row["subscription_end_date"],
                 cancelled_at=row["subscription_cancelled_at"],
+                # The subquery only holds active subscriptions, so a cancelled_at means it ends at end_date
+                cancels_at_period_end=row["subscription_cancelled_at"] is not None,
+                scheduled_plan_id=row["subscription_scheduled_plan_id"],
                 status_name=subscription_status
             )
         )
