@@ -317,7 +317,7 @@ def iter_activity(
                 )
             )
 
-        entries = list(db.scalar(statement).all())
+        entries = list(db.scalars(statement).all())
         if not entries:
             return
 
