@@ -98,3 +98,14 @@ def export_activity_report(
             "include_system": params.include_system
         }
     )
+
+    return Response(
+        content=pdf,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "private, no-store",
+            "Pragma": "no-cache",
+            "X-Content-Type-Options": "nosniff"
+        }
+    )
