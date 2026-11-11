@@ -246,8 +246,15 @@ def test_load_lookups_batches_names_plans_essays_and_task_types(db):
 @pytest.fixture
 def api(monkeypatch):
     db = MagicMock(spec=Session)
+
     current = Mock()
-    current.user = NS(id=1, role_id=UserRoleEnum.ADMIN.database_id)
+    current.user = NS(
+        id=1,
+        role_id=UserRoleEnum.ADMIN.database_id,
+        first_name="Erika",
+        last_name="Admin",
+        timezone="Australia/Brisbane",
+    )
 
     overrides = main.app.dependency_overrides.copy()
     main.app.dependency_overrides.clear()
@@ -257,7 +264,11 @@ def api(monkeypatch):
 
     try:
         with TestClient(main.app) as client:
-            yield NS(client=client, db=db, current=current)
+            yield NS(
+                client=client,
+                db=db,
+                current=current,
+            )
     finally:
         main.app.dependency_overrides.clear()
         main.app.dependency_overrides.update(overrides)
@@ -336,11 +347,23 @@ def test_report_route_returns_pdf_and_passes_filters(
     assert response.content == b"%PDF-1.7 test"
     assert response.headers["content-type"] == "application/pdf"
     assert response.headers["cache-control"] == "private, no-store"
+    assert response.headers["pragma"] == "no-cache"
+    assert response.headers["x-content-type-options"] == "nosniff"
     assert response.headers["content-disposition"].startswith(
         'attachment; filename="admin-activity-'
     )
 
-    filters = build.call_args.kwargs["filters"]
+    build.assert_called_once()
+    assert build.call_args.args == (api.db,)
+
+    build_kwargs = build.call_args.kwargs
+
+    assert build_kwargs["generated_by"] == "Erika Admin"
+    assert build_kwargs["timezone_name"] == "Australia/Brisbane"
+    assert build_kwargs["generated_at"].tzinfo is timezone.utc
+
+    filters = build_kwargs["filters"]
+
     assert filters.table == AuditedTable.SUBMISSIONS
     assert filters.actor_id == 42
     assert filters.include_system is True
@@ -350,6 +373,14 @@ def test_report_route_returns_pdf_and_passes_filters(
         1,
         tzinfo=timezone.utc,
     )
+    assert filters.until == datetime(
+        2026,
+        11,
+        8,
+        tzinfo=timezone.utc,
+    )
+
+    render.assert_called_once_with(report)
 
 
 @pytest.mark.parametrize(
