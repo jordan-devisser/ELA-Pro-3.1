@@ -10,10 +10,16 @@ each row into one item an admin can read, such as "Sam Student submitted exam #1
   the frontend can link to it. changed_fields lists the columns an update changed.
 """
 
-from datetime import datetime
+from datetime import datetime, timezone
 from enum import StrEnum
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    field_validator,
+    model_validator
+)
 
 
 class AuditedTable(StrEnum):
@@ -80,6 +86,60 @@ class ActivityEvent(StrEnum):
     RESULT_UPDATED = "result.updated"
     RESULT_DELETED = "result.deleted"
 
+class ActivityFilterParams(BaseModel):
+    # Filters shared by the activity feed and PDF reports
+
+    model_config = ConfigDict(extra="forbid")
+
+    table: AuditedTable | None = Field(
+        default=None,
+        description="Only changes to this table"
+    )
+    actor_id: int | None = Field(
+        default=None,
+        ge=1,
+        description="Only changes made by this user"
+    )
+    since: datetime | None = Field(
+        default=None,
+        description="Only changes at or after this time"
+    )
+    until: datetime | None = Field(
+        default=None,
+        description="Only changes before this time"
+    )
+    include_system: bool = Field(
+        default=False,
+        description="Include changes made by background workers"
+    )
+
+    @field_validator("since", "until")
+    @classmethod
+    def require_timezone(cls, value: datetime | None) -> datetime | None:
+        if value is None:
+            return None
+
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("Timestamps must include a timezone")
+
+        return value.astimezone(timezone.utc)
+
+    @model_validator(mode="after")
+    def validate_period(self) -> "ActivityFilterParams":
+        if (
+            self.since is not None
+            and self.until is not None
+            and self.since >= self.until
+        ):
+            raise ValueError("Since must be before until")
+
+        return self
+
+class ActivityListParams(ActivityFilterParams):
+    # Feed-only parameters, including pagination
+
+    limit: int = Field(default=50, ge=1, le=200)
+    offset: int = Field(default=0, ge=0)
 
 class ActivityResponseModel(BaseModel):
     # Lets these response models be built straight from the service's dataclasses
