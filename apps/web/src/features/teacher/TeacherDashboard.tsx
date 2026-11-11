@@ -4,6 +4,7 @@ import { useMsal } from '@azure/msal-react'
 import { tokenRequest } from '../../auth/msalConfig'
 import WelcomeBanner from '../../components/WelcomeBanner'
 import SubmissionDetail from '../../components/SubmissionDetail'
+import { exportCsv } from '../../components/exportCsv'
 import type {
   CriterionResult,
   SubmissionDetail as SubmissionDetailData,
@@ -15,6 +16,7 @@ import './TeacherDashboard.css'
 
 type TeacherTab = 'submissions' | 'students' | 'metrics'
 type ReviewRequestStatus = 'pending' | 'completed'
+type StudentSortKey = 'name' | 'submissions' | 'averageBand' | 'trend'
 type CriterionKey =
   | 'task_response'
   | 'coherence_cohesion'
@@ -196,11 +198,18 @@ function TeacherDashboard({ firstName, userID }: TeacherDashboardProps) {
   const [studentFilter, setStudentFilter] = useState('all')
   const [statusFilter, setStatusFilter] = useState('all')
   const [expandedSubmission, setExpandedSubmission] = useState<number | null>(null)
+  const [expandedStudent, setExpandedStudent] = useState<number | null>(null)
+  const [studentSort, setStudentSort] = useState<{
+    key: StudentSortKey
+    direction: 'ascending' | 'descending'
+  }>({ key: 'trend', direction: 'ascending' })
   const [submissions, setSubmissions] = useState<TeacherSubmission[]>([])
   const [reviewRequests, setReviewRequests] = useState<TeacherReviewRequest[]>([])
   const [myReviewRequests, setMyReviewRequests] = useState<TeacherReviewRequest[]>([])
   const [availableTeachers, setAvailableTeachers] = useState<AvailableTeacher[]>([])
   const [details, setDetails] = useState<Record<number, TeacherSubmissionDetail>>({})
+  const [isExportingSubmissions, setIsExportingSubmissions] = useState(false)
+  const [submissionExportError, setSubmissionExportError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [assignmentLoadError, setAssignmentLoadError] = useState<string | null>(null)
@@ -400,6 +409,38 @@ function TeacherDashboard({ firstName, userID }: TeacherDashboardProps) {
     }).sort((a, b) => a.name.localeCompare(b.name))
   }, [submissions])
 
+  const sortedStudents = useMemo(() => {
+    const trendOrder = ['Improving', 'Stable', 'Declining', 'Not enough data']
+    const direction = studentSort.direction === 'ascending' ? 1 : -1
+    return [...students].sort((a, b) => {
+      let difference = 0
+      if (studentSort.key === 'name') {
+        difference = a.name.localeCompare(b.name)
+      } else if (studentSort.key === 'submissions') {
+        difference = a.submissions - b.submissions
+      } else if (studentSort.key === 'averageBand') {
+        if (a.averageBand === null || b.averageBand === null) {
+          if (a.averageBand === null && b.averageBand !== null) return 1
+          if (a.averageBand !== null && b.averageBand === null) return -1
+        } else {
+          difference = a.averageBand - b.averageBand
+        }
+      } else {
+        difference = trendOrder.indexOf(a.trend) - trendOrder.indexOf(b.trend)
+      }
+      return difference * direction || a.name.localeCompare(b.name)
+    })
+  }, [studentSort, students])
+
+  const sortStudentsBy = (key: StudentSortKey) => {
+    setStudentSort(current => ({
+      key,
+      direction: current.key === key && current.direction === 'ascending'
+        ? 'descending'
+        : 'ascending',
+    }))
+  }
+
   const pendingReviews = reviewRequests.filter(request => request.status === 'pending').length
   const myPendingReviews = myReviewRequests.length
   const reviewsInProgress = submissions.filter(
@@ -432,6 +473,118 @@ function TeacherDashboard({ firstName, userID }: TeacherDashboardProps) {
       || statusDetails(submission).label === statusFilter
     return matchesStudent && matchesStatus
   }), [myPendingSubmissionIds, statusFilter, studentFilter, submissions])
+
+  const exportSubmissions = async () => {
+    setIsExportingSubmissions(true)
+    setSubmissionExportError(null)
+    try {
+      const missingDetails = filteredSubmissions
+        .filter(submission => !details[submission.submission_id])
+      const loadedDetails: Record<number, TeacherSubmissionDetail> = { ...details }
+      for (let index = 0; index < missingDetails.length; index += 8) {
+        const batch = missingDetails.slice(index, index + 8)
+        const results = await Promise.all(batch.map(submission =>
+          requestApi<TeacherSubmissionDetail>(
+            `${TEACHER_API}/submissions/${submission.submission_id}`,
+          ),
+        ))
+        results.forEach(detail => {
+          loadedDetails[detail.submission_id] = detail
+        })
+      }
+      setDetails(current => ({ ...current, ...loadedDetails }))
+
+      const headers = [
+        'Date', 'Student', 'Exam Type', 'Overall Band', 'Submission Status',
+        'Review Status',
+        'Task 1 Type', 'Task 1 Prompt', 'Task 1 Prompt Image URL', 'Task 1 Response', 'Task 1 Word Count',
+        'Task 1 Minimum Words', 'Task 1 Band', 'Task 1 Grading State',
+        'Task 1 Feedback Summary', 'Task 1 Grader', 'Task 1 Graded At',
+        'Task 1 Criteria and Annotations', 'Task 1 Assigned Teacher', 'Task 1 Student Comment',
+        'Task 2 Type', 'Task 2 Prompt', 'Task 2 Prompt Image URL', 'Task 2 Response', 'Task 2 Word Count',
+        'Task 2 Minimum Words', 'Task 2 Band', 'Task 2 Grading State',
+        'Task 2 Feedback Summary', 'Task 2 Grader', 'Task 2 Graded At',
+        'Task 2 Criteria and Annotations', 'Task 2 Assigned Teacher', 'Task 2 Student Comment',
+      ]
+      const formatCriteria = (task: SubmissionTaskDetail) => task.result?.criteria
+        .map(criterion => [
+          `${criterion.name || criterion.criterion}: ${criterion.band.toFixed(1)}`,
+          criterion.comment,
+          ...criterion.annotations.map(annotation => (
+            `Quote: ${annotation.quoted_text} | Feedback: ${annotation.feedback}`
+          )),
+        ].filter(Boolean).join('\n'))
+        .join('\n\n') ?? ''
+      const formatGrader = (task: SubmissionTaskDetail) => task.result
+        ? [
+            task.result.grader_type === 'human' ? 'Teacher' : task.result.grader_type,
+            task.result.reviewed_by ? fullName(task.result.reviewed_by) : null,
+          ].filter(Boolean).join(' · ')
+        : ''
+      const rows = filteredSubmissions.map(submission => {
+        const detail = loadedDetails[submission.submission_id]
+        if (!detail) {
+          throw new Error(`Details for submission ${submission.submission_id} were not returned.`)
+        }
+        const request = detail.review_request
+        const reviewRequest = reviewRequests.find(item => item.submission_id === submission.submission_id)
+          ?? request
+        const task1Request = reviewRequest?.task_1
+        const task2Request = reviewRequest?.task_2
+        const assignedTeacher = (taskNumber: 1 | 2) => {
+          const taskRequest = taskNumber === 1 ? task1Request : task2Request
+          if (taskRequest) return fullName(taskRequest.assigned_to)
+          const task = taskNumber === 1 ? detail.task_1 : detail.task_2
+          return task.result?.reviewed_by ? fullName(task.result.reviewed_by) : ''
+        }
+        return [
+          formatDate(submission.submitted_at),
+          fullName(submission.student),
+          submission.exam_type
+            ? `${submission.exam_type[0].toUpperCase()}${submission.exam_type.slice(1)}`
+            : '—',
+          formatBand(submission.overall_band),
+          statusDetails(submission).label,
+          reviewRequest?.status ?? '',
+          detail.task_1.task_type_name,
+          detail.task_1.instruction,
+          detail.task_1.image_url,
+          detail.task_1.response_text,
+          detail.task_1.word_count,
+          detail.task_1.min_words,
+          formatBand(detail.task_1.overall_band),
+          detail.task_1.grading_state,
+          detail.task_1.result?.feedback_summary ?? '',
+          formatGrader(detail.task_1),
+          detail.task_1.result ? formatDate(detail.task_1.result.graded_at) : '',
+          formatCriteria(detail.task_1),
+          assignedTeacher(1),
+          task1Request?.student_comment ?? '',
+          detail.task_2.task_type_name,
+          detail.task_2.instruction,
+          detail.task_2.image_url,
+          detail.task_2.response_text,
+          detail.task_2.word_count,
+          detail.task_2.min_words,
+          formatBand(detail.task_2.overall_band),
+          detail.task_2.grading_state,
+          detail.task_2.result?.feedback_summary ?? '',
+          formatGrader(detail.task_2),
+          detail.task_2.result ? formatDate(detail.task_2.result.graded_at) : '',
+          formatCriteria(detail.task_2),
+          assignedTeacher(2),
+          task2Request?.student_comment ?? '',
+        ]
+      })
+      exportCsv(`teacher-submissions-${new Date().toISOString().slice(0, 10)}.csv`, headers, rows)
+    } catch (error) {
+      setSubmissionExportError(
+        error instanceof Error ? `Unable to export submissions: ${error.message}` : 'Unable to export submissions.',
+      )
+    } finally {
+      setIsExportingSubmissions(false)
+    }
+  }
 
   const startReview = (submissionId: number, task: SubmissionTaskDetail) => {
     const taskNumber = task.task_number === 1 ? 1 : 2
@@ -701,8 +854,19 @@ function TeacherDashboard({ firstName, userID }: TeacherDashboardProps) {
                 <option value="Teacher Feedback">Teacher Feedback</option>
               </select>
             </label>
+            <button
+              type="button"
+              className="teacher-export-csv-button"
+              onClick={() => void exportSubmissions()}
+              disabled={filteredSubmissions.length === 0 || loading || isExportingSubmissions}
+            >
+              {isExportingSubmissions ? 'Preparing CSV…' : 'Export CSV'}
+            </button>
             <span className="teacher-results-count">{loading ? 'Loading…' : `${filteredSubmissions.length} results`}</span>
           </div>
+          {submissionExportError && (
+            <p className="teacher-api-error" role="alert">{submissionExportError}</p>
+          )}
           <div className="exam-attempt-table-scroll">
             <table className="exam-attempt-table">
               <thead>
@@ -1095,45 +1259,83 @@ function TeacherDashboard({ firstName, userID }: TeacherDashboardProps) {
             <table className="teacher-table">
               <thead>
                 <tr>
-                  {['Student', 'Submissions', 'Average Band', 'Recent Trend', 'Last Submission'].map(label => (
-                    <th key={label}>{label}</th>
+                  {([
+                    ['name', 'Student'],
+                    ['submissions', 'Submissions'],
+                    ['averageBand', 'Average Band'],
+                    ['trend', 'Recent Trend'],
+                  ] as const).map(([key, label]) => (
+                    <th
+                      key={key}
+                      aria-sort={studentSort.key === key ? studentSort.direction : 'none'}
+                    >
+                    <button
+                      type="button"
+                      className="teacher-sort-button"
+                      onClick={() => sortStudentsBy(key)}
+                    >
+                      {label}
+                      <span aria-hidden="true">
+                        {studentSort.key === key
+                          ? studentSort.direction === 'ascending' ? ' ↑' : ' ↓'
+                          : ' ↕'}
+                      </span>
+                    </button>
+                    </th>
                   ))}
                 </tr>
               </thead>
               <tbody>
                 {!loading && students.length === 0 && (
-                  <tr><td className="teacher-empty-state" colSpan={5}>No students have submitted exams yet.</td></tr>
+                  <tr><td className="teacher-empty-state" colSpan={4}>No students have submitted exams yet.</td></tr>
                 )}
-                {students.map(student => (
+                {sortedStudents.map(student => (
                   <Fragment key={student.id}>
                     <tr>
-                      <td className="teacher-student-name">{student.name}</td>
+                      <td className="teacher-student-name">
+                        <div>{student.name}</div>
+                        <button
+                          type="button"
+                          className="teacher-expand-button"
+                          aria-expanded={expandedStudent === student.id}
+                          aria-controls={`teacher-student-submissions-${student.id}`}
+                          onClick={() => setExpandedStudent(
+                            expandedStudent === student.id ? null : student.id,
+                          )}
+                        >
+                          {expandedStudent === student.id ? 'Hide recent submissions' : 'View recent submissions'}
+                        </button>
+                      </td>
                       <td>{student.submissions}</td>
                       <td className={student.averageBand === null ? '' : teacherScoreClass(student.averageBand)}>
                         {formatBand(student.averageBand)}
                       </td>
                       <td>{student.trend}</td>
-                      <td>{formatDate(student.lastActive)}</td>
                     </tr>
-                    <tr>
-                      <td colSpan={5}>
-                        <div className="teacher-student-detail">
-                          <strong>Recent submissions for {student.email}</strong>
-                          {student.attempts.slice(0, 3).map(attempt => (
-                            <p key={attempt.submission_id}>
-                              <span>{formatDate(attempt.submitted_at)} · {attempt.exam_type ?? 'Exam'}</span>
-                              <span>
-                                {formatBand(attempt.task_1.overall_band)} / {formatBand(attempt.task_2.overall_band)}
-                                {' · '}{statusDetails(attempt).label}
-                              </span>
-                            </p>
-                          ))}
-                        </div>
-                      </td>
-                    </tr>
+                    {expandedStudent === student.id && (
+                      <tr>
+                        <td colSpan={4}>
+                          <div className="teacher-student-detail" id={`teacher-student-submissions-${student.id}`}>
+                            <strong>Recent submissions for {student.email}</strong>
+                            {[...student.attempts]
+                              .sort((a, b) => b.submitted_at.localeCompare(a.submitted_at))
+                              .slice(0, 3)
+                              .map(attempt => (
+                                <p key={attempt.submission_id}>
+                                  <span>{formatDate(attempt.submitted_at)} · {attempt.exam_type ?? 'Exam'}</span>
+                                  <span>
+                                    {formatBand(attempt.task_1.overall_band)} / {formatBand(attempt.task_2.overall_band)}
+                                    {' · '}{statusDetails(attempt).label}
+                                  </span>
+                                </p>
+                              ))}
+                          </div>
+                        </td>
+                      </tr>
+                    )}
                   </Fragment>
                 ))}
-                {loading && <tr><td className="teacher-empty-state" colSpan={5}>Loading students…</td></tr>}
+                {loading && <tr><td className="teacher-empty-state" colSpan={4}>Loading students…</td></tr>}
               </tbody>
             </table>
           </div>

@@ -4,6 +4,7 @@ import { useStudentSubscriptions } from '../../components/Subscription'
 import WelcomeBanner from '../../components/WelcomeBanner'
 import ScoreTrend from '../../components/ScoreTrend'
 import SubmissionDetail from '../../components/SubmissionDetail'
+import { exportCsv } from '../../components/exportCsv'
 import { useExamSubmission } from './useExamSubmission'
 import {
   type SubmissionGradingState,
@@ -77,6 +78,8 @@ function StudentDashboard({
   const accent = '#2563EB'
   const [showCurrentExamDialog, setShowCurrentExamDialog] = useState(false)
   const [showAbandonCurrentExamDialog, setShowAbandonCurrentExamDialog] = useState(false)
+  const [isExportingSubmissions, setIsExportingSubmissions] = useState(false)
+  const [submissionExportError, setSubmissionExportError] = useState<string | null>(null)
   const {
     exam: currentExam,
     timeRemaining,
@@ -92,6 +95,7 @@ function StudentDashboard({
     loadingDetailId,
     cancelTeacherReview,
     loadReviewRequests,
+    loadSubmissionDetails,
     requestTeacherReview,
     reviewActionError,
     reviewActionLoadingId,
@@ -133,6 +137,77 @@ function StudentDashboard({
     () => new Set(visibleAttempts.map(attempt => attempt.submission_id)),
     [visibleAttempts],
   )
+  const exportSubmissions = async () => {
+    setIsExportingSubmissions(true)
+    setSubmissionExportError(null)
+    try {
+      const details = await loadSubmissionDetails(visibleAttempts.map(attempt => attempt.submission_id))
+      const headers = [
+        'Date', 'Type', 'Overall Band', 'Status', 'Review Status',
+        'Task 1 Type', 'Task 1 Prompt', 'Task 1 Response',
+        'Task 1 Word Count', 'Task 1 Band', 'Task 1 Grading State',
+        'Task 1 Feedback Summary', 'Task 1 Grader', 'Task 1 Graded At',
+        'Task 1 Criteria', 'Task 1 Student Comment',
+        'Task 2 Type', 'Task 2 Prompt', 'Task 2 Response',
+        'Task 2 Word Count', 'Task 2 Band', 'Task 2 Grading State',
+        'Task 2 Feedback Summary', 'Task 2 Grader', 'Task 2 Graded At',
+        'Task 2 Criteria', 'Task 2 Student Comment',
+      ]
+      const rows = details.map(detail => {
+        const formatGrader = (task: typeof detail.task_1) => task.result
+          ? [
+              task.result.grader_type === 'human' ? 'Teacher' : task.result.grader_type,
+              task.result.reviewed_by
+                ? `${task.result.reviewed_by.first_name} ${task.result.reviewed_by.last_name}`.trim()
+                : null,
+            ].filter(Boolean).join(' · ')
+          : ''
+        const formatCriteria = (task: typeof detail.task_1) => canViewFullFeedback
+          ? task.result?.criteria.map(criterion => [
+              `${criterion.name || criterion.criterion}: ${criterion.band.toFixed(1)}`,
+              criterion.comment,
+            ].filter(Boolean).join('\n')).join('\n\n') ?? ''
+          : ''
+        const review = detail.review_request
+        return [
+          formatDate(detail.submitted_at ?? detail.started_at),
+          detail.exam_type ? formatLabel(detail.exam_type) : '—',
+          formatBand(detail.overall_band),
+          gradingStatus(detail.grading_state).label,
+          review?.status ?? '',
+          detail.task_1.task_type_name,
+          detail.task_1.instruction,
+          detail.task_1.response_text,
+          detail.task_1.word_count,
+          formatBand(detail.task_1.overall_band),
+          detail.task_1.grading_state,
+          detail.task_1.result?.feedback_summary ?? '',
+          formatGrader(detail.task_1),
+          detail.task_1.result ? formatDate(detail.task_1.result.graded_at) : '',
+          formatCriteria(detail.task_1),
+          review?.task_1.student_comment ?? '',
+          detail.task_2.task_type_name,
+          detail.task_2.instruction,
+          detail.task_2.response_text,
+          detail.task_2.word_count,
+          formatBand(detail.task_2.overall_band),
+          detail.task_2.grading_state,
+          detail.task_2.result?.feedback_summary ?? '',
+          formatGrader(detail.task_2),
+          detail.task_2.result ? formatDate(detail.task_2.result.graded_at) : '',
+          formatCriteria(detail.task_2),
+          review?.task_2.student_comment ?? '',
+        ]
+      })
+      exportCsv(`student-submissions-${new Date().toISOString().slice(0, 10)}.csv`, headers, rows)
+    } catch (error) {
+      setSubmissionExportError(
+        error instanceof Error ? `Unable to export submissions: ${error.message}` : 'Unable to export submissions.',
+      )
+    } finally {
+      setIsExportingSubmissions(false)
+    }
+  }
   const visibleTrendPoints = useMemo(
     () => trendPoints.filter(point => visibleSubmissionIds.has(Number(point.id))),
     [trendPoints, visibleSubmissionIds],
@@ -417,6 +492,14 @@ function StudentDashboard({
       <div className="student-dashboard-header">
         <h2 className="past-submissions-heading">Past Submissions</h2>
         <button
+          type="button"
+          className="export-csv-button"
+          onClick={() => void exportSubmissions()}
+          disabled={visibleAttempts.length === 0 || isLoadingSubmissions || isLoadingSubscription || isExportingSubmissions}
+        >
+          {isExportingSubmissions ? 'Preparing CSV…' : 'Export CSV'}
+        </button>
+        <button
           onClick={startNewExam}
           className={`start-exam-button${hasNoRemainingSubmissions ? ' is-limit-reached' : ''}`}
           style={{ background: hasNoRemainingSubmissions ? '#9ca3af' : accent }}
@@ -427,6 +510,7 @@ function StudentDashboard({
           <span>✏️</span> Start New Exam
         </button>
       </div>
+      {submissionExportError && <p className="current-exam-message" role="alert">{submissionExportError}</p>}
       {(submissionAllowanceMessage || isCheckingSubmissionAllowance) && (
         <p
           id="submission-allowance-message"

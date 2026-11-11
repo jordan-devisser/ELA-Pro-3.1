@@ -194,18 +194,27 @@ export function useSubmissionHistory() {
     setSubmissionDetails(current => ({ ...current, [submissionId]: detail }))
   }, [requestApi])
 
-  const loadReviewRequests = useCallback(async (submissionIds: number[]) => {
-    const details = await Promise.all(
-      submissionIds.map(submissionId =>
-        requestApi<SubmissionDetail>(`${SUBMISSIONS_PATH}/${submissionId}`),
-      ),
-    )
+  const loadSubmissionDetails = useCallback(async (submissionIds: number[]) => {
+    const details: SubmissionDetail[] = []
+    for (let index = 0; index < submissionIds.length; index += 8) {
+      const batch = submissionIds.slice(index, index + 8)
+      details.push(...await Promise.all(
+        batch.map(submissionId =>
+          requestApi<SubmissionDetail>(`${SUBMISSIONS_PATH}/${submissionId}`),
+        ),
+      ))
+    }
     setSubmissionDetails(current => ({
       ...current,
       ...Object.fromEntries(details.map(detail => [detail.submission_id, detail])),
     }))
-    return details.flatMap(detail => detail.review_request ? [detail.review_request] : [])
+    return details
   }, [requestApi])
+
+  const loadReviewRequests = useCallback(async (submissionIds: number[]) => {
+    const details = await loadSubmissionDetails(submissionIds)
+    return details.flatMap(detail => detail.review_request ? [detail.review_request] : [])
+  }, [loadSubmissionDetails])
 
   const requestTeacherReview = useCallback(
     async (submissionId: number, task1Comment: string, task2Comment: string) => {
@@ -378,6 +387,7 @@ export function useSubmissionHistory() {
     isLoadingSubmissions,
     loadingDetailId,
     loadReviewRequests,
+    loadSubmissionDetails,
     requestTeacherReview,
     reviewActionError,
     reviewActionLoadingId,
