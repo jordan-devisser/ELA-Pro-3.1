@@ -3,6 +3,7 @@ import { InteractionRequiredAuthError } from '@azure/msal-browser'
 import { useMsal } from '@azure/msal-react'
 import type { CriterionKey, TrendAttempt } from '../../components/ScoreTrend'
 import { tokenRequest } from '../../auth/msalConfig'
+import toastService from '../../services/toastService'
 
 type ExamType = 'academic' | 'general' | null
 export type SubmissionGradingState =
@@ -234,6 +235,7 @@ export function useSubmissionHistory() {
         setSubmissionDetails(current => current[submissionId]
           ? { ...current, [submissionId]: { ...current[submissionId], review_request: reviewRequest } }
           : current)
+        toastService.success('Teacher review requested.')
         return true
       } catch (error) {
         let message = error instanceof Error ? error.message : 'Unable to request teacher review.'
@@ -268,6 +270,7 @@ export function useSubmissionHistory() {
         setSubmissionDetails(current => current[submissionId]
           ? { ...current, [submissionId]: { ...current[submissionId], review_request: null } }
           : current)
+        toastService.success('Teacher review request cancelled.')
         return true
       } catch (error) {
         let message = error instanceof Error ? error.message : 'Unable to cancel teacher review.'

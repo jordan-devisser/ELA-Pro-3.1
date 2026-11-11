@@ -7,6 +7,7 @@ import {
 import { useMsal } from '@azure/msal-react'
 import { useCallback, useEffect, useState } from 'react'
 import { tokenRequest } from '../auth/msalConfig'
+import toastService from '../services/toastService'
 
 interface SubscriptionProps {
   firstName: string
@@ -297,6 +298,7 @@ function Subscriptions({ firstName }: SubscriptionProps) {
   const confirmPlanChange = async () => {
     if (!pendingPlan) return
     if (await changePlan(pendingPlan.id)) {
+      toastService.success(`Subscription changed to the ${pendingPlan.name} plan.`)
       setPendingPlan(null)
       setIsPlanDialogOpen(false)
     }
@@ -305,6 +307,7 @@ function Subscriptions({ firstName }: SubscriptionProps) {
   const confirmCancellation = async () => {
     if (!currentSubscription) return
     if (await cancelSubscription(currentSubscription.id)) {
+      toastService.success('Subscription cancelled.')
       setIsCancelDialogOpen(false)
     }
   }

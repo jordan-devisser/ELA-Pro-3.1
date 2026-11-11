@@ -5,6 +5,7 @@ import WelcomeBanner from '../../components/WelcomeBanner'
 import ScoreTrend from '../../components/ScoreTrend'
 import SubmissionDetail from '../../components/SubmissionDetail'
 import { exportCsv } from '../../components/exportCsv'
+import toastService from '../../services/toastService'
 import { useExamSubmission } from './useExamSubmission'
 import {
   type SubmissionGradingState,
@@ -147,11 +148,11 @@ function StudentDashboard({
         'Task 1 Type', 'Task 1 Prompt', 'Task 1 Response',
         'Task 1 Word Count', 'Task 1 Band', 'Task 1 Grading State',
         'Task 1 Feedback Summary', 'Task 1 Grader', 'Task 1 Graded At',
-        'Task 1 Criteria', 'Task 1 Student Comment',
+        ...(canViewFullFeedback ? ['Task 1 Criteria', 'Task 1 Student Comment'] : []),
         'Task 2 Type', 'Task 2 Prompt', 'Task 2 Response',
         'Task 2 Word Count', 'Task 2 Band', 'Task 2 Grading State',
         'Task 2 Feedback Summary', 'Task 2 Grader', 'Task 2 Graded At',
-        'Task 2 Criteria', 'Task 2 Student Comment',
+        ...(canViewFullFeedback ? ['Task 2 Criteria', 'Task 2 Student Comment'] : []),
       ]
       const rows = details.map(detail => {
         const formatGrader = (task: typeof detail.task_1) => task.result
@@ -184,8 +185,9 @@ function StudentDashboard({
           detail.task_1.result?.feedback_summary ?? '',
           formatGrader(detail.task_1),
           detail.task_1.result ? formatDate(detail.task_1.result.graded_at) : '',
-          formatCriteria(detail.task_1),
-          review?.task_1.student_comment ?? '',
+          ...(canViewFullFeedback
+            ? [formatCriteria(detail.task_1), review?.task_1.student_comment ?? '']
+            : []),
           detail.task_2.task_type_name,
           detail.task_2.instruction,
           detail.task_2.response_text,
@@ -195,11 +197,13 @@ function StudentDashboard({
           detail.task_2.result?.feedback_summary ?? '',
           formatGrader(detail.task_2),
           detail.task_2.result ? formatDate(detail.task_2.result.graded_at) : '',
-          formatCriteria(detail.task_2),
-          review?.task_2.student_comment ?? '',
+          ...(canViewFullFeedback
+            ? [formatCriteria(detail.task_2), review?.task_2.student_comment ?? '']
+            : []),
         ]
       })
       exportCsv(`student-submissions-${new Date().toISOString().slice(0, 10)}.csv`, headers, rows)
+      toastService.success('Submission history exported as CSV.')
     } catch (error) {
       setSubmissionExportError(
         error instanceof Error ? `Unable to export submissions: ${error.message}` : 'Unable to export submissions.',

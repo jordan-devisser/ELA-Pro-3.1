@@ -5,6 +5,7 @@ import { tokenRequest } from '../../auth/msalConfig'
 import WelcomeBanner from '../../components/WelcomeBanner'
 import SubmissionDetail from '../../components/SubmissionDetail'
 import { exportCsv } from '../../components/exportCsv'
+import toastService from '../../services/toastService'
 import type {
   CriterionResult,
   SubmissionDetail as SubmissionDetailData,
@@ -220,6 +221,7 @@ function TeacherDashboard({ firstName, userID }: TeacherDashboardProps) {
   const [editingReview, setEditingReview] = useState<{ submissionId: number; taskNumber: 1 | 2 } | null>(null)
   const [reviewDraft, setReviewDraft] = useState<ReviewDraft | null>(null)
   const [editingAssignmentId, setEditingAssignmentId] = useState<number | null>(null)
+  const [selectedTeacherId, setSelectedTeacherId] = useState<string | null>(null)
   const [reassigningId, setReassigningId] = useState<number | null>(null)
   const [reassignError, setReassignError] = useState<{ id: number; message: string } | null>(null)
 
@@ -577,6 +579,7 @@ function TeacherDashboard({ firstName, userID }: TeacherDashboardProps) {
         ]
       })
       exportCsv(`teacher-submissions-${new Date().toISOString().slice(0, 10)}.csv`, headers, rows)
+      toastService.success('Submissions exported as CSV.')
     } catch (error) {
       setSubmissionExportError(
         error instanceof Error ? `Unable to export submissions: ${error.message}` : 'Unable to export submissions.',
@@ -636,6 +639,7 @@ function TeacherDashboard({ firstName, userID }: TeacherDashboardProps) {
           body: JSON.stringify(reviewPayload),
         },
       )
+      toastService.success(`Task ${taskNumber} feedback submitted.`)
       setEditingReview(null)
       setReviewDraft(null)
       await Promise.all([loadData(), loadDetail(submissionId, true)])
@@ -663,8 +667,10 @@ function TeacherDashboard({ firstName, userID }: TeacherDashboardProps) {
         `${TEACHER_API}/review-requests/${submissionId}/assignee`,
         { method: 'PATCH', body: JSON.stringify({ teacher_id: teacherId }) },
       )
+      toastService.success('Teacher assignment updated.')
       await Promise.all([loadData(), loadDetail(submissionId, true)])
       setEditingAssignmentId(null)
+      setSelectedTeacherId(null)
     } catch (error) {
       setReassignError({
         id: submissionId,
@@ -1003,9 +1009,19 @@ function TeacherDashboard({ firstName, userID }: TeacherDashboardProps) {
                                           <button
                                             type="button"
                                             className="teacher-cancel-feedback-button"
-                                            onClick={() => setEditingAssignmentId(current => (
-                                              current === submission.submission_id ? null : submission.submission_id
-                                            ))}
+                                            onClick={() => {
+                                              if (editingAssignmentId === submission.submission_id) {
+                                                setEditingAssignmentId(null)
+                                                setSelectedTeacherId(null)
+                                                return
+                                              }
+                                              setEditingAssignmentId(submission.submission_id)
+                                              setSelectedTeacherId(String(
+                                                detail.review_request?.assigned_to?.user_id
+                                                  ?? detail.review_request?.task_1.assigned_to.user_id
+                                                  ?? userID,
+                                              ))
+                                            }}
                                           >
                                             Change assignment
                                           </button>
@@ -1018,20 +1034,14 @@ function TeacherDashboard({ firstName, userID }: TeacherDashboardProps) {
                                         <label>
                                           Assign pending tasks to
                                           <select
-                                            value={String(
-                                              detail.review_request.assigned_to?.user_id
-                                                ?? detail.review_request.task_1.assigned_to.user_id,
-                                            )}
-                                            disabled={reassigningId === submission.submission_id || availableTeachers.length === 0}
-                                            onChange={event => {
-                                              if (event.target.value) {
-                                                void reassignRequest(submission.submission_id, event.target.value)
-                                              }
-                                            }}
+                                            value={selectedTeacherId ?? ''}
+                                            disabled={reassigningId === submission.submission_id}
+                                            onChange={event => setSelectedTeacherId(event.target.value)}
                                           >
-                                            {availableTeachers.length === 0
-                                              ? <option value="">No active teachers available</option>
-                                              : availableTeachers.map(teacher => (
+                                            <option value={userID}>Me</option>
+                                            {availableTeachers
+                                              .filter(teacher => teacher.user_id !== userID)
+                                              .map(teacher => (
                                                 <option key={teacher.user_id} value={teacher.user_id}>
                                                   {fullName(teacher)} · {teacher.pending_review_requests} pending
                                                 </option>
@@ -1041,8 +1051,31 @@ function TeacherDashboard({ firstName, userID }: TeacherDashboardProps) {
                                         <button
                                           type="button"
                                           className="teacher-cancel-feedback-button"
+                                          disabled={
+                                            reassigningId === submission.submission_id
+                                            || !selectedTeacherId
+                                            || selectedTeacherId === String(
+                                              detail.review_request.assigned_to?.user_id
+                                                ?? detail.review_request.task_1.assigned_to.user_id,
+                                            )
+                                          }
+                                          onClick={() => {
+                                            if (selectedTeacherId) {
+                                              void reassignRequest(submission.submission_id, selectedTeacherId)
+                                            }
+                                          }}
+                                        >
+                                          {reassigningId === submission.submission_id ? 'Confirming…' : 'Confirm'}
+                                        </button>
+                                        <button
+                                          type="button"
+                                          className="teacher-cancel-feedback-button"
                                           disabled={reassigningId === submission.submission_id}
-                                          onClick={() => setEditingAssignmentId(null)}
+                                          onClick={() => {
+                                            setEditingAssignmentId(null)
+                                            setSelectedTeacherId(null)
+                                            setReassignError(null)
+                                          }}
                                         >
                                           Cancel
                                         </button>

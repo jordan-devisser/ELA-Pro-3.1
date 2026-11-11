@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { InteractionRequiredAuthError } from '@azure/msal-browser'
 import { useMsal } from '@azure/msal-react'
 import { tokenRequest } from '../../auth/msalConfig'
+import toastService from '../../services/toastService'
 
 export type ExamTaskKey = 'task1' | 'task2'
 export type ExamType = 'general' | 'academic'
@@ -339,6 +340,7 @@ export function useExamSubmission({
     if (preview) {
       setIsSubmitted(true)
       setIsSubmitting(false)
+      toastService.success('Exam submitted successfully.')
       return
     }
     try {
@@ -355,9 +357,11 @@ export function useExamSubmission({
         },
       )
       setIsSubmitted(true)
+      toastService.success('Exam submitted successfully.')
     } catch (submitError) {
       if (submitError instanceof Error && submitError.message.includes('already been finalized')) {
         setIsSubmitted(true)
+        toastService.info('This exam was already submitted.')
       } else {
         setError(submitError instanceof Error ? submitError.message : 'Unable to submit your exam.')
         submittingRef.current = false
@@ -389,6 +393,7 @@ export function useExamSubmission({
       setResponses(emptyResponses)
       setTimeRemaining(0)
       setSaveStatus('Exam abandoned')
+      toastService.success('Exam abandoned.')
       return true
     } catch (abandonError) {
       setError(abandonError instanceof Error ? abandonError.message : 'Unable to abandon your exam.')
