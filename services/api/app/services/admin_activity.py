@@ -20,12 +20,13 @@ out unless include_system is set, so the default feed is what people did. A new 
 created before the request knows who is signed in, so it has no user, but it is shown, with the new Student as the actor.
 """
 
+from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import and_, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.models.tables import (
@@ -96,6 +97,13 @@ class ActivityItem:
     record_id: int
     changed_fields: list[str]
 
+@dataclass(frozen=True)
+class ActivityFilters:
+    table: AuditedTable | None = None
+    actor_id: int | None = None
+    since: datetime | None = None
+    until: datetime | None = None
+    include_system: bool = False
 
 @dataclass(frozen=True)
 class EssayInfo:
@@ -141,27 +149,24 @@ def list_activity(
         until: datetime | None = None,
         include_system: bool = False
 ) -> list[ActivityItem]:
+    filters = ActivityFilters(
+        table=table,
+        actor_id=actor_id,
+        since=since,
+        until=until,
+        include_system=include_system
+    )
+
     statement = (
         select(AuditLog)
-        .where(AuditLog.table_name.in_([t.value for t in AuditedTable]))
-        .order_by(AuditLog.logged_at.desc(), AuditLog.id.desc())
+        .where(*activity_filter_clauses(filters))
+        .order_by(
+            AuditLog.logged_at.desc(),
+            AuditLog.id.desc()
+        )
         .limit(limit)
         .offset(offset)
     )
-
-    if table is not None:
-        statement = statement.where(AuditLog.table_name == table.value)
-    if actor_id is not None:
-        statement = statement.where(AuditLog.logged_by == actor_id)
-    if since is not None:
-        statement = statement.where(AuditLog.logged_at >= since)
-    if until is not None:
-        statement = statement.where(AuditLog.logged_at < until)
-    if not include_system:
-        statement = statement.where(or_(
-            AuditLog.logged_by.is_not(None),
-            and_(AuditLog.table_name == AuditedTable.USERS.value, AuditLog.action == AuditAction.INSERT.value),
-        ))
 
     entries = db.scalars(statement).all()
     lookups = _load_lookups(db, entries)
@@ -235,6 +240,95 @@ def _load_lookups(db: Session, entries) -> Lookups:
 
     return Lookups(users=users, plans=plans, essays=essays, task_types=task_types)
 
+def activity_filter_clauses(filters: ActivityFilters) -> tuple:
+    clauses = [
+        AuditLog.table_name.in_([table.value for table in AuditedTable])
+    ]
+
+    if filters.table is not None:
+        clauses.append(AuditLog.table_name == filters.table.value)
+
+    if filters.actor_id is not None:
+        clauses.append(AuditLog.logged_by == filters.actor_id)
+
+    if filters.since is not None:
+        clauses.append(AuditLog.logged_at >= filters.since)
+
+    if filters.until is not None:
+        clauses.append(AuditLog.logged_at < filters.until)
+
+    if not filters.include_system:
+        clauses.append(
+            or_(
+                AuditLog.logged_by.is_not(None),
+                and_(
+                    AuditLog.table_name == AuditedTable.USERS.value,
+                    AuditLog.action == AuditAction.INSERT.value
+                )
+            )
+        )
+
+    return tuple(clauses)
+
+def count_activity(
+        db: Session,
+        filters: ActivityFilters
+) -> int:
+    statement = (
+        select(func.count(AuditLog.id))
+        .where(*activity_filter_clauses(filters))
+    )
+    return db.scalar(statement) or 0
+
+def iter_activity(
+        db: Session,
+        filters: ActivityFilters,
+        *,
+        batch_size: int = 2000
+) -> Iterator[ActivityItem]:
+    # Iterate through all matching events without loading entire audit history into memory
+    # Keyset pagination used because OFFSET becomes expensive when the audit table is large
+
+    if batch_size < 1:
+        raise ValueError("Batch size must be positive")
+
+    cursor_logged_at: datetime | None = None
+    cursor_id: int | None = None
+
+    while True:
+        statement = (
+            select(AuditLog)
+            .where(*activity_filter_clauses(filters))
+            .order_by(
+                AuditLog.logged_at.desc(),
+                AuditLog.id.desc()
+            )
+            .limit(batch_size)
+        )
+
+        if cursor_logged_at is not None and cursor_id is not None:
+            statement = statement.where(
+                or_(
+                    AuditLog.logged_at < cursor_logged_at,
+                    and_(
+                        AuditLog.logged_at == cursor_logged_at,
+                        AuditLog.id < cursor_id
+                    )
+                )
+            )
+
+        entries = list(db.scalars(statement).all())
+        if not entries:
+            return
+
+        lookups = _load_lookups(db, entries)
+
+        for entry in entries:
+            yield describe_entry(entry, lookups)
+
+        last_entry = entries[-1]
+        cursor_logged_at = last_entry.logged_at
+        cursor_id = last_entry.id
 
 # DESCRIBE ONE ROW
 
