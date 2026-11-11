@@ -309,3 +309,86 @@ def test_route_is_admin_only(api, monkeypatch, role):
 
     assert api.client.get(BASE).status_code == 403
     service.assert_not_called()
+
+def test_report_route_returns_pdf_and_passes_filters(
+    api,
+    monkeypatch,
+):
+    report = NS(total_events=12)
+    build = Mock(return_value=report)
+    render = Mock(return_value=b"%PDF-1.7 test")
+
+    monkeypatch.setattr(routes, "build_activity_report", build)
+    monkeypatch.setattr(routes, "render_activity_report", render)
+
+    response = api.client.get(
+        f"{BASE}/report.pdf",
+        params={
+            "table": "submissions",
+            "actor_id": 42,
+            "since": "2026-11-01T00:00:00Z",
+            "until": "2026-11-08T00:00:00Z",
+            "include_system": "true",
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.content == b"%PDF-1.7 test"
+    assert response.headers["content-type"] == "application/pdf"
+    assert response.headers["cache-control"] == "private, no-store"
+    assert response.headers["content-disposition"].startswith(
+        'attachment; filename="admin-activity-'
+    )
+
+    filters = build.call_args.kwargs["filters"]
+    assert filters.table == AuditedTable.SUBMISSIONS
+    assert filters.actor_id == 42
+    assert filters.include_system is True
+    assert filters.since == datetime(
+        2026,
+        11,
+        1,
+        tzinfo=timezone.utc,
+    )
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"since": "2026-11-08T00:00:00Z",
+         "until": "2026-11-01T00:00:00Z"},
+        {"since": "2026-11-01T00:00:00"},
+        {"limit": 10},
+        {"offset": 10},
+    ],
+)
+def test_report_route_rejects_invalid_or_pagination_params(
+    api,
+    monkeypatch,
+    params,
+):
+    service = Mock()
+    monkeypatch.setattr(routes, "build_activity_report", service)
+
+    response = api.client.get(
+        f"{BASE}/report.pdf",
+        params=params,
+    )
+
+    assert response.status_code == 422
+    service.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "role",
+    [UserRoleEnum.STUDENT, UserRoleEnum.TEACHER],
+)
+def test_report_route_is_admin_only(api, monkeypatch, role):
+    service = Mock()
+    monkeypatch.setattr(routes, "build_activity_report", service)
+    api.current.user.role_id = role.database_id
+
+    response = api.client.get(f"{BASE}/report.pdf")
+
+    assert response.status_code == 403
+    service.assert_not_called()
