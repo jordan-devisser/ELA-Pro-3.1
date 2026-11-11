@@ -136,9 +136,22 @@ def render_activity_report(report: ActivityReport) -> bytes:
             textColor=TEXT_MUTED,
         )
     )
+    styles.add(
+        ParagraphStyle(
+            name="ReportTableHeader",
+            parent=styles["BodyText"],
+            fontName=bold_font,
+            fontSize=8,
+            leading=11,
+            textColor=colors.white,
+        )
+    )
 
     def paragraph(text: object, style_name: str = "ReportBody") -> Paragraph:
         return Paragraph(escape(str(text)), styles[style_name])
+
+    def table_header(text: object) -> Paragraph:
+        return paragraph(text, "ReportTableHeader")
 
     def format_time(value) -> str:
         return value.astimezone(report_timezone).strftime(
@@ -316,9 +329,9 @@ def render_activity_report(report: ActivityReport) -> bytes:
 
     source_rows = [
         [
-            paragraph("Source"),
-            paragraph("Count"),
-            paragraph("Share"),
+            table_header("Source"),
+            table_header("Count"),
+            table_header("Share"),
         ],
         [
             paragraph("Attributed to a user"),
@@ -354,9 +367,9 @@ def render_activity_report(report: ActivityReport) -> bytes:
     if report.event_counts:
         event_rows = [
             [
-                paragraph("Event"),
-                paragraph("Count"),
-                paragraph("Share"),
+                table_header("Event"),
+                table_header("Count"),
+                table_header("Share"),
             ]
         ]
         event_rows.extend(
@@ -386,9 +399,9 @@ def render_activity_report(report: ActivityReport) -> bytes:
 
         day_rows = [
             [
-                paragraph("Local date"),
-                paragraph("Events"),
-                paragraph("Share"),
+                table_header("Local date"),
+                table_header("Events"),
+                table_header("Share"),
             ]
         ]
         day_rows.extend(
@@ -415,9 +428,9 @@ def render_activity_report(report: ActivityReport) -> bytes:
     if report.top_actors:
         actor_rows = [
             [
-                paragraph("Actor"),
-                paragraph("User ID"),
-                paragraph("Events"),
+                table_header("Actor"),
+                table_header("User ID"),
+                table_header("Events"),
             ]
         ]
         actor_rows.extend(
