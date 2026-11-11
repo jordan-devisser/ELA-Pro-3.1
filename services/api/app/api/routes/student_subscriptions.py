@@ -16,6 +16,7 @@ from app.services.subscriptions import (
     cancel_paid_subscription,
     change_subscription_plan,
     get_current_subscription_for_student,
+    list_active_subscription_plans,
     list_visible_subscription_history,
     resume_subscription
 )
