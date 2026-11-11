@@ -252,13 +252,12 @@ const planFeatures = (plan: StudentSubscriptionPlan) => [
     : `Additional teacher reviews: ${formatPrice(plan.extra_review_price)} each`,
   plan.submission_history_limit !== null
     ? `Most recent ${plan.submission_history_limit} submissions kept in history`
-    : plan.submission_history_months !== null
+    :     plan.submission_history_months !== null
       ? `${plan.submission_history_months} months of submission history`
       : 'Full submission history while the subscription is active',
-  plan.detailed_feedback
-    ? 'Detailed feedback with criteria breakdown'
-    : 'Overall band score and feedback only; no criteria breakdown',
-  `Plan availability: ${plan.is_active ? 'Active' : 'Inactive'}`,
+    plan.detailed_feedback
+      ? 'Detailed feedback with criteria breakdown'
+      : 'Overall band score and feedback only; no criteria breakdown',
 ]
 
 const subscriptionPeriod = (subscription: StudentSubscription) => {
@@ -311,6 +310,13 @@ function Subscriptions({ firstName }: SubscriptionProps) {
       setIsCancelDialogOpen(false)
     }
   }
+
+  const planTiers = ['Free', 'Standard', 'Premium']
+    .map(name => ({
+      name,
+      plans: plans.filter(plan => plan.name.toLowerCase() === name.toLowerCase()),
+    }))
+    .filter(tier => tier.plans.length > 0)
 
   return (
     <div className="subscription-grid">
@@ -434,39 +440,61 @@ function Subscriptions({ firstName }: SubscriptionProps) {
                 ×
               </button>
             </div>
-            {plans.length ? (
+            {planTiers.length ? (
               <div className="subscription-plan-options">
-                {plans.map(plan => (
+                {planTiers.map(tier => {
+                  const tierPlan = tier.plans[0]
+                  const priceOptions = tier.name === 'Free'
+                    ? [tierPlan]
+                    : [...tier.plans].sort((a, b) => (
+                        (a.billing_interval === 'month' ? 0 : 1)
+                        - (b.billing_interval === 'month' ? 0 : 1)
+                      ))
+                  return (
                   <article
-                    key={plan.id}
-                    className={`subscription-option${plan.id === currentSubscription?.plan_id ? ' is-current' : ''}`}
+                    key={tier.name}
+                    className={`subscription-option${tier.plans.some(plan => plan.id === currentSubscription?.plan_id) ? ' is-current' : ''}`}
                   >
                     <div className="subscription-option-heading">
-                      <h3>{plan.name}</h3>
-                      <strong>
-                        {formatPrice(plan.price)}
-                        {plan.billing_interval !== 'once' && (
-                          <span>/{billingPeriodLabel(plan)}</span>
-                        )}
-                      </strong>
+                      <h3>{tier.name}</h3>
                     </div>
                     <ul>
-                      {planFeatures(plan).map(feature => <li key={feature}>{feature}</li>)}
+                      {planFeatures(tierPlan).map(feature => <li key={feature}>{feature}</li>)}
                     </ul>
-                    {plan.id === currentSubscription?.plan_id ? (
-                      <span className="subscription-current-label">Current plan</span>
-                    ) : (
-                      <button
-                        type="button"
-                        className="subscription-action-button"
-                        disabled={isMutating}
-                        onClick={() => setPendingPlan(plan)}
-                      >
-                        {isMutating ? 'Updating...' : `Select ${plan.name}`}
-                      </button>
-                    )}
+                    <div className="subscription-plan-price-options">
+                      {priceOptions.map(plan => (
+                        <div className="subscription-plan-price-option" key={plan.id}>
+                          <div>
+                            <span className="subscription-plan-price-label">
+                              {tier.name === 'Free'
+                                ? 'Free'
+                                : plan.billing_interval === 'year' ? 'Pay annually' : 'Pay monthly'}
+                            </span>
+                            <strong>
+                              {formatPrice(plan.price)}
+                              {plan.billing_interval !== 'once' && (
+                                <span>/{billingPeriodLabel(plan)}</span>
+                              )}
+                            </strong>
+                          </div>
+                          {plan.id === currentSubscription?.plan_id ? (
+                            <span className="subscription-current-label">Current plan</span>
+                          ) : (
+                            <button
+                              type="button"
+                              className="subscription-action-button"
+                              disabled={isMutating}
+                              onClick={() => setPendingPlan(plan)}
+                            >
+                              {isMutating ? 'Updating...' : `Select ${tier.name}`}
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
                   </article>
-                ))}
+                  )
+                })}
               </div>
             ) : (
               <p role="alert">No active plans are available.</p>

@@ -445,6 +445,52 @@
   align-self: flex-start;
   margin-top: auto;
 }
+.subscription-plan-price-options {
+  display: grid;
+  grid-template-rows: repeat(2, 112px);
+  margin-top: auto;
+}
+.subscription-plan-price-option {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-rows: 1fr 36px;
+  align-content: space-between;
+  gap: 8px;
+  padding: 10px 0;
+  border-top: 1px solid #e5e7eb;
+}
+.subscription-plan-price-option > div {
+  display: grid;
+  gap: 3px;
+}
+.subscription-plan-price-label {
+  color: #6b7280;
+  font-size: 12px;
+  font-weight: 600;
+}
+.subscription-plan-price-option strong {
+  color: #111827;
+  font-size: 16px;
+  white-space: nowrap;
+}
+.subscription-plan-price-option strong span {
+  color: #6b7280;
+  font-size: 12px;
+  font-weight: 400;
+}
+.subscription-plan-price-option .subscription-current-label {
+  width: 100%;
+  min-height: 36px;
+  box-sizing: border-box;
+  justify-content: center;
+  margin: 0;
+}
+.subscription-plan-price-option .subscription-action-button {
+  width: 100%;
+  min-height: 36px;
+  box-sizing: border-box;
+  margin: 0;
+}
 .subscription-plan-dialog button:focus-visible,
 .subscription-billing-toggle input:focus-visible {
   outline: 3px solid #93c5fd;
