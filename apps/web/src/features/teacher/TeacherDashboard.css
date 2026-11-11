@@ -134,7 +134,8 @@
 .teacher-review-form textarea,
 .teacher-review-criterion input,
 .teacher-review-criterion textarea,
-.teacher-reassign-form input {
+.teacher-reassign-form input,
+.teacher-reassign-form select {
   width: 100%;
   min-width: 0;
   box-sizing: border-box;
@@ -216,6 +217,10 @@
 
 .teacher-reassign-form input {
   max-width: 180px;
+}
+.teacher-reassign-form select {
+  max-width: 280px;
+  background: #ffffff;
 }
 
 .teacher-review-assignment {
@@ -312,7 +317,8 @@
 .teacher-task-feedback-editor input:focus-visible,
 .teacher-task-feedback-editor textarea:focus-visible,
 .teacher-cancel-feedback-button:focus-visible,
-.teacher-reassign-form input:focus-visible {
+.teacher-reassign-form input:focus-visible,
+.teacher-reassign-form select:focus-visible {
   outline: 3px solid #6ee7b7;
   outline-offset: 2px;
 }

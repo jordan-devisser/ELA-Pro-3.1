@@ -28,6 +28,10 @@ interface TeacherUser {
   email: string
 }
 
+interface AvailableTeacher extends TeacherUser {
+  pending_review_requests: number
+}
+
 interface TeacherSubmission extends Omit<SubmissionSummary, 'submitted_at'> {
   submitted_at: string
   student: TeacherUser
@@ -195,6 +199,7 @@ function TeacherDashboard({ firstName, userID }: TeacherDashboardProps) {
   const [submissions, setSubmissions] = useState<TeacherSubmission[]>([])
   const [reviewRequests, setReviewRequests] = useState<TeacherReviewRequest[]>([])
   const [myReviewRequests, setMyReviewRequests] = useState<TeacherReviewRequest[]>([])
+  const [availableTeachers, setAvailableTeachers] = useState<AvailableTeacher[]>([])
   const [details, setDetails] = useState<Record<number, TeacherSubmissionDetail>>({})
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -205,7 +210,6 @@ function TeacherDashboard({ firstName, userID }: TeacherDashboardProps) {
   const [reviewError, setReviewError] = useState<{ submissionId: number; taskNumber: 1 | 2; message: string } | null>(null)
   const [editingReview, setEditingReview] = useState<{ submissionId: number; taskNumber: 1 | 2 } | null>(null)
   const [reviewDraft, setReviewDraft] = useState<ReviewDraft | null>(null)
-  const [reassignTeacherId, setReassignTeacherId] = useState<Record<number, string>>({})
   const [editingAssignmentId, setEditingAssignmentId] = useState<number | null>(null)
   const [reassigningId, setReassigningId] = useState<number | null>(null)
   const [reassignError, setReassignError] = useState<{ id: number; message: string } | null>(null)
@@ -286,6 +290,11 @@ function TeacherDashboard({ firstName, userID }: TeacherDashboardProps) {
         offset += PAGE_SIZE
       }
 
+      const availableTeachers = await requestApi<AvailableTeacher[]>(`${TEACHER_API}/teachers`)
+      if (!Array.isArray(availableTeachers)) {
+        throw new Error('The available teachers API returned an unexpected response.')
+      }
+
       const requestSubmissionIds = new Set(requests.map(request => request.submission_id))
       const assignmentDetails: Record<number, TeacherSubmissionDetail> = {}
       const assignmentErrors: string[] = []
@@ -319,6 +328,7 @@ function TeacherDashboard({ firstName, userID }: TeacherDashboardProps) {
       setSubmissions(allSubmissions)
       setReviewRequests(requests)
       setMyReviewRequests(myRequests)
+      setAvailableTeachers(availableTeachers)
       setDetails(current => ({ ...current, ...assignmentDetails }))
       setAssignmentLoadError(assignmentErrors.length > 0
         ? `Some teacher assignments could not be loaded. ${assignmentErrors.join(' ')}`
@@ -487,8 +497,8 @@ function TeacherDashboard({ firstName, userID }: TeacherDashboardProps) {
     }
   }
 
-  const reassignRequest = async (submissionId: number) => {
-    const teacherId = Number(reassignTeacherId[submissionId])
+  const reassignRequest = async (submissionId: number, selectedTeacherId: string) => {
+    const teacherId = Number(selectedTeacherId)
     if (!Number.isInteger(teacherId) || teacherId < 1) {
       setReassignError({ id: submissionId, message: 'Enter a valid active teacher ID.' })
       return
@@ -501,7 +511,6 @@ function TeacherDashboard({ firstName, userID }: TeacherDashboardProps) {
         { method: 'PATCH', body: JSON.stringify({ teacher_id: teacherId }) },
       )
       await Promise.all([loadData(), loadDetail(submissionId, true)])
-      setReassignTeacherId(current => ({ ...current, [submissionId]: '' }))
       setEditingAssignmentId(null)
     } catch (error) {
       setReassignError({
@@ -843,25 +852,28 @@ function TeacherDashboard({ firstName, userID }: TeacherDashboardProps) {
                                       && detail.review_request.status === 'pending' && (
                                       <div className="teacher-reassign-form" aria-label="Change review assignment">
                                         <label>
-                                          Assign pending tasks to active teacher ID
-                                          <input
-                                            type="number"
-                                            min="1"
-                                            value={reassignTeacherId[submission.submission_id] ?? ''}
-                                            onChange={event => setReassignTeacherId(current => ({
-                                              ...current,
-                                              [submission.submission_id]: event.target.value,
-                                            }))}
-                                          />
+                                          Assign pending tasks to
+                                          <select
+                                            value={String(
+                                              detail.review_request.assigned_to?.user_id
+                                                ?? detail.review_request.task_1.assigned_to.user_id,
+                                            )}
+                                            disabled={reassigningId === submission.submission_id || availableTeachers.length === 0}
+                                            onChange={event => {
+                                              if (event.target.value) {
+                                                void reassignRequest(submission.submission_id, event.target.value)
+                                              }
+                                            }}
+                                          >
+                                            {availableTeachers.length === 0
+                                              ? <option value="">No active teachers available</option>
+                                              : availableTeachers.map(teacher => (
+                                                <option key={teacher.user_id} value={teacher.user_id}>
+                                                  {fullName(teacher)} · {teacher.pending_review_requests} pending
+                                                </option>
+                                              ))}
+                                          </select>
                                         </label>
-                                        <button
-                                          type="button"
-                                          className="teacher-cancel-feedback-button"
-                                          disabled={reassigningId === submission.submission_id}
-                                          onClick={() => void reassignRequest(submission.submission_id)}
-                                        >
-                                          {reassigningId === submission.submission_id ? 'Reassigning…' : 'Save assignment'}
-                                        </button>
                                         <button
                                           type="button"
                                           className="teacher-cancel-feedback-button"
