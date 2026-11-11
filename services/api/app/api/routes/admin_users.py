@@ -24,6 +24,7 @@ from app.services.admin_users import (
     list_user_subscriptions_for_admin,
     list_users_for_admin,
     preregister_user,
+    resume_subscription,
     set_user_active_state
 )
 
@@ -181,3 +182,19 @@ def get_subscription_plans(
     db: Session = Depends(get_db)
 ) -> list[SubscriptionPlanResponse]:
     return list_active_subscription_plans(db=db)
+
+@router.post(
+    "/{user_id}/subscriptions/{subscription_id}/resume",
+    response_model=FetchedSubscriptionSummaryResponse
+)
+def resume_user_subscription(
+    user_id: int,
+    subscription_id: int,
+    current: AuthenticatedUser = Depends(require_role(UserRoleEnum.ADMIN)),
+    db: Session = Depends(get_db)
+) -> FetchedSubscriptionSummaryResponse:
+    return resume_subscription(
+        db=db,
+        user_id=user_id,
+        subscription_id=subscription_id
+    )

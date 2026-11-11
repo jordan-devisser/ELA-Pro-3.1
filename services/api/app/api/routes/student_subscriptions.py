@@ -16,8 +16,8 @@ from app.services.subscriptions import (
     cancel_paid_subscription,
     change_subscription_plan,
     get_current_subscription_for_student,
-    list_active_subscription_plans,
-    list_visible_subscription_history
+    list_visible_subscription_history,
+    resume_subscription
 )
 
 router = APIRouter(prefix="/student", tags=["student"])
@@ -77,6 +77,22 @@ def cancel_current_subscription(
     db: Session = Depends(get_db)
 ) -> FetchedSubscriptionSummaryResponse:
     return cancel_paid_subscription(
+        db,
+        user_id=current.user.id,
+        subscription_id=subscription_id
+    )
+
+
+@router.post(
+    "/me/subscriptions/{subscription_id}/resume",
+    response_model=FetchedSubscriptionSummaryResponse
+)
+def resume_current_subscription(
+    subscription_id: int,
+    current: AuthenticatedUser = Depends(require_role(UserRoleEnum.STUDENT)),
+    db: Session = Depends(get_db)
+) -> FetchedSubscriptionSummaryResponse:
+    return resume_subscription(
         db,
         user_id=current.user.id,
         subscription_id=subscription_id
