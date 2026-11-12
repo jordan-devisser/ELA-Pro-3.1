@@ -23,7 +23,11 @@ to grade can still be reviewed, since a teacher can grade it from scratch.
 5) Pick one random active teacher and assign both tasks to them. Every teacher can see and work on every request, so this
 only decides whose queue the request starts in. If there are no active teachers, raise ReviewRequestUnavailableError.
 
-6) Add a pending row for each task and flush. The caller (the API route handler) commits the transaction, or rolls it back.
+6) Use one of the Student's teacher reviews for this month (see services/subscription_usage.py). If they have none left, buy an
+extra review when buy_extra is set and their plan sells them; otherwise raise QuotaExceededError. This comes after every other
+check, so nothing is bought for a request that is then rejected.
+
+7) Add a pending row for each task and flush. The caller (the API route handler) commits the transaction, or rolls it back.
 
 cancel_review_request_for_student() cancels the exam's active request, but only while both tasks are still pending. Once a
 teacher has reviewed either task, ReviewRequestNotCancellableError is raised.
@@ -42,6 +46,7 @@ from app.models.tables import ResultsOverall, ReviewRequests, SubmissionResponse
 from app.schemas.me import UserRoleEnum
 from app.schemas.submission import SubmissionStatusEnum
 from app.schemas.review_requests import ReviewRequestStatus
+from app.services.subscription_usage import use_review_allowance
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -94,6 +99,7 @@ def request_review_for_student(
         submission_id: int,
         task_1_comment: str | None,
         task_2_comment: str | None,
+        buy_extra: bool = False,
         now: datetime | None = None
 ) -> ReviewRequestSummary:
     submission = _lock_submitted_submission(db, student_id=student_id, submission_id=submission_id)
@@ -119,6 +125,14 @@ def request_review_for_student(
         raise ReviewRequestUnavailableError("Teacher review is temporarily unavailable. Please try again later. (7c6399)")
 
     requested_at = now or datetime.now(timezone.utc)
+
+    use_review_allowance(
+        db,
+        student_id=student_id,
+        submission_id=submission.id,
+        buy_extra=buy_extra,
+        now=requested_at
+    )
 
     request_1 = ReviewRequests(
         response_id=response_1.id,
