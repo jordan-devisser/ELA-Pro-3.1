@@ -16,10 +16,17 @@ from app.schemas.submission import (
 )
 from app.schemas.submission_results import SubmissionDetailResponse, SubmissionSummaryResponse
 from app.services.submission_results import (
+    SubmissionHistoryLimitedError,
     SubmissionResultsNotFoundError,
     SubmissionResultsUnavailableError,
     get_submission_detail_for_student,
     list_submission_summaries_for_student
+)
+from app.services.subscription_usage import (
+    HistoryRules,
+    NoActiveSubscriptionError,
+    QuotaExceededError,
+    get_history_rules
 )
 from app.services.submissions import (
     PreparedSubmissionTask,
@@ -121,6 +128,21 @@ def begin_submission(
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="An exam is already in progress."
+        ) from exc
+
+    except QuotaExceededError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=exc.detail()
+        ) from exc
+
+    except NoActiveSubscriptionError as exc:
+        # Internal Detail: Active Student does not have a current Subscription.
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Unable to start an exam right now. Please contact an administrator. (4e1d2a)"
         ) from exc
 
     except SubmissionPreparationUnavailableError as exc:
@@ -327,7 +349,8 @@ def list_submissions(
 ) -> list[SubmissionSummaryResponse]:
     summaries = list_submission_summaries_for_student(
         db,
-        student_id=current.user.id
+        student_id=current.user.id,
+        rules=_history_rules(db, current.user.id)
     )
 
     return [SubmissionSummaryResponse.model_validate(summary) for summary in summaries]
@@ -342,13 +365,23 @@ def get_submission(
         detail = get_submission_detail_for_student(
             db,
             student_id=current.user.id,
-            submission_id=submission_id
+            submission_id=submission_id,
+            rules=_history_rules(db, current.user.id)
         )
 
     except SubmissionResultsNotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Submission not found"
+        ) from exc
+
+    except SubmissionHistoryLimitedError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "code": "history_limited",
+                "message": "This exam is outside the history your plan includes. Upgrade to see it."
+            }
         ) from exc
 
     except SubmissionResultsUnavailableError as exc:
@@ -359,6 +392,17 @@ def get_submission(
         ) from exc
 
     return SubmissionDetailResponse.model_validate(detail)
+
+def _history_rules(db: Session, student_id: int) -> HistoryRules:
+    try:
+        return get_history_rules(db, student_id=student_id)
+
+    except NoActiveSubscriptionError as exc:
+        # Internal Detail: Active Student does not have a current Subscription.
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Unable to load your exams. Please contact an administrator. (b7f310)"
+        ) from exc
 
 def _task_response(task: PreparedSubmissionTask) -> SubmissionTaskDraftResponse:
     return SubmissionTaskDraftResponse(

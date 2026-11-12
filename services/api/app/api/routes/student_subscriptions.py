@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.core.auth import (
@@ -12,6 +12,8 @@ from app.schemas.admin_users import (
     SubscriptionPlanResponse
 )
 from app.schemas.me import UserRoleEnum
+from app.schemas.subscription_usage import SubscriptionUsageResponse
+from app.services.subscription_usage import NoActiveSubscriptionError, build_usage_response, get_plan_usage
 from app.services.subscriptions import (
     cancel_paid_subscription,
     change_subscription_plan,
@@ -32,6 +34,30 @@ def get_current_subscription(
     db: Session = Depends(get_db)
 ) -> FetchedSubscriptionSummaryResponse:
     return get_current_subscription_for_student(db, student_id=current.user.id)
+
+@router.get(
+    "/me/subscriptions/usage",
+    response_model=SubscriptionUsageResponse
+)
+def get_subscription_usage(
+    current: AuthenticatedUser = Depends(require_role(UserRoleEnum.STUDENT)),
+    db: Session = Depends(get_db)
+) -> SubscriptionUsageResponse:
+    try:
+        usage = get_plan_usage(db, student_id=current.user.id)
+
+    except NoActiveSubscriptionError as exc:
+        # Internal Detail: Active Student does not have a current Subscription.
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Unable to load your plan usage. Please contact support. (8f52c1)"
+        ) from exc
+
+    response = build_usage_response(usage)
+    # Saves a term that get_plan_usage rolled over because the renewal worker hadn't yet, so the id above is real
+    db.commit()
+
+    return response
 
 @router.get(
     "/me/subscriptions",

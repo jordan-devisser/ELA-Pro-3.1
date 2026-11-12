@@ -1,12 +1,13 @@
 from datetime import datetime, timezone
 from types import SimpleNamespace as NS
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, Mock
 
 import pytest
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.orm import Session
 
 import app.services.review_requests as svc
+import app.services.subscription_usage as svc_usage
 from app.models.tables import ReviewRequests
 from app.schemas.review_requests import ReviewRequestStatus as Status
 
@@ -49,6 +50,14 @@ def request_row(response_id, status="pending"):
 @pytest.fixture
 def db():
     return MagicMock(spec=Session)
+
+
+@pytest.fixture(autouse=True)
+def allowance(monkeypatch):
+    # The plan's review allowance is tested in test_subscription_usage.py
+    use = Mock(return_value=None)
+    monkeypatch.setattr(svc, "use_review_allowance", use)
+    return use
 
 
 def setup_request(db, *, responses=None, active=(), graded=(1, 2), teacher_id=7):
@@ -133,6 +142,37 @@ def test_request_waits_for_ai_but_allows_failed_grading(db, job_status, allowed)
         with pytest.raises(svc.ReviewRequestGradingPendingError):
             request_review(db)
         db.add_all.assert_not_called()
+
+
+def test_request_uses_review_allowance_before_creating_rows(db, allowance):
+    setup_request(db)
+
+    request_review(db, buy_extra=True)
+
+    allowance.assert_called_once_with(db, student_id=42, submission_id=100, buy_extra=True, now=NOW)
+
+
+def test_request_over_allowance_creates_nothing(db, allowance):
+    allowance.side_effect = svc_usage.QuotaExceededError(quota="reviews", used=0, limit=0, resets_at=NOW)
+    setup_request(db)
+
+    with pytest.raises(svc_usage.QuotaExceededError):
+        request_review(db)
+
+    db.add_all.assert_not_called()
+
+
+@pytest.mark.parametrize("setup", [
+    dict(active=[request_row(1), request_row(2)]),               # already requested
+    dict(responses=[response(1, 1), response(2, 2, "pending")], graded=(1,)),  # still grading
+])
+def test_rejected_request_does_not_use_allowance(db, allowance, setup):
+    setup_request(db, **setup)
+
+    with pytest.raises((svc.ReviewRequestAlreadyExistsError, svc.ReviewRequestGradingPendingError)):
+        request_review(db)
+
+    allowance.assert_not_called()
 
 
 def test_request_rejects_missing_or_unsubmitted_exam(db):

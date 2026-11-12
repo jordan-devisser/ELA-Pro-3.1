@@ -17,6 +17,7 @@ from app.schemas.submission import (
     SubmissionFinalizationReason as Reason,
 )
 from app.schemas.me import UserRoleEnum
+from app.services.subscription_usage import NoActiveSubscriptionError, QuotaExceededError
 
 NOW = datetime(2026, 10, 15, tzinfo=timezone.utc)
 BASE = "/api/v1/student/me/submissions"
@@ -178,6 +179,23 @@ def test_endpoint_success_and_service_arguments(api, monkeypatch, index):
     (
         0, svc.SubmissionPreparationUnavailableError("No active task"),
         503, None,
+    ),
+        (
+        0, QuotaExceededError(quota="submissions", used=2, limit=2, resets_at=NOW), 403,
+        {
+            "code": "quota_exceeded",
+            "quota": "submissions",
+            "message": "You've used all 2 exams on your plan this month.",
+            "used": 2,
+            "limit": 2,
+            "resets_at": "2026-10-15T00:00:00Z",
+            "can_buy_extra": False,
+            "extra_price": None,
+        },
+    ),
+    (
+        0, NoActiveSubscriptionError(), 500,
+        None,
     ),
     (
         1, svc.OpenSubmissionNotFoundError(), 404,

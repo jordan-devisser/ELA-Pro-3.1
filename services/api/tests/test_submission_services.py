@@ -1,13 +1,14 @@
 from datetime import datetime, timedelta, timezone
 from itertools import count
 from types import SimpleNamespace as NS
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, Mock
 
 import pytest
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.orm import Session
 
 import app.services.submissions as svc
+from app.services.subscription_usage import QuotaExceededError
 from app.models.tables import (
     GradingJobs,
     SubmissionDrafts,
@@ -115,6 +116,9 @@ def state(monkeypatch):
             return result.now
 
     monkeypatch.setattr(svc, "datetime", Clock)
+    # The plan's exam allowance is tested in test_subscription_usage.py
+    result.check_allowance = Mock()
+    monkeypatch.setattr(svc, "check_exam_allowance", result.check_allowance)
     return result
 
 
@@ -248,6 +252,33 @@ def test_begin_rejects_existing_open_submission(state):
         )
 
     assert state.added == []
+
+
+def test_begin_checks_exam_allowance_after_open_exam_check(state):
+    state.db.scalar.side_effect = [None, *state.tasks]
+
+    svc.begin_submission_for_student(state.db, student_id=42, exam_type=ExamType.academic)
+
+    state.check_allowance.assert_called_once_with(state.db, student_id=42)
+
+
+def test_begin_over_allowance_creates_nothing(state):
+    state.db.scalar.side_effect = [None, *state.tasks]
+    state.check_allowance.side_effect = QuotaExceededError(quota="submissions", used=2, limit=2, resets_at=START)
+
+    with pytest.raises(QuotaExceededError):
+        svc.begin_submission_for_student(state.db, student_id=42, exam_type=ExamType.academic)
+
+    assert state.added == []
+
+
+def test_begin_with_open_exam_does_not_check_allowance(state):
+    state.db.scalar.return_value = 99
+
+    with pytest.raises(svc.SubmissionAlreadyInProgressError):
+        svc.begin_submission_for_student(state.db, student_id=42, exam_type=ExamType.academic)
+
+    state.check_allowance.assert_not_called()
 
 
 @pytest.mark.parametrize("missing_index", [0, 1])
