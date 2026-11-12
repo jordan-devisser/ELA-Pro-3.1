@@ -50,8 +50,8 @@ def make_subscription(
     user_id=42,
     plan_id=2,
     status_value=SubscriptionStatusEnum.ACTIVE,
-    start_date=datetime(2026, 1, 6, 15, 45, tzinfo=timezone.utc),
-    end_date=datetime(2026, 2, 6, 15, 45, tzinfo=timezone.utc),
+    start_date=datetime(2026, 4, 6, 15, 45, tzinfo=timezone.utc),   # the term NOW falls in
+    end_date=datetime(2026, 5, 6, 15, 45, tzinfo=timezone.utc),
     cancelled_at=None,
     scheduled_plan_id=None,
 ):
@@ -213,6 +213,8 @@ def test_list_active_plans_filters_and_orders():
 
 def test_get_current_subscription_maps_active_row(monkeypatch):
     db = MagicMock(spec=Session)
+    catch_up = Mock()
+    monkeypatch.setattr(svc, "catch_up_ended_term", catch_up)
     subscription = make_subscription()
     plan = make_plan()
     monkeypatch.setattr(
@@ -225,10 +227,13 @@ def test_get_current_subscription_maps_active_row(monkeypatch):
 
     assert response.id == subscription.id
     assert response.expires_at == subscription.end_date
+    assert catch_up.assert_called_once_with(db, user_id=42, now=None)
 
 
 def test_get_current_subscription_rejects_missing_active_row(monkeypatch):
     db = MagicMock(spec=Session)
+    catch_up = Mock()
+    monkeypatch.setattr(svc, "catch_up_ended_term", catch_up)
     monkeypatch.setattr(
         svc,
         "find_active_subscription_with_plan",
@@ -241,8 +246,10 @@ def test_get_current_subscription_rejects_missing_active_row(monkeypatch):
     assert exc_info.value.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
 
 
-def test_visible_history_maps_rows_and_filters_free_history():
+def test_visible_history_maps_rows_and_filters_free_history(monkeypatch):
     db = MagicMock(spec=Session)
+    catch_up = Mock()
+    monkeypatch.setattr(svc, "catch_up_ended_term", catch_up)
     db.scalar.return_value = 42
     paid = make_subscription()
     paid_plan = make_plan()
@@ -261,6 +268,7 @@ def test_visible_history_maps_rows_and_filters_free_history():
     assert "subscription_plans.name" in sql
     assert "subscriptions.status_id" in sql
     assert "ORDER BY subscriptions.start_date DESC" in sql
+    assert catch_up.assert_called_once_with(db, user_id=42)
 
 
 def test_visible_history_returns_not_found_for_unknown_user():
@@ -348,7 +356,7 @@ def test_change_plan_downgrade_waits_for_end_of_term(monkeypatch):
     assert current.scheduled_plan_id == 2
     assert current.cancelled_at is None  # the downgrade replaces the earlier cancellation
     assert current.status_id == SubscriptionStatusEnum.ACTIVE.database_id
-    assert current.end_date == datetime(2026, 2, 6, 15, 45, tzinfo=timezone.utc)
+    assert current.end_date == datetime(2026, 5, 6, 15, 45, tzinfo=timezone.utc)
     create.assert_not_called()
     assert (response.id, response.plan_name, response.scheduled_plan_id) == (100, "Premium", 2)
     db.commit.assert_called_once_with()
@@ -492,7 +500,7 @@ def test_cancel_paid_subscription_runs_to_end_of_term(monkeypatch):
     assert current.status_id == SubscriptionStatusEnum.ACTIVE.database_id
     assert current.cancelled_at == NOW
     assert current.scheduled_plan_id is None
-    assert current.end_date == datetime(2026, 2, 6, 15, 45, tzinfo=timezone.utc)
+    assert current.end_date == datetime(2026, 5, 6, 15, 45, tzinfo=timezone.utc)
     assert response.id == 100
     assert response.cancels_at_period_end is True
     create.assert_not_called()
@@ -578,7 +586,7 @@ def test_resume_clears_cancellation_and_scheduled_change(monkeypatch, pending):
     current = make_subscription(**pending)
     patch_current(monkeypatch, make_user(), current, make_plan())
 
-    response = svc.resume_subscription(db, user_id=42, subscription_id=100)
+    response = svc.resume_subscription(db, user_id=42, subscription_id=100, now=NOW)
 
     assert (current.cancelled_at, current.scheduled_plan_id) == (None, None)
     assert (response.cancels_at_period_end, response.scheduled_plan_id) == (False, None)
@@ -590,7 +598,7 @@ def test_resume_rejects_subscription_with_nothing_pending(monkeypatch):
     patch_current(monkeypatch, make_user(), make_subscription(), make_plan())
 
     with pytest.raises(HTTPException) as exc_info:
-        svc.resume_subscription(db, user_id=42, subscription_id=100)
+        svc.resume_subscription(db, user_id=42, subscription_id=100, now=NOW)
 
     assert exc_info.value.status_code == status.HTTP_409_CONFLICT
     db.commit.assert_not_called()
@@ -603,7 +611,7 @@ def test_resume_rejects_non_current_subscription(monkeypatch, requested_exists, 
     patch_current(monkeypatch, make_user(), make_subscription(cancelled_at=NOW), make_plan())
 
     with pytest.raises(HTTPException) as exc_info:
-        svc.resume_subscription(db, user_id=42, subscription_id=50)
+        svc.resume_subscription(db, user_id=42, subscription_id=50, now=NOW)
 
     assert exc_info.value.status_code == expected_status
 

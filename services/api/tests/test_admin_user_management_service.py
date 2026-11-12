@@ -645,6 +645,7 @@ def test_resume_subscription_delegates_to_shared_service(monkeypatch):
         db=db,
         user_id=123,
         subscription_id=456,
+        now=NOW,
     )
 
     assert result is expected
@@ -652,6 +653,7 @@ def test_resume_subscription_delegates_to_shared_service(monkeypatch):
         db,
         user_id=123,
         subscription_id=456,
+        now=NOW,
     )
 
 
