@@ -57,6 +57,7 @@ PLAN = {"name": "Premium", "billing_interval": "year", "price": 299.0, "reviews_
 TASK = {"task_type_id": 2, "instruction": "Discuss.", "is_active": True, "prompt_embedding": None}
 EXAM = {"user_id": 42, "status": "open", "submitted_at": None}
 REQUEST = {"response_id": 500, "assigned_to": 7, "status": "pending", "closed_at": None, "result_id": None}
+EXTRA = {"user_id": 42, "subscription_id": 100, "submission_id": 123, "price": 9.99}
 RESULT = {"response_id": 500, "grader_type": "human", "graded_by": 7, "overall_band": 6.5, "revision": 2}
 
 
@@ -171,6 +172,13 @@ RESULT = {"response_id": 500, "grader_type": "human", "graded_by": 7, "overall_b
      "Tess Teacher graded Task 1 of Sam Student's exam #123: band 6.5", 42),
     (update("results_overall", RESULT, {"feedback_summary": "x"}, by=1), Event.RESULT_UPDATED,
      "Erika Admin updated a grade for Task 1 of Sam Student's exam #123 (feedback summary)", 42),
+    # extra_review_purchases
+    (entry("extra_review_purchases", "insert", new=EXTRA, by=42), Event.EXTRA_REVIEW_PURCHASED,
+     "Sam Student bought an extra teacher review for exam #123 ($9.99)", 42),
+    (update("extra_review_purchases", EXTRA, {"price": 0.0}, by=1), Event.EXTRA_REVIEW_UPDATED,
+     "Erika Admin updated an extra review bought for Sam Student's exam #123 (price)", 42),
+    (entry("extra_review_purchases", "delete", old=EXTRA, by=1), Event.EXTRA_REVIEW_DELETED,
+     "Erika Admin deleted an extra review bought for Sam Student's exam #123", 42),
 ])
 def test_describe_entry(row, event, message, subject):
     item = svc.describe_entry(row, LOOKUPS)
