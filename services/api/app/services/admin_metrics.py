@@ -1,7 +1,16 @@
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal, ROUND_HALF_UP
 
-from sqlalchemy import and_, case, distinct, func, select
+from sqlalchemy import (
+    DateTime,
+    and_,
+    case,
+    column,
+    distinct,
+    func,
+    select,
+    values,
+)
 from sqlalchemy.orm import Session
 
 from app.models.tables import (
@@ -11,6 +20,8 @@ from app.models.tables import (
     Submissions,
     SubscriptionPlans,
     Subscriptions,
+    Tasks,
+    TaskTypes,
     Users,
 )
 from app.schemas.admin_metrics import (
@@ -266,45 +277,58 @@ def _monthly_series(
     months: int,
     as_of: datetime,
 ) -> list[AdminMetricsSeriesPointResponse]:
+    if months <= 0:
+        return []
+
     current_month = _month_start(as_of)
     first_month = _shift_month(
         current_month,
         -(months - 1),
     )
 
-    points: list[AdminMetricsSeriesPointResponse] = []
-
+    buckets = []
     for offset in range(months):
         start = _shift_month(first_month, offset)
-        next_month = _shift_month(start, 1)
-        end = min(next_month, as_of)
-
+        end = min(_shift_month(start, 1), as_of)
         snapshot = (
             as_of
             if end == as_of
             else end - timedelta(microseconds=1)
         )
+        buckets.append((start, snapshot))
 
+    active_students = _monthly_exam_active_students(
+        db,
+        start=first_month,
+        end=as_of,
+    )
+    monthly_mrr = _monthly_mrr(
+        db,
+        snapshots=buckets,
+    )
+    disputed_responses = _monthly_disputed_responses(
+        db,
+        start=first_month,
+        end=as_of,
+    )
+
+    points: list[AdminMetricsSeriesPointResponse] = []
+
+    for start, _snapshot in buckets:
         points.append(
             AdminMetricsSeriesPointResponse(
                 month=start.date(),
-                exam_active_students=(
-                    _count_exam_active_students(
-                        db,
-                        start=start,
-                        end=end,
-                    )
+                exam_active_students=active_students.get(
+                    start,
+                    0,
                 ),
-                mrr_aud=_mrr_at(
-                    db,
-                    moment=snapshot,
+                mrr_aud=monthly_mrr.get(
+                    start,
+                    Decimal("0.00"),
                 ),
-                disputed_responses=(
-                    _count_disputed_responses(
-                        db,
-                        start=start,
-                        end=end,
-                    )
+                disputed_responses=disputed_responses.get(
+                    start,
+                    0,
                 ),
             )
         )
@@ -312,48 +336,129 @@ def _monthly_series(
     return points
 
 
-def _count_exam_active_students(
+def _monthly_exam_active_students(
     db: Session,
     *,
     start: datetime,
     end: datetime,
-) -> int:
-    return _count(
-        db,
-        (
-            select(
-                func.count(
-                    distinct(Submissions.user_id)
-                )
-            )
-            .select_from(Submissions)
-            .join(
-                Users,
-                Users.id == Submissions.user_id,
-            )
-            .where(
-                Users.role_id
-                == UserRoleEnum.STUDENT.database_id,
-                Submissions.started_at >= start,
-                Submissions.started_at < end,
-            )
-        ),
+) -> dict[datetime, int]:
+    month = func.date_trunc(
+        "month",
+        Submissions.started_at,
+        "UTC",
+    ).label("month")
+    statement = (
+        select(
+            month,
+            func.count(
+                distinct(Submissions.user_id)
+            ).label("student_count"),
+        )
+        .select_from(Submissions)
+        .join(
+            Users,
+            Users.id == Submissions.user_id,
+        )
+        .where(
+            Users.role_id
+            == UserRoleEnum.STUDENT.database_id,
+            Submissions.started_at >= start,
+            Submissions.started_at < end,
+        )
+        .group_by(month)
     )
 
+    return {
+        _as_utc(month_start): int(count)
+        for month_start, count in db.execute(statement).all()
+    }
 
-def _count_disputed_responses(
+
+def _monthly_mrr(
+    db: Session,
+    *,
+    snapshots: list[tuple[datetime, datetime]],
+) -> dict[datetime, Decimal]:
+    snapshot_values = (
+        values(
+            column("month", DateTime(timezone=True)),
+            column("snapshot", DateTime(timezone=True)),
+            name="metric_months",
+        )
+        .data(snapshots)
+        .alias("metric_months")
+    )
+
+    statement = (
+        select(
+            snapshot_values.c.month,
+            func.coalesce(
+                func.sum(_monthly_price_expression()),
+                Decimal("0"),
+            ).label("mrr"),
+        )
+        .select_from(snapshot_values)
+        .outerjoin(
+            Subscriptions,
+            and_(
+                Subscriptions.start_date
+                <= snapshot_values.c.snapshot,
+                Subscriptions.end_date
+                > snapshot_values.c.snapshot,
+            ),
+        )
+        .outerjoin(
+            SubscriptionPlans,
+            and_(
+                SubscriptionPlans.id
+                == Subscriptions.plan_id,
+                SubscriptionPlans.billing_interval.in_(
+                    RECURRING_INTERVALS
+                ),
+                SubscriptionPlans.price > 0,
+            ),
+        )
+        .group_by(snapshot_values.c.month)
+        .order_by(snapshot_values.c.month)
+    )
+
+    return {
+        _as_utc(month_start): _money(mrr)
+        for month_start, mrr in db.execute(statement).all()
+    }
+
+
+def _monthly_disputed_responses(
     db: Session,
     *,
     start: datetime,
     end: datetime,
-) -> int:
-    return _count(
-        db,
-        select(func.count(ReviewRequests.id)).where(
+) -> dict[datetime, int]:
+    month = func.date_trunc(
+        "month",
+        ReviewRequests.requested_at,
+        "UTC",
+    ).label("month")
+    statement = (
+        select(
+            month,
+            func.count(
+                distinct(ReviewRequests.response_id)
+            ).label("response_count"),
+        )
+        .where(
             ReviewRequests.requested_at >= start,
             ReviewRequests.requested_at < end,
-        ),
+            ReviewRequests.status
+            != ReviewRequestStatus.cancelled.value,
+        )
+        .group_by(month)
     )
+
+    return {
+        _as_utc(month_start): int(count)
+        for month_start, count in db.execute(statement).all()
+    }
 
 
 def _key_metrics(
@@ -388,16 +493,12 @@ def _key_metrics(
             1,
         )
 
-    disputed_responses = _count_disputed_responses(
-        db,
-        start=start,
-        end=end,
-    )
-
-    submitted_responses = _count_submitted_responses(
-        db,
-        start=start,
-        end=end,
+    submitted_responses, disputed_responses = (
+        _submission_dispute_counts(
+            db,
+            start=start,
+            end=end,
+        )
     )
 
     dispute_rate = None
@@ -497,30 +598,66 @@ def _count_submitting_students(
     )
 
 
-def _count_submitted_responses(
+def _submission_dispute_counts(
     db: Session,
     *,
     start: datetime,
     end: datetime,
-) -> int:
-    return _count(
-        db,
-        (
-            select(
-                func.count(SubmissionResponses.id)
-            )
-            .select_from(SubmissionResponses)
-            .join(
-                Submissions,
-                Submissions.id
-                == SubmissionResponses.submission_id,
-            )
-            .where(
-                Submissions.status == "submitted",
-                Submissions.submitted_at >= start,
-                Submissions.submitted_at < end,
-            )
-        ),
+) -> tuple[int, int]:
+    submitted = (
+        select(
+            SubmissionResponses.id.label("response_id")
+        )
+        .select_from(SubmissionResponses)
+        .join(
+            Submissions,
+            Submissions.id
+            == SubmissionResponses.submission_id,
+        )
+        .where(
+            Submissions.status == "submitted",
+            Submissions.submitted_at >= start,
+            Submissions.submitted_at < end,
+        )
+        .subquery()
+    )
+
+    statement = (
+        select(
+            func.count(
+                distinct(submitted.c.response_id)
+            ).label("submitted_responses"),
+            func.count(
+                distinct(
+                    case(
+                        (
+                            ReviewRequests.id.is_not(None),
+                            submitted.c.response_id,
+                        )
+                    )
+                )
+            ).label("disputed_responses"),
+        )
+        .select_from(submitted)
+        .outerjoin(
+            ReviewRequests,
+            and_(
+                ReviewRequests.response_id
+                == submitted.c.response_id,
+                ReviewRequests.status
+                != ReviewRequestStatus.cancelled.value,
+                ReviewRequests.requested_at < end,
+            ),
+        )
+    )
+
+    submitted_count, disputed_count = db.execute(
+        statement
+    ).one()
+
+    return (
+        int(submitted_count or 0),
+        int(disputed_count or 0),
     )
 
 
@@ -539,29 +676,83 @@ def _average_latest_band(
                 ResultsOverall.revision
             ).label("revision"),
         )
+        .where(ResultsOverall.graded_at < end)
         .group_by(ResultsOverall.response_id)
         .subquery()
     )
 
+    task_bands = (
+        select(
+            SubmissionResponses.submission_id.label(
+                "submission_id"
+            ),
+            func.max(
+                case(
+                    (
+                        TaskTypes.task_number == 1,
+                        ResultsOverall.overall_band,
+                    )
+                )
+            ).label("task_1_band"),
+            func.max(
+                case(
+                    (
+                        TaskTypes.task_number == 2,
+                        ResultsOverall.overall_band,
+                    )
+                )
+            ).label("task_2_band"),
+        )
+        .select_from(ResultsOverall)
+        .join(
+            latest_revision,
+            and_(
+                latest_revision.c.response_id
+                == ResultsOverall.response_id,
+                latest_revision.c.revision
+                == ResultsOverall.revision,
+            ),
+        )
+        .join(
+            SubmissionResponses,
+            SubmissionResponses.id
+            == ResultsOverall.response_id,
+        )
+        .join(
+            Submissions,
+            Submissions.id
+            == SubmissionResponses.submission_id,
+        )
+        .join(
+            Tasks,
+            Tasks.id == SubmissionResponses.task_id,
+        )
+        .join(
+            TaskTypes,
+            TaskTypes.id == Tasks.task_type_id,
+        )
+        .where(
+            Submissions.status == "submitted",
+            Submissions.submitted_at >= start,
+            Submissions.submitted_at < end,
+        )
+        .group_by(SubmissionResponses.submission_id)
+        .subquery()
+    )
+
+    weighted_band = (
+        task_bands.c.task_1_band
+        + Decimal("2") * task_bands.c.task_2_band
+    ) / Decimal("3")
+    rounded_exam_band = (
+        func.round(weighted_band * Decimal("2"))
+        / Decimal("2")
+    )
+
     value = db.scalar(
-        (
-            select(
-                func.avg(ResultsOverall.overall_band)
-            )
-            .select_from(ResultsOverall)
-            .join(
-                latest_revision,
-                and_(
-                    latest_revision.c.response_id
-                    == ResultsOverall.response_id,
-                    latest_revision.c.revision
-                    == ResultsOverall.revision,
-                ),
-            )
-            .where(
-                ResultsOverall.graded_at >= start,
-                ResultsOverall.graded_at < end,
-            )
+        select(func.avg(rounded_exam_band)).where(
+            task_bands.c.task_1_band.is_not(None),
+            task_bands.c.task_2_band.is_not(None),
         )
     )
 
@@ -584,26 +775,22 @@ def _resolution_rate(
         != ReviewRequestStatus.cancelled.value,
     )
 
-    eligible = _count(
-        db,
-        select(func.count(ReviewRequests.id)).where(
-            *common_filters
-        ),
-    )
+    eligible, completed = db.execute(
+        select(
+            func.count(ReviewRequests.id),
+            func.count(ReviewRequests.id).filter(
+                ReviewRequests.status
+                == ReviewRequestStatus.completed.value
+            ),
+        ).where(*common_filters)
+    ).one()
+
+    eligible = int(eligible or 0)
 
     if eligible == 0:
         return None
 
-    completed = _count(
-        db,
-        select(func.count(ReviewRequests.id)).where(
-            *common_filters,
-            ReviewRequests.status
-            == ReviewRequestStatus.completed.value,
-        ),
-    )
-
-    return _percentage(completed, eligible)
+    return _percentage(int(completed or 0), eligible)
 
 
 def _month_start(value: datetime) -> datetime:
