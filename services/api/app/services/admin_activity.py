@@ -213,6 +213,8 @@ def _load_lookups(db: Session, entries) -> Lookups:
                     user_ids.add(entry.record_id)
                 case AuditedTable.TASKS:
                     needs_task_types = True
+                case AuditedTable.EXTRA_REVIEW_PURCHASES:
+                    user_ids.add(data["user_id"])
 
     essays: dict[int, EssayInfo] = {}
     if essay_ids:
@@ -713,6 +715,22 @@ def _band(value: Any) -> str:
     return f"{Decimal(str(value)):.1f}"
 
 
+# EXTRA REVIEW PURCHASES
+
+def _describe_extra_review(e: _Entry) -> tuple[Event, str, int]:
+    student_id = e.data["user_id"]
+    exam = e.exam(e.data["submission_id"], student_id)
+
+    if e.action is AuditAction.INSERT:
+        price = _format_plan_value("price", e.data["price"])
+        return Event.EXTRA_REVIEW_PURCHASED, f"{e.actor_name} bought an extra teacher review for {exam} ({price})", student_id
+
+    if e.action is AuditAction.DELETE:
+        return Event.EXTRA_REVIEW_DELETED, f"{e.actor_name} deleted an extra review bought for {exam}", student_id
+
+    return (Event.EXTRA_REVIEW_UPDATED,
+            f"{e.actor_name} updated an extra review bought for {exam} ({e.fields_text()})", student_id)
+
 DESCRIBERS = {
     AuditedTable.USERS: _describe_user,
     AuditedTable.SUBSCRIPTIONS: _describe_subscription,
@@ -721,4 +739,5 @@ DESCRIBERS = {
     AuditedTable.SUBMISSIONS: _describe_submission,
     AuditedTable.REVIEW_REQUESTS: _describe_review_request,
     AuditedTable.RESULTS_OVERALL: _describe_result,
+    AuditedTable.EXTRA_REVIEW_PURCHASES: _describe_extra_review,
 }
