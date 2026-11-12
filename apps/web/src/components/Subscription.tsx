@@ -21,6 +21,8 @@ interface StudentSubscription {
   expires_at: string | null
   end_date: string
   cancelled_at: string | null
+  cancels_at_period_end: boolean
+  scheduled_plan_id: number | null
   status_name: 'Active' | 'Cancelled' | 'Expired'
 }
 
@@ -47,6 +49,7 @@ const studentSubscriptionPaths = {
   plans: '/api/v1/student/subscription-plans',
   changePlan: `${SUBSCRIPTIONS_PATH}/change-plan`,
   cancel: (subscriptionId: number) => `${SUBSCRIPTIONS_PATH}/${subscriptionId}/cancel`,
+  resume: (subscriptionId: number) => `${SUBSCRIPTIONS_PATH}/${subscriptionId}/resume`,
 }
 
 async function requestStudentSubscriptionApi<T>(
@@ -198,6 +201,11 @@ export function useStudentSubscriptions({
     [mutateSubscription],
   )
 
+  const resumeSubscription = useCallback(
+    (subscriptionId: number) => mutateSubscription(studentSubscriptionPaths.resume(subscriptionId)),
+    [mutateSubscription],
+  )
+
   return {
     cancelSubscription,
     changePlan,
@@ -209,6 +217,7 @@ export function useStudentSubscriptions({
     mutationError,
     plans,
     reload,
+    resumeSubscription,
   }
 }
 
@@ -282,6 +291,7 @@ function Subscriptions({ firstName }: SubscriptionProps) {
     isMutating,
     mutationError,
     plans,
+    resumeSubscription,
   } = useStudentSubscriptions({ includeHistory: true })
   const [isPlanDialogOpen, setIsPlanDialogOpen] = useState(false)
   const [pendingPlan, setPendingPlan] = useState<StudentSubscriptionPlan | null>(null)
@@ -293,6 +303,12 @@ function Subscriptions({ firstName }: SubscriptionProps) {
       && currentSubscription.status_name === 'Active'
       && currentSubscription.plan_name.toLowerCase() !== 'free',
   )
+  const hasPendingSubscriptionChange = Boolean(
+    currentSubscription
+      && currentSubscription.status_name === 'Active'
+      && (currentSubscription.cancels_at_period_end || currentSubscription.scheduled_plan_id !== null),
+  )
+  const scheduledPlan = plans.find(plan => plan.id === currentSubscription?.scheduled_plan_id)
 
   const confirmPlanChange = async () => {
     if (!pendingPlan) return
@@ -308,6 +324,13 @@ function Subscriptions({ firstName }: SubscriptionProps) {
     if (await cancelSubscription(currentSubscription.id)) {
       toastService.success('Subscription cancelled.')
       setIsCancelDialogOpen(false)
+    }
+  }
+
+  const resumeCurrentSubscription = async () => {
+    if (!currentSubscription) return
+    if (await resumeSubscription(currentSubscription.id)) {
+      toastService.success('Your subscription will continue on its current plan.')
     }
   }
 
@@ -328,7 +351,7 @@ function Subscriptions({ firstName }: SubscriptionProps) {
           <p className="subscription-error" role="alert">{error}</p>
         ) : currentSubscription ? (
           <div className="subscription-current-layout">
-            <div className="subscription-plan">
+            <div className={`subscription-plan${currentSubscription.cancels_at_period_end ? ' subscription-plan--cancellation-pending' : ''}`}>
               <div className="subscription-plan-header">
                 <div>
                   <p className="subscription-plan-name">{currentSubscription.plan_name} Plan</p>
@@ -336,7 +359,9 @@ function Subscriptions({ firstName }: SubscriptionProps) {
                     <p className="subscription-plan-description">Plan details are unavailable.</p>
                   )}
                 </div>
-                <span className="subscription-active-badge">{currentSubscription.status_name}</span>
+                <span className={`subscription-active-badge${currentSubscription.cancels_at_period_end ? ' is-cancellation-pending' : ''}`}>
+                  {currentSubscription.cancels_at_period_end ? 'Ending at term end' : currentSubscription.status_name}
+                </span>
               </div>
               {currentPlan && (
                 <ul className="subscription-plan-features">
@@ -361,6 +386,13 @@ function Subscriptions({ firstName }: SubscriptionProps) {
                   Expiry information is unavailable for this paid plan.
                 </p>
               )}
+              {hasPendingSubscriptionChange && (
+                <p className="subscription-next-billing" role="status">
+                  {currentSubscription.cancels_at_period_end
+                    ? `Your paid plan is scheduled to end on ${formatDate(currentSubscription.expires_at) ?? 'the end of its term'}. Resume it before then to keep your plan.`
+                    : `Your plan is scheduled to change to ${scheduledPlan?.name ?? 'another plan'} on ${formatDate(currentSubscription.expires_at) ?? 'the end of its term'}. Resume it before then to keep your current plan.`}
+                </p>
+              )}
             </div>
             <div className="subscription-actions">
               <button
@@ -371,14 +403,25 @@ function Subscriptions({ firstName }: SubscriptionProps) {
               >
                 Change Plan
               </button>
-              <button
-                type="button"
-                className="subscription-action-button subscription-cancel-button"
-                disabled={!paidSubscription || isMutating}
-                onClick={() => setIsCancelDialogOpen(true)}
-              >
-                Cancel Subscription
-              </button>
+              {hasPendingSubscriptionChange ? (
+                <button
+                  type="button"
+                  className="subscription-action-button subscription-change-button"
+                  disabled={isMutating}
+                  onClick={() => void resumeCurrentSubscription()}
+                >
+                  {isMutating ? 'Resuming...' : 'Resume Subscription'}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="subscription-action-button subscription-cancel-button"
+                  disabled={!paidSubscription || isMutating}
+                  onClick={() => setIsCancelDialogOpen(true)}
+                >
+                  Cancel Subscription
+                </button>
+              )}
             </div>
           </div>
         ) : (

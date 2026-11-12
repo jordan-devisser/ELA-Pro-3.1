@@ -135,6 +135,17 @@
   border-radius: 12px;
   background: #f8faff;
 }
+.subscription-plan--cancellation-pending {
+  border-color: #f97316;
+  background: #fff7ed;
+}
+.subscription-plan--cancellation-pending .subscription-plan-name {
+  color: #9a3412;
+}
+.subscription-active-badge.is-cancellation-pending {
+  background: #ffedd5;
+  color: #9a3412;
+}
 .subscription-plan-header {
   display: flex;
   align-items: flex-start;
