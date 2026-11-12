@@ -49,6 +49,10 @@ class FetchedSubscriptionSummaryResponse(BaseModel):
     expires_at: datetime | None = None
     end_date: datetime
     cancelled_at: datetime | None
+    # True when the subscription has been cancelled and ends at end_date (the student then moves to Free)
+    cancels_at_period_end: bool = False
+    # The plan the next term starts on, when a plan change is waiting for the end of this term
+    scheduled_plan_id: int | None = None
     status_name: SubscriptionStatusEnum
 
 class FetchedUserSummaryResponse(BaseModel):
@@ -89,4 +93,5 @@ class SubscriptionPlanResponse(BaseModel):
     submission_history_limit: int | None
     submission_history_months: int | None
     detailed_feedback: bool
+    tier: int
     is_active: bool
