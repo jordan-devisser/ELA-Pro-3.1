@@ -5,6 +5,10 @@ frontend's exam history and feedback screens.
 list_submission_summaries_for_student() returns every finished exam (status is SUBMITTED) for one Student, newest first.
 Each exam has its two tasks, and for each task the latest grade: the task's overall band and its four criteria bands.
 
+Both take the Student's plan rules (see services/subscription_usage.py). Exams outside the plan's history limits are left out
+of the list, and opening one raises SubmissionHistoryLimitedError. Without detailed feedback, the per-criterion breakdown (bands,
+comments and annotations) is left out, so the Student sees each task's overall band and feedback summary.
+
 get_submission_detail_for_student() returns one finished exam with everything needed to show its feedback: the task
 questions, the Student's writing, and for each task the latest grade's feedback summary, criteria comments and annotations.
 An exam that does not exist, belongs to another Student, or has not been submitted yet raises SubmissionResultsNotFoundError,
@@ -35,7 +39,7 @@ from dataclasses import dataclass, fields, replace
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.models.tables import ResultsDetail, ResultsOverall, SubmissionResponses, Submissions, Tasks
@@ -46,6 +50,7 @@ from app.schemas.submission_results import SubmissionGradingState, TaskGradingSt
 from app.services.grading import round_to_half_band
 from app.services.submissions import TASK_TYPE_IDS_BY_EXAM_TYPE
 from app.services.review_requests import ReviewRequestSummary, get_active_review_request
+from app.services.subscription_usage import HistoryRules, history_cutoff
 from app.services.teacher_reviews import (
     TeacherReviewRequestSummary,
     UserSummary,
@@ -67,7 +72,7 @@ FAILED_JOB_STATUSES = {"failed", "dead"}
 
 # EXCEPTION TYPES
 
-class SubmissionResultsNotFoundError(Exception):
+class SubmissionHistoryLimitedError(Exception):
     pass
 
 class SubmissionResultsUnavailableError(Exception):
@@ -169,17 +174,37 @@ class TeacherSubmissionDetail(SubmissionDetail):
 
 # EXAM HISTORY PROCEDURE
 
-def list_submission_summaries_for_student(db: Session, *, student_id: int) -> list[SubmissionSummary]:
-    submissions = db.scalars(
+def list_submission_summaries_for_student(
+        db: Session,
+        *,
+        student_id: int,
+        rules: HistoryRules | None = None
+) -> list[SubmissionSummary]:
+    query = (
         select(Submissions)
         .where(
             Submissions.user_id == student_id,
             Submissions.status == SubmissionStatusEnum.SUBMITTED
         )
         .order_by(Submissions.submitted_at.desc(), Submissions.id.desc())
-    ).all()
+    )
 
-    return _build_summaries(db, submissions)
+    if rules is not None:
+        cutoff = history_cutoff(rules)
+        if cutoff is not None:
+            query = query.where(Submissions.submitted_at >= cutoff)
+        if rules.limit is not None:
+            query = query.limit(rules.limit)
+
+    summaries = _build_summaries(db, db.scalars(query).all())
+
+    if rules is not None and not rules.detailed_feedback:
+        summaries = [
+            replace(summary, task_1=replace(summary.task_1, criteria=None), task_2=replace(summary.task_2, criteria=None))
+            for summary in summaries
+        ]
+
+    return summaries
 
 def list_submission_summaries_for_teacher(
         db: Session,
@@ -252,7 +277,13 @@ def _build_summaries(db: Session, submissions: list[Submissions]) -> list[Submis
 
 # EXAM FEEDBACK PROCEDURE
 
-def get_submission_detail_for_student(db: Session, *, student_id: int, submission_id: int) -> SubmissionDetail:
+def get_submission_detail_for_student(
+        db: Session,
+        *,
+        student_id: int,
+        submission_id: int,
+        rules: HistoryRules | None = None
+) -> SubmissionDetail:
     submission = db.scalar(
         select(Submissions)
         .where(
@@ -265,6 +296,9 @@ def get_submission_detail_for_student(db: Session, *, student_id: int, submissio
     if submission is None:
         raise SubmissionResultsNotFoundError()
 
+    if rules is not None and not _visible_in_history(db, submission, rules):
+        raise SubmissionHistoryLimitedError()
+
     detail = _build_detail(db, submission)
     review_request = get_active_review_request(
         db,
@@ -273,7 +307,38 @@ def get_submission_detail_for_student(db: Session, *, student_id: int, submissio
         response_2_id=detail.task_2.response_id
     )
 
-    return replace(detail, review_request=review_request)
+    detail = replace(detail, review_request=review_request)
+
+    if rules is not None and not rules.detailed_feedback:
+        detail = replace(detail, task_1=_without_criteria(detail.task_1), task_2=_without_criteria(detail.task_2))
+
+    return detail
+
+def _visible_in_history(db: Session, submission: Submissions, rules: HistoryRules) -> bool:
+    # The same rules as the history list: submitted since the cutoff, and among the Student's most recent N exams
+    cutoff = history_cutoff(rules)
+    if cutoff is not None and submission.submitted_at < cutoff:
+        return False
+
+    if rules.limit is None:
+        return True
+
+    newer = db.scalar(
+        select(func.count(Submissions.id))
+        .where(
+            Submissions.user_id == submission.user_id,
+            Submissions.status == SubmissionStatusEnum.SUBMITTED,
+            or_(
+                Submissions.submitted_at > submission.submitted_at,
+                and_(Submissions.submitted_at == submission.submitted_at, Submissions.id > submission.id)
+            )
+        )
+    )
+    return newer < rules.limit
+
+def _without_criteria(task: TaskDetail) -> TaskDetail:
+    result = replace(task.result, criteria=()) if task.result is not None else None
+    return replace(task, criteria=None, result=result)
 
 def get_submission_detail_for_teacher(db: Session, *, submission_id: int) -> TeacherSubmissionDetail:
     submission = db.scalar(
