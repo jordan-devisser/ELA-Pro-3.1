@@ -15,6 +15,7 @@ from app.services.review_requests import (
     cancel_review_request_for_student,
     request_review_for_student
 )
+from app.services.subscription_usage import NoActiveSubscriptionError, QuotaExceededError
 
 router = APIRouter(prefix="/student/me/submissions", tags=["student"])
 
@@ -35,7 +36,8 @@ def request_review(
             student_id=current.user.id,
             submission_id=submission_id,
             task_1_comment=payload.task_1_comment,
-            task_2_comment=payload.task_2_comment
+            task_2_comment=payload.task_2_comment,
+            buy_extra=payload.buy_extra
         )
         db.commit()
 
@@ -64,6 +66,21 @@ def request_review(
                 "code": "grading_in_progress",
                 "message": "This exam is still being graded."
             }
+        ) from exc
+
+    except QuotaExceededError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=exc.detail()
+        ) from exc
+
+    except NoActiveSubscriptionError as exc:
+        # Internal Detail: Active Student does not have a current Subscription.
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Teacher review is temporarily unavailable. Please contact an administrator. (c2a5e8)"
         ) from exc
 
     except ReviewRequestUnavailableError as exc:
