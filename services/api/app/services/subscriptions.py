@@ -9,6 +9,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.db.session import as_system
 from app.models.tables import (
     SubscriptionPlans,
     Subscriptions,
@@ -27,6 +28,9 @@ FREE_PLAN_NAME = "Free"
 #   of the term: the term's scheduled_plan_id is the plan the next term starts on.
 # - Cancelling sets cancelled_at and the term runs to its end_date. The next term is on Free.
 # - Quotas are monthly whatever the term length, counted in months from the term's start_date.
+# - The renewal worker starts the next term when one ends, but it runs every 30 seconds at best and can be down for
+#   longer. Until it runs, the ended term is still Active. So anything that needs the term that applies now calls
+#   find_current_term(), which first does the worker's job for this user (logged as the system, like the worker).
 MONTHS_PER_BILLING_INTERVAL = {"month": 1, "year": 12}
 
 @dataclass(frozen=True)
@@ -119,8 +123,10 @@ def list_active_subscription_plans(
 def get_current_subscription_for_student(
         db: Session,
         *,
-        student_id: int
+        student_id: int,
+        now: datetime | None = None
 ) -> FetchedSubscriptionSummaryResponse:
+    catch_up_ended_term(db, user_id=student_id, now=now)
     current = find_active_subscription_with_plan(
         db,
         user_id=student_id,
@@ -151,6 +157,8 @@ def list_visible_subscription_history(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="User not found"
         )
+
+    catch_up_ended_term(db, user_id=user_id)
 
     rows = db.execute(
         select(
@@ -196,7 +204,8 @@ def change_subscription_plan(
 
     _validate_supported_plan(new_plan)
 
-    current = find_active_subscription_with_plan(db, user_id=user.id, for_update=True)
+    changed_at = _utc_now(now)
+    current = find_current_term(db, user_id=user.id, now=changed_at)
 
     if current is None:
         # Internal Detail: Active Student does not have a current Subscription.
@@ -209,8 +218,6 @@ def change_subscription_plan(
 
     if current_subscription.plan_id == new_plan.id:
         raise _conflict("The user is already subscribed to that plan")
-
-    changed_at = _utc_now(now)
 
     try:
         if new_plan.name == FREE_PLAN_NAME:
@@ -257,6 +264,7 @@ def cancel_paid_subscription(
         subscription_id: int,
         now: datetime | None = None
 ) -> FetchedSubscriptionSummaryResponse:
+    cancelled_at = _utc_now(now)
     user = lock_user_for_subscription_management(db, user_id=user_id)
     _require_active_student(user)
 
@@ -264,6 +272,7 @@ def cancel_paid_subscription(
         db,
         user=user,
         subscription_id=subscription_id,
+        now=cancelled_at,
         action="cancelled",
         missing_error_code="993751"
     )
@@ -275,7 +284,7 @@ def cancel_paid_subscription(
         raise _conflict("This subscription is already cancelled and ends at the end of its term")
 
     try:
-        _request_cancellation(current_subscription, cancelled_at=_utc_now(now))
+        _request_cancellation(current_subscription, cancelled_at=cancelled_at)
         db.flush()
 
         response = build_subscription_response(current_subscription, current_plan)
@@ -295,9 +304,11 @@ def resume_subscription(
         db: Session,
         *,
         user_id: int,
-        subscription_id: int
+        subscription_id: int,
+        now: datetime | None = None
 ) -> FetchedSubscriptionSummaryResponse:
     # Undoes a cancellation or a scheduled plan change, so the term renews on the same plan
+    resumed_at = _utc_now(now)
     user = lock_user_for_subscription_management(db, user_id=user_id)
     _require_active_student(user)
 
@@ -305,6 +316,7 @@ def resume_subscription(
         db,
         user=user,
         subscription_id=subscription_id,
+        now=resumed_at,
         action="resumed",
         missing_error_code="5c1e07"
     )
@@ -371,33 +383,92 @@ def reconcile_user_subscription(
         return SubscriptionReconciliationResult(created_free=True)
 
     current_subscription, current_plan = current
+    _subscription, _plan, renewed_periods = _roll_over_ended_terms(
+        db,
+        subscription=current_subscription,
+        plan=current_plan,
+        now=reconciliation_time
+    )
 
-    _validate_supported_plan(current_plan)
+    return SubscriptionReconciliationResult(renewed_periods=renewed_periods)
 
+def find_current_term(
+        db: Session,
+        *,
+        user_id: int,
+        now: datetime
+) -> tuple[Subscriptions, SubscriptionPlans] | None:
+    # The user's active term with start_date <= now < end_date, rolling over any terms that have ended first (in case the
+    # renewal worker hasn't run yet). The caller must hold lock_user_for_subscription_management, and should only call
+    # this for an active Student: anyone else's subscription is ended by the worker, not renewed.
+    current = find_active_subscription_with_plan(db, user_id=user_id, for_update=True)
+
+    if current is None:
+        return None
+
+    subscription, plan = current
+    subscription, plan, _renewed_periods = _roll_over_ended_terms(db, subscription=subscription, plan=plan, now=now)
+
+    return subscription, plan
+
+def catch_up_ended_term(
+        db: Session,
+        *,
+        user_id: int,
+        now: datetime | None = None
+) -> None:
+    # For reads: makes sure the user's active row is the term that applies now, so a page never shows a term that has
+    # already ended (or its id, which cancel and resume would then reject). Only writes, and commits, when a term has ended
+    # and the renewal worker hasn't caught up yet.
+    now = _utc_now(now)
+    current = find_active_subscription_with_plan(db, user_id=user_id, for_update=False)
+
+    if current is None or now < current[0].end_date:
+        return
+
+    user = lock_user_for_subscription_management(db, user_id=user_id)
+
+    if user.is_active and user.role_id == UserRoleEnum.STUDENT.database_id:
+        find_current_term(db, user_id=user.id, now=now)
+
+    db.commit()
+
+def _roll_over_ended_terms(
+        db: Session,
+        *,
+        subscription: Subscriptions,
+        plan: SubscriptionPlans,
+        now: datetime
+) -> tuple[Subscriptions, SubscriptionPlans, int]:
     # When a term ends, the next one starts exactly where it ended: on Free if the term was cancelled, on the scheduled
     # plan if a change is waiting, otherwise on the same plan. Catches up on every missed term if the worker hasn't run
-    # for a while.
+    # for a while. Logged as the system: it's the renewal, not whatever the user was doing when it happened.
+    _validate_supported_plan(plan)
+
+    if now < subscription.end_date:
+        return subscription, plan, 0
 
     renewed_periods = 0
 
-    while reconciliation_time >= current_subscription.end_date:
-        renewal_start = current_subscription.end_date
-        next_plan = _next_term_plan(db, current_subscription, current_plan)
+    with as_system(db):
+        while now >= subscription.end_date:
+            renewal_start = subscription.end_date
+            next_plan = _next_term_plan(db, subscription, plan)
 
-        end_subscription_term(current_subscription)
+            end_subscription_term(subscription)
 
-        db.flush()
+            db.flush()
 
-        current_subscription = start_subscription_term(
-            db,
-            user_id=user.id,
-            plan=next_plan,
-            start_date=renewal_start
-        )
-        current_plan = next_plan
-        renewed_periods += 1
+            subscription = start_subscription_term(
+                db,
+                user_id=subscription.user_id,
+                plan=next_plan,
+                start_date=renewal_start
+            )
+            plan = next_plan
+            renewed_periods += 1
 
-    return SubscriptionReconciliationResult(renewed_periods=renewed_periods)
+    return subscription, plan, renewed_periods
 
 def create_free_subscription(
         db: Session,
@@ -470,7 +541,8 @@ def find_active_subscription_with_plan(
     )
 
     if for_update:
-        statement = statement.with_for_update(of=Subscriptions)
+        # populate_existing: the locked row may have changed since this session last loaded it
+        statement = statement.with_for_update(of=Subscriptions).execution_options(populate_existing=True)
 
     rows = db.execute(statement).all()
 
@@ -493,6 +565,12 @@ def cancel_subscription_row(
         cancelled_at: datetime
 ) -> None:
     cancelled_at = _utc_now(cancelled_at)
+
+    if cancelled_at >= subscription.end_date:
+        # The term had already run its course; the renewal worker just hadn't closed it yet. End it where it ended,
+        # rather than stretching it to now.
+        end_subscription_term(subscription)
+        return
 
     subscription.status_id = SubscriptionStatusEnum.CANCELLED.database_id
     subscription.cancelled_at = cancelled_at
@@ -564,10 +642,11 @@ def _current_subscription_matching(
         *,
         user: Users,
         subscription_id: int,
+        now: datetime,
         action: str,
         missing_error_code: str
 ) -> tuple[Subscriptions, SubscriptionPlans]:
-    current = find_active_subscription_with_plan(db, user_id=user.id, for_update=True)
+    current = find_current_term(db, user_id=user.id, now=now)
 
     if current is None:
         # Internal Detail: Active Student does not have a current Subscription.
@@ -579,18 +658,22 @@ def _current_subscription_matching(
     current_subscription, current_plan = current
 
     if current_subscription.id != subscription_id:
-        requested_exists = db.scalar(
-            select(Subscriptions.id).where(
+        requested_end = db.scalar(
+            select(Subscriptions.end_date).where(
                 Subscriptions.id == subscription_id,
                 Subscriptions.user_id == user.id
             )
         )
 
-        if requested_exists is None:
+        if requested_end is None:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Subscription not found"
             )
+
+        if requested_end == current_subscription.start_date:
+            # The page was loaded before the term ended: the request was meant for the term just before this one
+            raise _conflict("Your subscription has moved to a new term since this page was loaded. Refresh and try again.")
 
         raise _conflict(f"Only the current active subscription can be {action}")
 

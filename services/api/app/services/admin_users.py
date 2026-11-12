@@ -366,12 +366,14 @@ def resume_subscription(
         db: Session,
         *,
         user_id: int,
-        subscription_id: int
+        subscription_id: int,
+        now: datetime | None = None
 ) -> FetchedSubscriptionSummaryResponse:
     return resume_subscription_for_user(
         db,
         user_id=user_id,
-        subscription_id=subscription_id
+        subscription_id=subscription_id,
+        now=now
     )
 
 def list_active_subscription_plans(db: Session) -> list[SubscriptionPlans]:
