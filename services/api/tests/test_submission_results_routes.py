@@ -66,7 +66,6 @@ def api(monkeypatch):
 
     try:
          with TestClient(main.app) as client:
-            yield NS(client=client, db=db, current=current)
             yield NS(client=client, db=db, current=current, rules=rules)
     finally:
         main.app.dependency_overrides.clear()

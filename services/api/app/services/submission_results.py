@@ -72,6 +72,9 @@ FAILED_JOB_STATUSES = {"failed", "dead"}
 
 # EXCEPTION TYPES
 
+class SubmissionResultsNotFoundError(Exception):
+    pass
+
 class SubmissionHistoryLimitedError(Exception):
     pass
 
