@@ -320,6 +320,8 @@ def test_list_users_endpoint_returns_all_users(
                 "expires_at": None,
                 "end_date": "2026-02-02T03:04:05Z",
                 "cancelled_at": None,
+                "cancels_at_period_end": False,
+                "scheduled_plan_id": None,
                 "status_name": "Active",
             },
         },
@@ -556,8 +558,9 @@ def test_cancel_subscription_endpoint_calls_service(
     api,
     monkeypatch,
 ):
-    expected = make_subscription_response(
-        status_name=SubscriptionStatusEnum.CANCELLED
+    # The subscription keeps running to the end of its term
+    expected = make_subscription_response().model_copy(
+        update={"cancelled_at": datetime(2026, 11, 1, tzinfo=timezone.utc), "cancels_at_period_end": True}
     )
     service = Mock(return_value=expected)
     monkeypatch.setattr(routes, "cancel_subscription", service)
@@ -567,7 +570,25 @@ def test_cancel_subscription_endpoint_calls_service(
     )
 
     assert response.status_code == status.HTTP_200_OK
-    assert response.json()["status_name"] == "Cancelled"
+    assert response.json()["status_name"] == "Active"
+    assert response.json()["cancels_at_period_end"] is True
+    service.assert_called_once_with(
+        db=api.db,
+        user_id=123,
+        subscription_id=456,
+    )
+
+
+def test_resume_subscription_endpoint_calls_service(api, monkeypatch):
+    service = Mock(return_value=make_subscription_response())
+    monkeypatch.setattr(routes, "resume_subscription", service)
+
+    response = api.client.post(
+        f"{BASE_URL}/123/subscriptions/456/resume"
+    )
+
+    assert response.status_code == status.HTTP_200_OK
+    assert response.json()["cancels_at_period_end"] is False
     service.assert_called_once_with(
         db=api.db,
         user_id=123,
@@ -617,6 +638,7 @@ def test_list_subscription_plans_endpoint_calls_service(
         submission_history_limit=None,
         submission_history_months=12,
         detailed_feedback=True,
+        tier=1,
         is_active=True,
     )
     service = Mock(return_value=[plan])
@@ -644,6 +666,7 @@ def test_list_subscription_plans_endpoint_calls_service(
             "submission_history_limit": None,
             "submission_history_months": 12,
             "detailed_feedback": True,
+            "tier": 1,
             "is_active": True,
         }
     ]
@@ -673,6 +696,11 @@ def test_list_subscription_plans_endpoint_calls_service(
         (
             "POST",
             f"{BASE_URL}/123/subscriptions/456/cancel",
+            None,
+        ),
+        (
+            "POST",
+            f"{BASE_URL}/123/subscriptions/456/resume",
             None,
         ),
         (
@@ -732,6 +760,11 @@ def test_management_endpoints_require_admin_role(
         (
             "POST",
             f"{BASE_URL}/123/subscriptions/456/cancel",
+            None,
+        ),
+        (
+            "POST",
+            f"{BASE_URL}/123/subscriptions/456/resume",
             None,
         ),
         (

@@ -54,6 +54,7 @@ class SubscriptionPlans(Base):
         CheckConstraint('submission_history_limit IS NULL OR submission_history_limit > 0', name='ck_subscription_plans_history_limit'),
         CheckConstraint('submission_history_months IS NULL OR submission_history_months > 0', name='ck_subscription_plans_history_months'),
         CheckConstraint('submissions_per_month IS NULL OR submissions_per_month >= 0', name='ck_subscription_plans_submissions'),
+        CheckConstraint('tier >= 0', name='ck_subscription_plans_tier'),
         PrimaryKeyConstraint('id', name='subscription_plans_pkey'),
         UniqueConstraint('name', 'billing_interval', name='uq_subscription_plans_name_interval')
     )
@@ -65,13 +66,15 @@ class SubscriptionPlans(Base):
     interval_count: Mapped[int] = mapped_column(SmallInteger, nullable=False, server_default=text('1'))
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text('true'))
     detailed_feedback: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text('false'))
+    tier: Mapped[int] = mapped_column(SmallInteger, nullable=False)
     submissions_per_month: Mapped[Optional[int]] = mapped_column(SmallInteger)
     reviews_per_month: Mapped[Optional[int]] = mapped_column(SmallInteger)
     extra_review_price: Mapped[Optional[decimal.Decimal]] = mapped_column(Numeric(12, 2))
     submission_history_limit: Mapped[Optional[int]] = mapped_column(SmallInteger)
     submission_history_months: Mapped[Optional[int]] = mapped_column(SmallInteger)
 
-    subscriptions: Mapped[list['Subscriptions']] = relationship('Subscriptions', back_populates='plan')
+    subscriptions_plan: Mapped[list['Subscriptions']] = relationship('Subscriptions', foreign_keys='[Subscriptions.plan_id]', back_populates='plan')
+    subscriptions_scheduled_plan: Mapped[list['Subscriptions']] = relationship('Subscriptions', foreign_keys='[Subscriptions.scheduled_plan_id]', back_populates='scheduled_plan')
 
 
 class SubscriptionStatuses(Base):
@@ -202,6 +205,7 @@ class AuditLog(Base):
         CheckConstraint("action::text = ANY (ARRAY['insert'::character varying, 'update'::character varying, 'delete'::character varying]::text[])", name='audit_log_action_check'),
         ForeignKeyConstraint(['logged_by'], ['users.id'], name='audit_log_logged_by_fkey'),
         PrimaryKeyConstraint('id', name='audit_log_pkey'),
+        Index('ix_audit_log_logged_at', 'logged_at'),
         Index('ix_audit_log_record', 'table_name', 'record_id', 'logged_at')
     )
 
@@ -264,12 +268,15 @@ class Subscriptions(Base):
     __tablename__ = 'subscriptions'
     __table_args__ = (
         CheckConstraint('end_date > start_date', name='ck_subscriptions_dates'),
+        CheckConstraint('scheduled_plan_id IS NULL OR scheduled_plan_id <> plan_id', name='ck_subscriptions_scheduled_plan'),
         ForeignKeyConstraint(['plan_id'], ['subscription_plans.id'], name='subscriptions_plan_id_fkey'),
+        ForeignKeyConstraint(['scheduled_plan_id'], ['subscription_plans.id'], name='subscriptions_scheduled_plan_id_fkey'),
         ForeignKeyConstraint(['status_id'], ['subscription_statuses.id'], name='subscriptions_status_id_fkey'),
         ForeignKeyConstraint(['user_id'], ['users.id'], name='subscriptions_user_id_fkey'),
         PrimaryKeyConstraint('id', name='subscriptions_pkey'),
         Index('ix_subscriptions_plan', 'plan_id'),
-        Index('ix_subscriptions_user', 'user_id', 'start_date')
+        Index('ix_subscriptions_user', 'user_id', 'start_date'),
+        Index('uq_subscriptions_one_active', 'user_id', postgresql_where='(status_id = 1)', unique=True)
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True, start=1, increment=1, minvalue=1, maxvalue=9223372036854775807, cycle=False, cache=1), primary_key=True, autoincrement=True)
@@ -279,8 +286,10 @@ class Subscriptions(Base):
     start_date: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False)
     end_date: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False)
     cancelled_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
+    scheduled_plan_id: Mapped[Optional[int]] = mapped_column(Integer)
 
-    plan: Mapped['SubscriptionPlans'] = relationship('SubscriptionPlans', back_populates='subscriptions')
+    plan: Mapped['SubscriptionPlans'] = relationship('SubscriptionPlans', foreign_keys=[plan_id], back_populates='subscriptions_plan')
+    scheduled_plan: Mapped[Optional['SubscriptionPlans']] = relationship('SubscriptionPlans', foreign_keys=[scheduled_plan_id], back_populates='subscriptions_scheduled_plan')
     status: Mapped['SubscriptionStatuses'] = relationship('SubscriptionStatuses', back_populates='subscriptions')
     user: Mapped['Users'] = relationship('Users', back_populates='subscriptions')
 

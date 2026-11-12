@@ -28,6 +28,7 @@ LOOKUPS = svc.Lookups(
     plans={1: svc.PlanInfo("Free", "month"), 2: svc.PlanInfo("Standard", "month"), 3: svc.PlanInfo("Premium", "year")},
     essays={500: svc.EssayInfo(submission_id=123, student_id=42, task_number=1)},
     task_types={2: "Academic Task 2"},
+    previous_plans={61: 2, 62: 2, 63: 3},  # renewal terms 61-63 follow a Standard, Standard and Premium term
 )
 
 
@@ -49,7 +50,8 @@ def update(table, before, after, by=None, record_id=1):
 
 USER = {"first_name": "Sam", "last_name": "Student", "role_id": 1, "is_active": True, "timezone": "UTC",
         "updated_at": "2026-11-01", "updated_by": 1}
-SUB = {"user_id": 42, "plan_id": 2, "status_id": 1}
+SUB = {"user_id": 42, "plan_id": 2, "status_id": 1, "start_date": "2026-01-06T15:45:00+00:00",
+       "end_date": "2026-02-06T15:45:00+00:00", "cancelled_at": None, "scheduled_plan_id": None}
 PLAN = {"name": "Premium", "billing_interval": "year", "price": 299.0, "reviews_per_month": 3, "is_active": True,
         "extra_review_price": None}
 TASK = {"task_type_id": 2, "instruction": "Discuss.", "is_active": True, "prompt_embedding": None}
@@ -83,19 +85,38 @@ RESULT = {"response_id": 500, "grader_type": "human", "graded_by": 7, "overall_b
      "Erika Admin subscribed Sam Student to Premium (annual)", 42),
     (entry("subscriptions", "insert", new={**SUB, "plan_id": 1}, by=1), Event.SUBSCRIPTION_STARTED,
      "Erika Admin put Sam Student on the Free plan", 42),
-    (entry("subscriptions", "insert", new=SUB), Event.SUBSCRIPTION_RENEWED,
+    (entry("subscriptions", "insert", new=SUB, record_id=61), Event.SUBSCRIPTION_RENEWED,
      "Sam Student's Standard (monthly) subscription renewed", 42),
-    (update("subscriptions", SUB, {"status_id": 2}, by=42), Event.SUBSCRIPTION_CANCELLED,
-     "Sam Student cancelled their Standard (monthly) subscription", 42),
-    (update("subscriptions", {**SUB, "plan_id": 1}, {"status_id": 2}, by=42), Event.SUBSCRIPTION_CANCELLED,
+    (entry("subscriptions", "insert", new={**SUB, "plan_id": 1}, record_id=62), Event.SUBSCRIPTION_STARTED,
+     "Sam Student moved to the Free plan", 42),
+    (entry("subscriptions", "insert", new=SUB, record_id=63), Event.SUBSCRIPTION_STARTED,
+     "Sam Student moved from Premium (annual) to Standard (monthly)", 42),
+    # cancelling, scheduling and resuming wait for the end of the term
+    (update("subscriptions", SUB, {"cancelled_at": "2026-01-20T00:00:00+00:00"}, by=42), Event.SUBSCRIPTION_CANCELLED,
+     "Sam Student cancelled their Standard (monthly) subscription (ends 6 Feb 2026)", 42),
+    (update("subscriptions", SUB, {"cancelled_at": "2026-01-20T00:00:00+00:00"}, by=1), Event.SUBSCRIPTION_CANCELLED,
+     "Erika Admin cancelled Sam Student's Standard (monthly) subscription (ends 6 Feb 2026)", 42),
+    (update("subscriptions", {**SUB, "cancelled_at": "x"}, {"cancelled_at": None, "scheduled_plan_id": 3}, by=42),
+     Event.SUBSCRIPTION_CHANGE_SCHEDULED,
+     "Sam Student scheduled their move from Standard (monthly) to Premium (annual) on 6 Feb 2026", 42),
+    (update("subscriptions", {**SUB, "scheduled_plan_id": 3}, {"scheduled_plan_id": None}, by=42),
+     Event.SUBSCRIPTION_RESUMED, "Sam Student resumed their Standard (monthly) subscription", 42),
+    (update("subscriptions", {**SUB, "cancelled_at": "x"}, {"cancelled_at": None}, by=1),
+     Event.SUBSCRIPTION_RESUMED, "Erika Admin resumed Sam Student's Standard (monthly) subscription", 42),
+    # terms that end
+    (update("subscriptions", SUB, {"status_id": 2, "cancelled_at": "x"}, by=42), Event.SUBSCRIPTION_ENDED,
+     "Sam Student ended their Standard (monthly) subscription", 42),
+    (update("subscriptions", {**SUB, "plan_id": 1}, {"status_id": 2}, by=42), Event.SUBSCRIPTION_ENDED,
      "Sam Student ended their Free plan", 42),
-    (update("subscriptions", SUB, {"status_id": 2}, by=1), Event.SUBSCRIPTION_CANCELLED,
-     "Erika Admin cancelled Sam Student's Standard (monthly) subscription", 42),
+    (update("subscriptions", SUB, {"status_id": 2}, by=1), Event.SUBSCRIPTION_ENDED,
+     "Erika Admin ended Sam Student's Standard (monthly) subscription", 42),
     (update("subscriptions", SUB, {"status_id": 3}), Event.SUBSCRIPTION_ENDED,
-     "Sam Student's Standard (monthly) subscription period ended", 42),
+     "Sam Student's Standard (monthly) term ended", 42),
+    (update("subscriptions", {**SUB, "cancelled_at": "x"}, {"status_id": 2}), Event.SUBSCRIPTION_ENDED,
+     "Sam Student's Standard (monthly) term ended", 42),
     (update("subscriptions", SUB, {"plan_id": 3}, by=1), Event.SUBSCRIPTION_UPDATED,
      "Erika Admin moved Sam Student's subscription from Standard (monthly) to Premium (annual)", 42),
-    (update("subscriptions", {**SUB, "end_date": "a"}, {"end_date": "b"}, by=1), Event.SUBSCRIPTION_UPDATED,
+    (update("subscriptions", SUB, {"end_date": "2026-03-01T00:00:00+00:00"}, by=1), Event.SUBSCRIPTION_UPDATED,
      "Erika Admin updated Sam Student's Standard (monthly) subscription (end date)", 42),
     (entry("subscriptions", "insert", new={**SUB, "plan_id": 99}, by=42), Event.SUBSCRIPTION_STARTED,
      "Sam Student subscribed to plan #99", 42),
@@ -216,26 +237,36 @@ def test_list_activity_filters(db):
 
 
 def test_load_lookups_batches_names_plans_essays_and_task_types(db):
+    renewal_start = "2026-02-06T15:45:00+00:00"
     rows = [
-        entry("subscriptions", "update", old={**SUB, "plan_id": 1}, new=SUB, by=1),
+        entry("subscriptions", "update", old={**SUB, "plan_id": 1}, new={**SUB, "scheduled_plan_id": 4}, by=1),
+        entry("subscriptions", "insert", new={**SUB, "start_date": renewal_start}, record_id=61),  # renewal
         entry("review_requests", "update", old=REQUEST, new={**REQUEST, "assigned_to": 8}, by=8),
         entry("tasks", "insert", new=TASK, by=1),
     ]
     db.execute.return_value.all.side_effect = [
         [(500, 123, 42, 1)],                                     # essays
+        [(42, datetime.fromisoformat(renewal_start), 3)],        # the term each renewal follows
         [(1, "Erika", "Admin", "e@x"), (42, "Sam", "Student", "s@x"), (7, "Tess", "T", "t@x"), (8, "Tom", "T", "o@x")],
-        [(1, "Free", "month"), (2, "Standard", "month")],       # plans
+        [(1, "Free", "month"), (2, "Standard", "month"), (3, "Premium", "month"), (4, "Standard", "year")],
         [(2, "Academic Task 2")],                                # task types
     ]
 
     lookups = svc._load_lookups(db, rows)
 
     assert lookups.essays == {500: svc.EssayInfo(123, 42, 1)}
+    assert lookups.previous_plans == {61: 3}
     assert set(lookups.users) == {1, 42, 7, 8}
     assert lookups.plans[1] == svc.PlanInfo("Free", "month")
     assert lookups.task_types == {2: "Academic Task 2"}
 
-    users_sql = compiled(db.execute.call_args_list[1].args[0])
+    previous_sql = compiled(db.execute.call_args_list[1].args[0])
+    assert "(subscriptions.user_id, subscriptions.end_date) IN" in previous_sql
+    plans_sql = compiled(db.execute.call_args_list[3].args[0])
+    for plan_id in (1, 2, 3, 4):  # plan, scheduled plan and the renewal's previous plan
+        assert str(plan_id) in plans_sql
+
+    users_sql = compiled(db.execute.call_args_list[2].args[0])
     assert "users.id IN (" in users_sql
     for user_id in (1, 42, 7, 8):
         assert str(user_id) in users_sql

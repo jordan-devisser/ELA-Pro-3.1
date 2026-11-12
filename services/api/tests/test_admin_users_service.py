@@ -278,14 +278,13 @@ def test_list_users_for_admin_returns_all_users():
             "subscription_id": 1,
             "subscription_plan_id": 1,
             "subscription_plan_name": "Free",
-            "subscription_billing_interval": "month",
-            "subscription_interval_count": 1,
             "subscription_status_id": 1,
             "subscription_start_date": (
                 subscription_start_date
             ),
             "subscription_end_date": datetime(2026, 2, 1, tzinfo=timezone.utc),
             "subscription_cancelled_at": None,
+            "subscription_scheduled_plan_id": None,
             "subscription_status_name": "Active",
         },
         {
@@ -486,12 +485,11 @@ def test_list_users_for_admin_ignores_subscription_for_non_student():
             "subscription_id": 99,
             "subscription_plan_id": 2,
             "subscription_plan_name": "Starter",
-            "subscription_billing_interval": "month",
-            "subscription_interval_count": 1,
             "subscription_status_id": 1,
             "subscription_start_date": timestamp,
             "subscription_end_date": datetime(2026, 2, 2, 3, 4, 5, tzinfo=timezone.utc),
-            "subscription_cancelled_at": None,
+            "subscription_cancelled_at": timestamp,
+            "subscription_scheduled_plan_id": None,
             "subscription_status_name": "Active",
         }
     ]
@@ -507,8 +505,9 @@ def test_list_users_for_admin_ignores_subscription_for_non_student():
         plan_id=2,
         plan_name="Starter",
         start_date=timestamp,
-        expires_at=datetime(2026, 2, 2, tzinfo=timezone.utc),
+        expires_at=datetime(2026, 2, 2, 3, 4, 5, tzinfo=timezone.utc),
         end_date=datetime(2026, 2, 2, 3, 4, 5, tzinfo=timezone.utc),
-        cancelled_at=None,
+        cancelled_at=timestamp,
+        cancels_at_period_end=True,
         status_name=SubscriptionStatusEnum.ACTIVE,
     )

@@ -51,6 +51,8 @@ class ActivityEvent(StrEnum):
     SUBSCRIPTION_STARTED = "subscription.started"
     SUBSCRIPTION_RENEWED = "subscription.renewed"
     SUBSCRIPTION_CANCELLED = "subscription.cancelled"
+    SUBSCRIPTION_CHANGE_SCHEDULED = "subscription.change_scheduled"
+    SUBSCRIPTION_RESUMED = "subscription.resumed"
     SUBSCRIPTION_ENDED = "subscription.ended"
     SUBSCRIPTION_UPDATED = "subscription.updated"
     SUBSCRIPTION_DELETED = "subscription.deleted"

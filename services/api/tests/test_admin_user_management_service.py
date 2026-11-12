@@ -67,6 +67,7 @@ def make_subscription(
         start_date=start_date,
         end_date=ENDS,
         cancelled_at=None,
+        scheduled_plan_id=None,
     )
 
 
@@ -98,11 +99,7 @@ def make_subscription_response(
     plan_name="Starter",
     subscription_status=SubscriptionStatusEnum.ACTIVE,
 ):
-    expires_at = (
-        None
-        if plan_name == "Free"
-        else datetime(2026, 11, 18, tzinfo=timezone.utc)
-    )
+    expires_at = None if plan_name == "Free" else ENDS
     return FetchedSubscriptionSummaryResponse(
         id=subscription_id,
         plan_id=plan_id,
@@ -136,12 +133,11 @@ def make_summary_row(
         "subscription_id": 456 if include_subscription else None,
         "subscription_plan_id": 2,
         "subscription_plan_name": "Starter",
-        "subscription_billing_interval": "month",
-        "subscription_interval_count": 1,
         "subscription_status_id": subscription_status_id,
         "subscription_start_date": STARTED,
         "subscription_end_date": ENDS,
         "subscription_cancelled_at": None,
+        "subscription_scheduled_plan_id": None,
     }
 
 
@@ -508,7 +504,14 @@ def test_create_subscription_rejects_existing_active_subscription(
     assert exc_info.value.status_code == status.HTTP_409_CONFLICT
 
 
-def test_create_subscription_writes_active_subscription(monkeypatch):
+@pytest.mark.parametrize(
+    ("billing_interval", "expected_end"),
+    [
+        ("month", datetime(2026, 11, 28, 6, 0, tzinfo=timezone.utc)),
+        ("year", datetime(2027, 10, 28, 6, 0, tzinfo=timezone.utc)),
+    ],
+)
+def test_create_subscription_writes_active_subscription(monkeypatch, billing_interval, expected_end):
     db = MagicMock(spec=Session)
     user = make_user()
     expected = make_subscription_response()
@@ -520,7 +523,7 @@ def test_create_subscription_writes_active_subscription(monkeypatch):
     monkeypatch.setattr(
         service,
         "_configured_plan",
-        lambda db, plan_id: NS(id=plan_id, is_active=True),
+        lambda db, plan_id: NS(id=plan_id, is_active=True, billing_interval=billing_interval, interval_count=1),
     )
     patch_status_configuration(monkeypatch)
     monkeypatch.setattr(
@@ -550,7 +553,7 @@ def test_create_subscription_writes_active_subscription(monkeypatch):
         SubscriptionStatusEnum.ACTIVE.database_id
     )
     assert subscription.start_date == NOW
-    assert subscription.end_date == datetime(2026, 11, 28, 6, 0, tzinfo=timezone.utc)
+    assert subscription.end_date == expected_end
     assert subscription.cancelled_at is None
     db.commit.assert_called_once_with()
 
@@ -567,7 +570,7 @@ def test_create_subscription_rolls_back_integrity_error(monkeypatch):
     monkeypatch.setattr(
         service,
         "_configured_plan",
-        lambda db, plan_id: NS(id=plan_id, is_active=True),
+        lambda db, plan_id: NS(id=plan_id, is_active=True, billing_interval="month", interval_count=1),
     )
     patch_status_configuration(monkeypatch)
     monkeypatch.setattr(
@@ -628,6 +631,28 @@ def test_change_plan_delegates_to_shared_service(monkeypatch):
         db,
         user_id=123,
         new_plan_id=3,
+        now=NOW,
+    )
+
+
+def test_resume_subscription_delegates_to_shared_service(monkeypatch):
+    db = MagicMock(spec=Session)
+    expected = make_subscription_response()
+    shared_service = Mock(return_value=expected)
+    monkeypatch.setattr(service, "resume_subscription_for_user", shared_service)
+
+    result = service.resume_subscription(
+        db=db,
+        user_id=123,
+        subscription_id=456,
+        now=NOW,
+    )
+
+    assert result is expected
+    shared_service.assert_called_once_with(
+        db,
+        user_id=123,
+        subscription_id=456,
         now=NOW,
     )
 

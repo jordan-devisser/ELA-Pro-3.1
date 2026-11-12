@@ -10,7 +10,11 @@ The trigger records who made the change from the app.user_id setting. Once a req
 sets app.user_id for the transaction in progress, and an after_begin hook sets it again for every later transaction in that
 request, so no service has to remember to. The setting only lasts for its transaction, so a pooled connection never carries
 one user's id into another request. Background workers never set it, so their changes are logged with no user (the system).
+A request doing a worker's job first (see as_system) clears it for those changes.
 """
+
+from collections.abc import Iterator
+from contextlib import contextmanager
 
 from sqlalchemy import Connection, create_engine, event, text
 from sqlalchemy.orm import Session, sessionmaker
@@ -42,6 +46,20 @@ def _tag_new_transaction(session: Session, transaction, connection: Connection) 
     user_id = session.info.get(AUDIT_USER_ID)
     if user_id is not None:
         _set_app_user_id(connection, user_id)
+
+@contextmanager
+def as_system(db: Session) -> Iterator[None]:
+    # Changes flushed inside this block are logged as made by the system, not the signed-in user. For work a background
+    # worker would normally do that a request does first (renewing a subscription term that has ended). Flush before
+    # leaving the block: the audit trigger runs when the change reaches the database.
+    connection = db.connection()
+    connection.execute(text("SELECT set_config('app.user_id', '', true)"))
+    try:
+        yield
+    finally:
+        user_id = db.info.get(AUDIT_USER_ID)
+        if user_id is not None:
+            _set_app_user_id(connection, user_id)
 
 def _set_app_user_id(connection: Connection, user_id: int) -> None:
     connection.execute(text("SELECT set_config('app.user_id', :user_id, true)"), {"user_id": str(user_id)})
