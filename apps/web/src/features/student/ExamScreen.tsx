@@ -42,6 +42,16 @@ function ExamPage({ userID, preview = false, onReturnToDashboard }: ExamPageProp
 
   const task1Words = useMemo(() => wordCount(responses.task1), [responses.task1])
   const task2Words = useMemo(() => wordCount(responses.task2), [responses.task2])
+  const underMinimumTasks = exam
+    ? [
+        task1Words < exam.task_1.min_words
+          ? `Task 1 (${task1Words}/${exam.task_1.min_words} words)`
+          : null,
+        task2Words < exam.task_2.min_words
+          ? `Task 2 (${task2Words}/${exam.task_2.min_words} words)`
+          : null,
+      ].filter((task): task is string => task !== null)
+    : []
   const activeTaskData = exam
     ? activeTask === 'task1' ? exam.task_1 : exam.task_2
     : null
@@ -235,6 +245,15 @@ function ExamPage({ userID, preview = false, onReturnToDashboard }: ExamPageProp
             aria-labelledby="submit-confirm-title"
           >
             <h2 id="submit-confirm-title">Submit Essays?</h2>
+            {underMinimumTasks.length > 0 && (
+              <div className="submit-word-count-warning" role="alert">
+                <strong>Below the minimum word count</strong>
+                <p>
+                  {underMinimumTasks.join(' and ')}. Are you sure you would like to submit?
+                  Submissions below the minimum word count will be marked down.
+                </p>
+              </div>
+            )}
             <p>You will not be able to edit your responses after submission.</p>
             <div className="submit-confirm-actions">
               <button
