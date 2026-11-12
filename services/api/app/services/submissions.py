@@ -11,7 +11,7 @@ begin_submission_for_student() is the function that attempts to initialise a new
 while the first one is being created. This lock is removed automatically when the transaction is over.
 
 2) Look for any existing submissions with status 'open' for this student. If any such open submissions are found, we reject the attempt with a 
-SubmissionAlreadyInProgressError.
+SubmissionAlreadyInProgressError. Then check the student's plan still has exams left this month (QuotaExceededError if not, see services/subscription_usage.py).
 
 3) Get the correct task_id for Tasks 1 and 2 according to the exam type. Currently, Academic Tasks 1 and 2 are '1' and '2' respectively in our tables, and General
 Tasks 1 and 2 are '3' and '4'. Use these IDs to fetch two random Tasks within our specifications. If a suitable Task can't be found, we raise a 
@@ -45,6 +45,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.models.tables import GradingJobs, SubmissionDrafts, SubmissionResponses, Submissions, Tasks
 from app.schemas.submission import ExamType, SubmissionFinalizationReason, SubmissionStatusEnum
+from app.services.subscription_usage import check_exam_allowance
 
 TASK_TYPE_IDS_BY_EXAM_TYPE = {
     ExamType.academic: (1, 2),
@@ -163,6 +164,9 @@ def begin_submission_for_student(
     )
     if open_submission_id is not None:
         raise SubmissionAlreadyInProgressError()
+
+    # Raises QuotaExceededError when the plan's exams for this month are used up
+    check_exam_allowance(db, student_id=student_id)
 
     task_type_1_id, task_type_2_id = TASK_TYPE_IDS_BY_EXAM_TYPE[exam_type]
 
