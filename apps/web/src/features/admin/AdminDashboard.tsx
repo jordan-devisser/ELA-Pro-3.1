@@ -164,6 +164,7 @@ const ADMIN_USERS_PATH = '/api/v1/admin/users'
 const SUBSCRIPTION_PLANS_PATH = '/api/v1/admin/subscription-plans'
 const ADMIN_ACTIVITY_PATH = '/api/v1/admin/activity'
 const ADMIN_METRICS_PATH = '/api/v1/admin/metrics'
+const HEALTH_READY_PATH = '/api/v1/health/ready'
 const ACTIVITY_PAGE_SIZES = [10, 25, 50, 100, 200] as const
 const USER_PAGE_SIZES = [10, 25, 50, 100] as const
 const ACTIVITY_TABLES: { value: ActivityTable; label: string }[] = [
@@ -448,6 +449,7 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
   const [dashboardMetrics, setDashboardMetrics] = useState<AdminDashboardMetrics | null>(null)
   const [isLoadingMetrics, setIsLoadingMetrics] = useState(true)
   const [metricsLoadError, setMetricsLoadError] = useState<string | null>(null)
+  const [platformHealth, setPlatformHealth] = useState<'checking' | 'healthy' | 'unavailable'>('checking')
   const [isNewSignupsOpen, setIsNewSignupsOpen] = useState(false)
   const [filterRole, setFilterRole] = useState<'All' | UserRole>('All')
   const [users, setUsers] = useState<AdminUser[] | null>(null)
@@ -729,6 +731,40 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
       setIsDownloadingActivityReport(false)
     }
   }
+
+  useEffect(() => {
+    let isCurrent = true
+    let nextCheck: ReturnType<typeof setTimeout> | undefined
+
+    async function checkPlatformHealth() {
+      try {
+        const response = await fetch(`${API_BASE_URL}${HEALTH_READY_PATH}`, {
+          headers: { Accept: 'application/json' },
+        })
+        if (!response.ok) throw new Error(`Health check failed (${response.status}).`)
+
+        const payload: unknown = await response.json()
+        if (
+          !isRecord(payload) ||
+          payload.status !== 'ready' ||
+          payload.database !== 'ok'
+        ) {
+          throw new Error('The health API returned an unexpected response.')
+        }
+        if (isCurrent) setPlatformHealth('healthy')
+      } catch {
+        if (isCurrent) setPlatformHealth('unavailable')
+      } finally {
+        if (isCurrent) nextCheck = setTimeout(() => void checkPlatformHealth(), 30_000)
+      }
+    }
+
+    void checkPlatformHealth()
+    return () => {
+      isCurrent = false
+      if (nextCheck !== undefined) clearTimeout(nextCheck)
+    }
+  }, [])
 
   useEffect(() => {
     let isCurrent = true
@@ -1132,7 +1168,17 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
         <div className="admin-hero-orb" />
         <p className="admin-hero-date">{currentDate}</p>
         <h1>Welcome back, {firstName}</h1>
-        <p className="admin-hero-copy">Platform health is normal.</p>
+        <p
+          aria-live="polite"
+          className="admin-hero-copy"
+          role={platformHealth === 'unavailable' ? 'alert' : 'status'}
+        >
+          {platformHealth === 'checking'
+            ? 'Checking platform health...'
+            : platformHealth === 'healthy'
+              ? 'Platform health is normal.'
+              : 'Platform health check failed. The API or database may be unavailable.'}
+        </p>
         <div className="admin-hero-summary">
           {[
             [dashboardMetrics?.overview.total_students.toLocaleString() ?? '—', 'Total Students'],
