@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { InteractionRequiredAuthError } from '@azure/msal-browser'
 import { useMsal } from '@azure/msal-react'
 
@@ -124,10 +124,46 @@ interface ActivityItem {
   changed_fields: string[]
 }
 
+interface AdminDashboardMetrics {
+  generated_at: string
+  currency: 'AUD'
+  period: {
+    months: number
+    window_days: number
+    window_start: string
+    window_end: string
+  }
+  overview: {
+    total_students: number
+    total_teachers: number
+    active_subscriptions: number
+    mrr_aud: number | string
+    new_signups: number
+    churn_rate_percent: number | null
+    churn_change_percentage_points: number | null
+  }
+  series: {
+    month: string
+    exam_active_students: number
+    mrr_aud: number | string
+    disputed_responses: number
+  }[]
+  key_metrics: {
+    average_exam_completion_seconds: number | null
+    submissions_per_active_student_per_week: number | null
+    average_band_score: number | null
+    dispute_rate_percent: number | null
+    resolution_rate_percent: number | null
+    nps_score: number | null
+  }
+  unavailable_metrics: string[]
+}
+
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000'
 const ADMIN_USERS_PATH = '/api/v1/admin/users'
 const SUBSCRIPTION_PLANS_PATH = '/api/v1/admin/subscription-plans'
 const ADMIN_ACTIVITY_PATH = '/api/v1/admin/activity'
+const ADMIN_METRICS_PATH = '/api/v1/admin/metrics'
 const ACTIVITY_PAGE_SIZES = [10, 25, 50, 100, 200] as const
 const ACTIVITY_TABLES: { value: ActivityTable; label: string }[] = [
   { value: 'users', label: 'Users' },
@@ -180,33 +216,6 @@ const tabs: { id: AdminTab; label: string }[] = [
   { id: 'subscriptions', label: 'Subscriptions' },
   { id: 'metrics', label: 'Site Metrics' },
   { id: 'audit', label: 'Audit Log' },
-]
-
-const activeUserData = [
-  { value: 820, label: 'Feb' },
-  { value: 910, label: 'Mar' },
-  { value: 980, label: 'Apr' },
-  { value: 1050, label: 'May' },
-  { value: 1180, label: 'Jun' },
-  { value: 1310, label: 'Jul' },
-]
-
-const revenueData = [
-  { value: 9200, label: 'Feb' },
-  { value: 10800, label: 'Mar' },
-  { value: 12100, label: 'Apr' },
-  { value: 14300, label: 'May' },
-  { value: 16700, label: 'Jun' },
-  { value: 18400, label: 'Jul' },
-]
-
-const disputeData = [
-  { value: 3, label: 'Feb' },
-  { value: 5, label: 'Mar' },
-  { value: 4, label: 'Apr' },
-  { value: 7, label: 'May' },
-  { value: 6, label: 'Jun' },
-  { value: 9, label: 'Jul' },
 ]
 
 function buildActivityQuery(filters: {
@@ -283,6 +292,97 @@ function formatActivityDate(value: string): string {
   }).format(date)
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+}
+
+function isNullableFiniteNumber(value: unknown): value is number | null {
+  return value === null || (typeof value === 'number' && Number.isFinite(value))
+}
+
+function isNonNegativeInteger(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0
+}
+
+function isMetricsResponse(value: unknown): value is AdminDashboardMetrics {
+  if (!isRecord(value) || !isRecord(value.period) ||
+      !isRecord(value.overview) || !isRecord(value.key_metrics) ||
+      !Array.isArray(value.series) || !Array.isArray(value.unavailable_metrics)) {
+    return false
+  }
+
+  const { period, overview, key_metrics: keyMetrics } = value
+  const validMoney = (amount: unknown) =>
+    (typeof amount === 'number' || typeof amount === 'string') &&
+    Number.isFinite(Number(amount)) &&
+    Number(amount) >= 0
+
+  return value.currency === 'AUD' &&
+    typeof value.generated_at === 'string' &&
+    Number.isInteger(period.months) &&
+    Number.isInteger(period.window_days) &&
+    typeof period.window_start === 'string' &&
+    typeof period.window_end === 'string' &&
+    isNonNegativeInteger(overview.total_students) &&
+    isNonNegativeInteger(overview.total_teachers) &&
+    isNonNegativeInteger(overview.active_subscriptions) &&
+    validMoney(overview.mrr_aud) &&
+    isNonNegativeInteger(overview.new_signups) &&
+    isNullableFiniteNumber(overview.churn_rate_percent) &&
+    isNullableFiniteNumber(overview.churn_change_percentage_points) &&
+    isNullableFiniteNumber(keyMetrics.average_exam_completion_seconds) &&
+    isNullableFiniteNumber(keyMetrics.submissions_per_active_student_per_week) &&
+    isNullableFiniteNumber(keyMetrics.average_band_score) &&
+    isNullableFiniteNumber(keyMetrics.dispute_rate_percent) &&
+    isNullableFiniteNumber(keyMetrics.resolution_rate_percent) &&
+    isNullableFiniteNumber(keyMetrics.nps_score) &&
+    value.series.every(point =>
+      isRecord(point) &&
+      typeof point.month === 'string' &&
+      isNonNegativeInteger(point.exam_active_students) &&
+      validMoney(point.mrr_aud) &&
+      isNonNegativeInteger(point.disputed_responses),
+    ) &&
+    value.unavailable_metrics.every(metric => typeof metric === 'string')
+}
+
+function formatAud(value: number | string | null | undefined): string {
+  if (value === null || value === undefined || !Number.isFinite(Number(value))) return 'N/A'
+  return new Intl.NumberFormat(undefined, {
+    style: 'currency',
+    currency: 'AUD',
+    maximumFractionDigits: 2,
+  }).format(Number(value))
+}
+
+function formatMetric(value: number | null | undefined, options?: Intl.NumberFormatOptions): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) return 'N/A'
+  return new Intl.NumberFormat(undefined, options).format(value)
+}
+
+function formatPercent(value: number | null | undefined): string {
+  return value === null || value === undefined
+    ? 'N/A'
+    : `${formatMetric(value, { maximumFractionDigits: 1 })}%`
+}
+
+function formatDuration(seconds: number | null): string {
+  if (seconds === null || !Number.isFinite(seconds)) return 'N/A'
+  const hours = Math.floor(seconds / 3600)
+  const minutes = Math.floor((seconds % 3600) / 60)
+  const remainderSeconds = Math.floor(seconds % 60)
+  if (hours > 0) return `${hours}h ${minutes}m`
+  if (minutes > 0) return `${minutes}m ${remainderSeconds}s`
+  return `${remainderSeconds}s`
+}
+
+function formatMetricMonth(month: string): string {
+  const match = /^(\d{4})-(\d{2})/.exec(month)
+  if (!match) return month
+  const date = new Date(Number(match[1]), Number(match[2]) - 1, 1)
+  return new Intl.DateTimeFormat(undefined, { month: 'short' }).format(date)
+}
+
 function SectionTitle({ children }: { children: string }) {
   return <h2 className="admin-section-title">{children}</h2>
 }
@@ -296,7 +396,11 @@ function Chart({ data, color, formatValue }: {
   color: string
   formatValue: (value: number) => string
 }) {
-  const maximum = Math.max(...data.map(item => item.value))
+  const maximum = Math.max(1, ...data.map(item => item.value))
+
+  if (data.length === 0) {
+    return <p className="admin-chart-footnote">No monthly data available.</p>
+  }
 
   return (
     <div className="admin-chart" role="img" aria-label="Monthly values shown as a bar chart">
@@ -340,11 +444,11 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
   const [isLoadingActivity, setIsLoadingActivity] = useState(false)
   const [isDownloadingActivityReport, setIsDownloadingActivityReport] = useState(false)
   const [hasMoreActivity, setHasMoreActivity] = useState(false)
+  const [dashboardMetrics, setDashboardMetrics] = useState<AdminDashboardMetrics | null>(null)
+  const [isLoadingMetrics, setIsLoadingMetrics] = useState(true)
+  const [metricsLoadError, setMetricsLoadError] = useState<string | null>(null)
   const [filterRole, setFilterRole] = useState<'All' | UserRole>('All')
   const [users, setUsers] = useState<AdminUser[] | null>(null)
-  const [studentCount, setStudentCount] = useState<number | null>(null)
-  const [teacherCount, setTeacherCount] = useState<number | null>(null)
-  const [activeSubscriptionCount, setActiveSubscriptionCount] = useState<number | null>(null)
   const [userLoadError, setUserLoadError] = useState<string | null>(null)
   const [subscriptionLoadError, setSubscriptionLoadError] = useState<string | null>(null)
   const [editingUserId, setEditingUserId] = useState<string | null>(null)
@@ -400,6 +504,13 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
     day: 'numeric',
     year: 'numeric',
   }).format(new Date())
+  const metricSeries = dashboardMetrics?.series.map(point => ({
+    month: formatMetricMonth(point.month),
+    students: point.exam_active_students,
+    mrr: Number(point.mrr_aud),
+    disputes: point.disputed_responses,
+  })) ?? []
+  const churnChange = dashboardMetrics?.overview.churn_change_percentage_points
   const editingSubscription = subscriptions?.find(
     subscription => subscription.id === editingSubscriptionId,
   )
@@ -454,11 +565,16 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
   const planDistribution = subscriptionPlanNames.map((name, index) => ({
     label: name,
     count: (subscriptions ?? []).filter(subscription => subscription.plan === name).length,
-    color: ['#7c3aed', '#a78bfa', '#ddd6fe', '#059669', '#2563eb'][index % 5],
+    color: ({
+      premium: '#5b21b6',
+      standard: '#8b5cf6',
+      free: '#c4b5fd',
+    } as Record<string, string>)[name.toLocaleLowerCase()] ??
+      ['#059669', '#2563eb'][index % 2],
   }))
   const selectedDraftPlan = subscriptionPlans.find(plan => String(plan.id) === draftPlanId)
 
-  const acquireAdminAccessToken = async () => {
+  const acquireAdminAccessToken = useCallback(async () => {
     const account = instance.getActiveAccount() ?? accounts[0]
     if (!account) throw new Error('Your signed-in account could not be found. Please sign in again.')
 
@@ -473,7 +589,7 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
         cause: tokenError,
       })
     }
-  }
+  }, [accounts, instance])
 
   const resetDisplayedActivity = () => {
     setActivityItems(null)
@@ -574,6 +690,42 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
   useEffect(() => {
     let isCurrent = true
 
+    async function loadDashboardMetrics() {
+      setIsLoadingMetrics(true)
+      setMetricsLoadError(null)
+      try {
+        const accessToken = await acquireAdminAccessToken()
+        const response = await fetch(`${API_BASE_URL}${ADMIN_METRICS_PATH}?months=6&window_days=30`, {
+          headers: {
+            Accept: 'application/json',
+            Authorization: `Bearer ${accessToken}`,
+          },
+        })
+        if (!response.ok) throw new Error(await getApiError(response))
+
+        const payload: unknown = await response.json()
+        if (!isMetricsResponse(payload)) {
+          throw new Error('The metrics API returned an unexpected response.')
+        }
+        if (isCurrent) setDashboardMetrics(payload)
+      } catch (error) {
+        if (isCurrent) {
+          setMetricsLoadError(error instanceof Error ? error.message : 'Unable to load dashboard metrics.')
+        }
+      } finally {
+        if (isCurrent) setIsLoadingMetrics(false)
+      }
+    }
+
+    void loadDashboardMetrics()
+    return () => {
+      isCurrent = false
+    }
+  }, [acquireAdminAccessToken])
+
+  useEffect(() => {
+    let isCurrent = true
+
     async function loadStudentCount() {
       const account = instance.getActiveAccount() ?? accounts[0]
       if (!account) {
@@ -670,11 +822,6 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
         })
 
         if (isCurrent) {
-          setStudentCount(adminUsers.filter(user => user.role === 'student').length)
-          setTeacherCount(adminUsers.filter(user => user.role === 'teacher').length)
-          setActiveSubscriptionCount(
-            adminUsers.filter(user => user.subscription?.status_name === 'Active').length,
-          )
           setUsers(adminUsers.map(user => ({
             id: `USR-${String(user.id).padStart(3, '0')}`,
             userId: user.id,
@@ -944,7 +1091,11 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
         <h1>Welcome back, {firstName}</h1>
         <p className="admin-hero-copy">Platform health is normal.</p>
         <div className="admin-hero-summary">
-          {[[studentCount?.toLocaleString() ?? '—', 'Total Students'], [teacherCount?.toLocaleString() ?? '—', 'Teachers'], ['$18.4K', 'MRR']].map(([value, label]) => (
+          {[
+            [dashboardMetrics?.overview.total_students.toLocaleString() ?? '—', 'Total Students'],
+            [dashboardMetrics?.overview.total_teachers.toLocaleString() ?? '—', 'Teachers'],
+            [formatAud(dashboardMetrics?.overview.mrr_aud), 'MRR'],
+          ].map(([value, label]) => (
             <div key={label}>
               <p className="admin-hero-value">{value}</p>
               <p className="admin-hero-label">{label}</p>
@@ -958,20 +1109,28 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
         <article className="admin-stat-card">
           <span className="admin-stat-icon" aria-hidden="true">💳</span>
           <p className="admin-stat-label">Active Subscriptions</p>
-          <p className="admin-stat-value">{activeSubscriptionCount?.toLocaleString() ?? '—'}</p>
+          <p className="admin-stat-value">{dashboardMetrics?.overview.active_subscriptions.toLocaleString() ?? '—'}</p>
           <p className="admin-stat-note">Currently active</p>
         </article>
         <article className="admin-stat-card">
           <span className="admin-stat-icon admin-stat-icon--green" aria-hidden="true">📉</span>
           <p className="admin-stat-label">Churn Rate</p>
-          <p className="admin-stat-value">2.1%</p>
-          <p className="admin-stat-note">↓ 0.4% vs last month</p>
+          <p className="admin-stat-value">
+            {dashboardMetrics ? formatPercent(dashboardMetrics.overview.churn_rate_percent) : '—'}
+          </p>
+          <p className="admin-stat-note">
+            {churnChange === null || churnChange === undefined
+              ? 'Change unavailable'
+              : `${churnChange > 0 ? '+' : ''}${formatMetric(churnChange, { maximumFractionDigits: 1 })} pp vs previous period`}
+          </p>
         </article>
         <article className="admin-stat-card">
           <span className="admin-stat-icon" aria-hidden="true">🎒</span>
           <p className="admin-stat-label">New Sign-ups</p>
-          <p className="admin-stat-value">83</p>
-          <p className="admin-stat-note">Last 30 days</p>
+          <p className="admin-stat-value">{dashboardMetrics?.overview.new_signups.toLocaleString() ?? '—'}</p>
+          <p className="admin-stat-note">
+            {dashboardMetrics ? `Last ${dashboardMetrics.period.window_days} days` : 'Loading period...'}
+          </p>
         </article>
       </section>
 
@@ -1464,29 +1623,52 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
 
       {activeTab === 'metrics' && (
         <div className="admin-metrics-grid" role="tabpanel" aria-labelledby="admin-tab-metrics">
+          {metricsLoadError && (
+            <p className="admin-chart-footnote" role="alert">
+              Dashboard metrics could not be loaded: {metricsLoadError}
+            </p>
+          )}
+          {isLoadingMetrics && (
+            <p className="admin-chart-footnote" role="status">Loading dashboard metrics...</p>
+          )}
           <section className="admin-panel">
-            <SectionTitle>Monthly Active Users</SectionTitle>
-            <Chart data={activeUserData} color="#7c3aedaa" formatValue={value => String(value)} />
+            <SectionTitle>Exam-Active Students (Monthly)</SectionTitle>
+            <Chart
+              data={metricSeries.map(({ month, students }) => ({ label: month, value: students }))}
+              color="#7c3aedaa"
+              formatValue={value => value.toLocaleString()}
+            />
           </section>
           <section className="admin-panel">
-            <SectionTitle>Revenue (MRR)</SectionTitle>
-            <Chart data={revenueData} color="#059669aa" formatValue={value => `$${Math.round(value / 1000)}K`} />
+            <SectionTitle>MRR (AUD)</SectionTitle>
+            <Chart
+              data={metricSeries.map(({ month, mrr }) => ({ label: month, value: mrr }))}
+              color="#059669aa"
+              formatValue={value => formatAud(value)}
+            />
           </section>
           <section className="admin-panel">
             <SectionTitle>Disputed Responses (Monthly)</SectionTitle>
-            <Chart data={disputeData} color="#dc2626aa" formatValue={value => String(value)} />
-            <p className="admin-chart-footnote">Total disputes this month: 9 · Resolution rate: 89%</p>
+            <Chart
+              data={metricSeries.map(({ month, disputes }) => ({ label: month, value: disputes }))}
+              color="#dc2626aa"
+              formatValue={value => value.toLocaleString()}
+            />
+            <p className="admin-chart-footnote">
+              Resolution rate: {formatPercent(dashboardMetrics?.key_metrics.resolution_rate_percent)}
+            </p>
           </section>
           <section className="admin-panel">
             <SectionTitle>Key Metrics</SectionTitle>
             <div className="admin-key-metrics">
               {[
-                ['Avg Session', '18m 24s', 'purple'],
-                ['Submissions/User', '3.2/wk', 'purple'],
-                ['Churn Rate', '2.1%', 'green'],
-                ['NPS Score', '74', 'green'],
-                ['Avg Band Score', '6.6', 'blue'],
-                ['Dispute Rate', '0.7%', 'red'],
+                ['Avg Exam Completion', formatDuration(dashboardMetrics?.key_metrics.average_exam_completion_seconds ?? null), 'purple'],
+                ['Submissions/User', dashboardMetrics?.key_metrics.submissions_per_active_student_per_week == null
+                  ? 'N/A'
+                  : `${formatMetric(dashboardMetrics.key_metrics.submissions_per_active_student_per_week, { maximumFractionDigits: 1 })}/wk`, 'purple'],
+                ['NPS', formatMetric(dashboardMetrics?.key_metrics.nps_score), 'green'],
+                ['Avg Band Score', formatMetric(dashboardMetrics?.key_metrics.average_band_score, { maximumFractionDigits: 1 }), 'blue'],
+                ['Dispute Rate', formatPercent(dashboardMetrics?.key_metrics.dispute_rate_percent), 'red'],
               ].map(([label, value, tone]) => (
                 <div className="admin-key-metric" key={label}>
                   <p className={`admin-key-metric-value admin-key-metric-value--${tone}`}>{value}</p>
