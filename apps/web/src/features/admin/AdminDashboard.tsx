@@ -18,6 +18,14 @@ type SubscriptionStatus = 'Active' | 'Cancelled' | 'Expired'
 type SubscriptionPlanFilter = string
 type SubscriptionCycleFilter = string
 type UserSortKey = 'id' | 'name' | 'role' | 'email' | 'plan' | 'status' | 'joined'
+type SubscriptionSortKey =
+  | 'id'
+  | 'name'
+  | 'plan'
+  | 'status'
+  | 'expiryDate'
+  | 'cycle'
+  | 'amount'
 type SortDirection = 'asc' | 'desc'
 
 interface AdminUser {
@@ -81,8 +89,10 @@ interface AdminSubscription {
   plan: SubscriptionPlan
   status: SubscriptionStatus
   expiryDate: string
+  expiryAt: string
   cycle: string
   amount: string
+  amountValue: number | null
 }
 
 type ActivityTable =
@@ -310,6 +320,10 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
     key: 'id',
     direction: 'asc',
   })
+  const [subscriptionSort, setSubscriptionSort] = useState<{
+    key: SubscriptionSortKey
+    direction: SortDirection
+  }>({ key: 'id', direction: 'asc' })
   const [activityTable, setActivityTable] = useState('')
   const [activityActorId, setActivityActorId] = useState('')
   const [activitySinceDate, setActivitySinceDate] = useState('')
@@ -395,6 +409,41 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
       subscription.id.toLocaleLowerCase().includes(normalizedStudentSearch) ||
       subscription.name.toLocaleLowerCase().includes(normalizedStudentSearch)),
   )
+  const sortedSubscriptions = [...filteredSubscriptions].sort((left, right) => {
+    let comparison: number
+    switch (subscriptionSort.key) {
+      case 'id':
+        comparison = left.userId - right.userId
+        break
+      case 'expiryDate':
+        comparison = new Date(left.expiryAt).getTime() - new Date(right.expiryAt).getTime()
+        break
+      case 'amount':
+        comparison = left.amountValue === null
+          ? right.amountValue === null ? 0 : -1
+          : right.amountValue === null ? 1 : left.amountValue - right.amountValue
+        break
+      default:
+        comparison = left[subscriptionSort.key].localeCompare(
+          right[subscriptionSort.key],
+          undefined,
+          { sensitivity: 'base' },
+        )
+    }
+
+    const directedComparison = subscriptionSort.direction === 'asc' ? comparison : -comparison
+    if (directedComparison !== 0) return directedComparison
+    if (['plan', 'status', 'cycle', 'amount'].includes(subscriptionSort.key)) {
+      return left.userId - right.userId
+    }
+    return 0
+  })
+  const toggleSubscriptionSort = (key: SubscriptionSortKey) => {
+    setSubscriptionSort(current => ({
+      key,
+      direction: current.key === key && current.direction === 'asc' ? 'desc' : 'asc',
+    }))
+  }
   const subscriptionPlanNames = Array.from(new Set([
     ...subscriptionPlans.map(plan => plan.name),
     ...(subscriptions ?? []).map(subscription => subscription.plan),
@@ -611,8 +660,10 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
             plan: user.subscription.plan_name,
             status: user.subscription.status_name,
             expiryDate: formatApiDate(user.subscription.end_date),
+            expiryAt: user.subscription.end_date,
             cycle: plan ? formatPlanCycle(plan.billing_interval, plan.interval_count) : '—',
             amount: plan ? formatPlanPrice(plan) : '—',
+            amountValue: plan ? Number(plan.price) : null,
           }]
         })
 
@@ -746,8 +797,10 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
             plan: updated.plan_name,
             status: updated.status_name,
             expiryDate: formatApiDate(updated.end_date),
+            expiryAt: updated.end_date,
             cycle: formatPlanCycle(plan.billing_interval, plan.interval_count),
             amount: formatPlanPrice(plan),
+            amountValue: Number(plan.price),
           }
           : subscription,
       ))
@@ -1248,9 +1301,39 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
               <table className="admin-table">
                 <thead>
                   <tr>
-                    {['ID', 'Name', 'Plan', 'Status', 'Expiry Date', 'Subscription Cycle', 'Amount', 'Actions'].map(heading => (
-                      <th key={heading} scope="col">{heading}</th>
+                    {([
+                      ['id', 'ID'],
+                      ['name', 'Name'],
+                      ['plan', 'Plan'],
+                      ['status', 'Status'],
+                      ['expiryDate', 'Expiry Date'],
+                      ['cycle', 'Subscription Cycle'],
+                      ['amount', 'Amount'],
+                    ] as const).map(([key, heading]) => (
+                      <th
+                        aria-sort={subscriptionSort.key === key
+                          ? subscriptionSort.direction === 'asc' ? 'ascending' : 'descending'
+                          : 'none'}
+                        className={subscriptionSort.key === key ? 'admin-table-sort-active' : undefined}
+                        key={key}
+                        scope="col"
+                      >
+                        <button
+                          aria-label={`Sort by ${heading}${subscriptionSort.key === key ? `, currently ${subscriptionSort.direction === 'asc' ? 'ascending' : 'descending'}` : ''}`}
+                          className="admin-sort-button"
+                          onClick={() => toggleSubscriptionSort(key)}
+                          type="button"
+                        >
+                          {heading}
+                          <span aria-hidden="true">
+                            {subscriptionSort.key === key
+                              ? subscriptionSort.direction === 'asc' ? ' ▲' : ' ▼'
+                              : ' ↕'}
+                          </span>
+                        </button>
+                      </th>
                     ))}
+                    <th scope="col">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1258,7 +1341,7 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
                     <tr><td colSpan={8}>{subscriptionLoadError ? 'Subscriptions could not be loaded.' : 'Loading subscriptions...'}</td></tr>
                   ) : filteredSubscriptions.length === 0 ? (
                     <tr><td colSpan={8}>No subscriptions match your search and filters.</td></tr>
-                  ) : filteredSubscriptions.map(subscription => (
+                  ) : sortedSubscriptions.map(subscription => (
                     <tr key={subscription.id}>
                       <td className="admin-mono">{subscription.id}</td>
                       <td className="admin-strong admin-nowrap">{subscription.name}</td>
