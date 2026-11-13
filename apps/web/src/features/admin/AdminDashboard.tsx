@@ -128,8 +128,8 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000
 const ADMIN_USERS_PATH = '/api/v1/admin/users'
 const SUBSCRIPTION_PLANS_PATH = '/api/v1/admin/subscription-plans'
 const ADMIN_ACTIVITY_PATH = '/api/v1/admin/activity'
-const ACTIVITY_PAGE_SIZE = 50
-const ACTIVITY_TABLES: { value: Exclude<ActivityTable, 'extra_review_purchases'>; label: string }[] = [
+const ACTIVITY_PAGE_SIZES = [10, 25, 50, 100, 200] as const
+const ACTIVITY_TABLES: { value: ActivityTable; label: string }[] = [
   { value: 'users', label: 'Users' },
   { value: 'subscriptions', label: 'Subscriptions' },
   { value: 'subscription_plans', label: 'Subscription plans' },
@@ -137,6 +137,7 @@ const ACTIVITY_TABLES: { value: Exclude<ActivityTable, 'extra_review_purchases'>
   { value: 'submissions', label: 'Submissions' },
   { value: 'review_requests', label: 'Review requests' },
   { value: 'results_overall', label: 'Results' },
+  { value: 'extra_review_purchases', label: 'Extra review purchases' },
 ]
 
 async function getApiError(response: Response): Promise<string> {
@@ -330,6 +331,7 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
   const [activitySinceTime, setActivitySinceTime] = useState('')
   const [activityUntilDate, setActivityUntilDate] = useState('')
   const [activityUntilTime, setActivityUntilTime] = useState('')
+  const [activityPageSize, setActivityPageSize] = useState<(typeof ACTIVITY_PAGE_SIZES)[number]>(50)
   const [includeSystemActivity, setIncludeSystemActivity] = useState(false)
   const [activityItems, setActivityItems] = useState<ActivityItem[] | null>(null)
   const [activityQuery, setActivityQuery] = useState<string | null>(null)
@@ -499,7 +501,7 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
         })
       if (!append) setActivityQuery(filters.toString())
       const params = new URLSearchParams(filters)
-      params.set('limit', String(ACTIVITY_PAGE_SIZE))
+      params.set('limit', String(activityPageSize))
       params.set('offset', String(offset))
 
       const accessToken = await acquireAdminAccessToken()
@@ -516,7 +518,7 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
         throw new Error('The activity API returned an unexpected response.')
       }
       setActivityItems(current => append ? [...(current ?? []), ...items] : items)
-      setHasMoreActivity(items.length === ACTIVITY_PAGE_SIZE)
+      setHasMoreActivity(items.length === activityPageSize)
     } catch (error) {
       setActivityLoadError(error instanceof Error ? error.message : 'Unable to load activity.')
       if (!append) setActivityItems(null)
@@ -1632,6 +1634,30 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
                     value={activityUntilTime}
                   />
                 </div>
+              </div>
+            </div>
+            <div className="admin-audit-row">
+              <div className="admin-audit-inline-field">
+                <label className="admin-filter-label" htmlFor="admin-activity-page-size">Maximum Events Display</label>
+                <select
+                  className="admin-filter"
+                  disabled={isLoadingActivity || isDownloadingActivityReport}
+                  id="admin-activity-page-size"
+                  onChange={event => {
+                    const pageSize = ACTIVITY_PAGE_SIZES.find(
+                      size => size === Number(event.target.value),
+                    )
+                    if (pageSize !== undefined) {
+                      setActivityPageSize(pageSize)
+                      resetDisplayedActivity()
+                    }
+                  }}
+                  value={activityPageSize}
+                >
+                  {ACTIVITY_PAGE_SIZES.map(size => (
+                    <option key={size} value={size}>{size}</option>
+                  ))}
+                </select>
               </div>
             </div>
           </div>
