@@ -20,6 +20,7 @@ type SubscriptionCycleFilter = string
 
 interface AdminUser {
   id: string
+  userId: number
   name: string
   role: UserRole
   email: string
@@ -81,18 +82,49 @@ interface AdminSubscription {
   amount: string
 }
 
-interface AuditEntry {
-  id: string
+type ActivityTable =
+  | 'users'
+  | 'subscriptions'
+  | 'subscription_plans'
+  | 'tasks'
+  | 'submissions'
+  | 'review_requests'
+  | 'results_overall'
+  | 'extra_review_purchases'
+
+interface ActivityUser {
+  user_id: number
+  first_name: string
+  last_name: string
+}
+
+interface ActivityItem {
+  id: number
+  logged_at: string
   event: string
-  actor: string
-  target: string
-  time: string
-  type: 'user' | 'billing' | 'data' | 'auth'
+  message: string
+  actor: ActivityUser | null
+  subject: ActivityUser | null
+  table: ActivityTable
+  action: 'insert' | 'update' | 'delete'
+  record_id: number
+  changed_fields: string[]
 }
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000'
 const ADMIN_USERS_PATH = '/api/v1/admin/users'
 const SUBSCRIPTION_PLANS_PATH = '/api/v1/admin/subscription-plans'
+const ADMIN_ACTIVITY_PATH = '/api/v1/admin/activity'
+const ACTIVITY_PAGE_SIZE = 50
+const ACTIVITY_TABLES: { value: Exclude<ActivityTable, 'extra_review_purchases'>; label: string }[] = [
+  { value: 'users', label: 'Users' },
+  { value: 'subscriptions', label: 'Subscriptions' },
+  { value: 'subscription_plans', label: 'Subscription plans' },
+  { value: 'tasks', label: 'Tasks' },
+  { value: 'submissions', label: 'Submissions' },
+  { value: 'review_requests', label: 'Review requests' },
+  { value: 'results_overall', label: 'Results' },
+]
 
 async function getApiError(response: Response): Promise<string> {
   const body = (await response.json().catch(() => null)) as ApiErrorBody | null
@@ -129,22 +161,6 @@ function formatApiDate(date: string | null): string {
   }).format(parsed)
 }
 
-const auditEntries: AuditEntry[] = [
-  { id: 'a1', event: 'User account created', actor: 'admin@elapro.com', target: 'p.nair@elapro.com', time: '10:42 AM', type: 'user' },
-  { id: 'a2', event: 'Subscription upgraded to Pro', actor: 'system', target: 'maya.o@email.com', time: '9:15 AM', type: 'billing' },
-  { id: 'a3', event: 'User account deactivated', actor: 'admin@elapro.com', target: 'c.mendez@email.com', time: 'Yesterday 4:02 PM', type: 'user' },
-  { id: 'a4', event: 'Bulk export: all submissions', actor: 'admin@elapro.com', target: '—', time: 'Yesterday 2:30 PM', type: 'data' },
-  { id: 'a5', event: 'Subscription cancelled', actor: 'system', target: 'james.f@email.com', time: 'Jul 20, 2026', type: 'billing' },
-  { id: 'a6', event: 'Password reset triggered', actor: 'admin@elapro.com', target: 'sy.park@email.com', time: 'Jul 19, 2026', type: 'auth' },
-]
-
-const auditIcons: Record<AuditEntry['type'], string> = {
-  user: '👤',
-  billing: '💳',
-  data: '📦',
-  auth: '🔑',
-}
-
 const tabs: { id: AdminTab; label: string }[] = [
   { id: 'users', label: 'User Management' },
   { id: 'subscriptions', label: 'Subscriptions' },
@@ -178,6 +194,80 @@ const disputeData = [
   { value: 6, label: 'Jun' },
   { value: 9, label: 'Jul' },
 ]
+
+function buildActivityQuery(filters: {
+  table: string
+  actorId: string
+  sinceDate: string
+  sinceTime: string
+  untilDate: string
+  untilTime: string
+  includeSystem: boolean
+}): URLSearchParams {
+  const params = new URLSearchParams()
+  if (filters.table) params.set('table', filters.table)
+
+  const actorId = filters.actorId.trim()
+  if (actorId) {
+    if (!/^[1-9]\d*$/.test(actorId)) {
+      throw new Error('Actor ID must be a whole number greater than or equal to 1.')
+    }
+    params.set('actor_id', actorId)
+  }
+
+  if (Boolean(filters.sinceDate) !== Boolean(filters.sinceTime)) {
+    throw new Error('Enter both a start date and a start time.')
+  }
+  if (Boolean(filters.untilDate) !== Boolean(filters.untilTime)) {
+    throw new Error('Enter both an end date and an end time.')
+  }
+  const since = filters.sinceDate ? new Date(`${filters.sinceDate}T${filters.sinceTime}`) : null
+  const until = filters.untilDate ? new Date(`${filters.untilDate}T${filters.untilTime}`) : null
+  if (since && Number.isNaN(since.getTime())) throw new Error('Enter a valid start date and time.')
+  if (until && Number.isNaN(until.getTime())) throw new Error('Enter a valid end date and time.')
+  if (since && until && since >= until) {
+    throw new Error('The start date and time must be earlier than the end date and time.')
+  }
+  if (since) params.set('since', since.toISOString())
+  if (until) params.set('until', until.toISOString())
+  if (filters.includeSystem) params.set('include_system', 'true')
+
+  return params
+}
+
+function isActivityItem(value: unknown): value is ActivityItem {
+  if (!value || typeof value !== 'object') return false
+  const item = value as Partial<ActivityItem>
+  const validUser = (user: unknown): user is ActivityUser | null =>
+    user === null || (
+      typeof user === 'object' &&
+      user !== null &&
+      typeof (user as ActivityUser).user_id === 'number' &&
+      typeof (user as ActivityUser).first_name === 'string' &&
+      typeof (user as ActivityUser).last_name === 'string'
+    )
+
+  return typeof item.id === 'number' &&
+    typeof item.logged_at === 'string' &&
+    typeof item.event === 'string' &&
+    typeof item.message === 'string' &&
+    validUser(item.actor) &&
+    validUser(item.subject) &&
+    typeof item.table === 'string' &&
+    ['insert', 'update', 'delete'].includes(item.action ?? '') &&
+    typeof item.record_id === 'number' &&
+    Array.isArray(item.changed_fields) &&
+    item.changed_fields.every(field => typeof field === 'string')
+}
+
+function formatActivityDate(value: string): string {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return 'Unknown date'
+  return new Intl.DateTimeFormat(undefined, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(date)
+}
 
 function SectionTitle({ children }: { children: string }) {
   return <h2 className="admin-section-title">{children}</h2>
@@ -213,6 +303,20 @@ function Chart({ data, color, formatValue }: {
 function AdminDashboard({ firstName }: AdminDashboardProps) {
   const { instance, accounts } = useMsal()
   const [activeTab, setActiveTab] = useState<AdminTab>('users')
+  const [activityTable, setActivityTable] = useState('')
+  const [activityActorId, setActivityActorId] = useState('')
+  const [activitySinceDate, setActivitySinceDate] = useState('')
+  const [activitySinceTime, setActivitySinceTime] = useState('')
+  const [activityUntilDate, setActivityUntilDate] = useState('')
+  const [activityUntilTime, setActivityUntilTime] = useState('')
+  const [includeSystemActivity, setIncludeSystemActivity] = useState(false)
+  const [activityItems, setActivityItems] = useState<ActivityItem[] | null>(null)
+  const [activityQuery, setActivityQuery] = useState<string | null>(null)
+  const [activityLoadError, setActivityLoadError] = useState<string | null>(null)
+  const [activityReportError, setActivityReportError] = useState<string | null>(null)
+  const [isLoadingActivity, setIsLoadingActivity] = useState(false)
+  const [isDownloadingActivityReport, setIsDownloadingActivityReport] = useState(false)
+  const [hasMoreActivity, setHasMoreActivity] = useState(false)
   const [filterRole, setFilterRole] = useState<'All' | UserRole>('All')
   const [users, setUsers] = useState<AdminUser[] | null>(null)
   const [studentCount, setStudentCount] = useState<number | null>(null)
@@ -278,6 +382,119 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
     color: ['#7c3aed', '#a78bfa', '#ddd6fe', '#059669', '#2563eb'][index % 5],
   }))
   const selectedDraftPlan = subscriptionPlans.find(plan => String(plan.id) === draftPlanId)
+
+  const acquireAdminAccessToken = async () => {
+    const account = instance.getActiveAccount() ?? accounts[0]
+    if (!account) throw new Error('Your signed-in account could not be found. Please sign in again.')
+
+    try {
+      const token = await instance.acquireTokenSilent({ ...tokenRequest, account })
+      return token.accessToken
+    } catch (tokenError) {
+      if (tokenError instanceof InteractionRequiredAuthError) {
+        void instance.acquireTokenRedirect({ ...tokenRequest, account })
+      }
+      throw new Error('Unable to get an access token for the admin API. Please sign in again.', {
+        cause: tokenError,
+      })
+    }
+  }
+
+  const resetDisplayedActivity = () => {
+    setActivityItems(null)
+    setActivityQuery(null)
+    setHasMoreActivity(false)
+    setActivityLoadError(null)
+    setActivityReportError(null)
+  }
+
+  const displayActivity = async (offset = 0, append = false) => {
+    setActivityLoadError(null)
+    setActivityReportError(null)
+    setIsLoadingActivity(true)
+    try {
+      const filters = append && activityQuery !== null
+        ? new URLSearchParams(activityQuery)
+        : buildActivityQuery({
+          table: activityTable,
+          actorId: activityActorId,
+          sinceDate: activitySinceDate,
+          sinceTime: activitySinceTime,
+          untilDate: activityUntilDate,
+          untilTime: activityUntilTime,
+          includeSystem: includeSystemActivity,
+        })
+      if (!append) setActivityQuery(filters.toString())
+      const params = new URLSearchParams(filters)
+      params.set('limit', String(ACTIVITY_PAGE_SIZE))
+      params.set('offset', String(offset))
+
+      const accessToken = await acquireAdminAccessToken()
+      const response = await fetch(`${API_BASE_URL}${ADMIN_ACTIVITY_PATH}?${params}`, {
+        headers: {
+          Accept: 'application/json',
+          Authorization: `Bearer ${accessToken}`,
+        },
+      })
+      if (!response.ok) throw new Error(await getApiError(response))
+
+      const items: unknown = await response.json()
+      if (!Array.isArray(items) || !items.every(isActivityItem)) {
+        throw new Error('The activity API returned an unexpected response.')
+      }
+      setActivityItems(current => append ? [...(current ?? []), ...items] : items)
+      setHasMoreActivity(items.length === ACTIVITY_PAGE_SIZE)
+    } catch (error) {
+      setActivityLoadError(error instanceof Error ? error.message : 'Unable to load activity.')
+      if (!append) setActivityItems(null)
+    } finally {
+      setIsLoadingActivity(false)
+    }
+  }
+
+  const downloadActivityReport = async () => {
+    setActivityReportError(null)
+    setActivityLoadError(null)
+    setIsDownloadingActivityReport(true)
+    try {
+      const params = buildActivityQuery({
+        table: activityTable,
+        actorId: activityActorId,
+        sinceDate: activitySinceDate,
+        sinceTime: activitySinceTime,
+        untilDate: activityUntilDate,
+        untilTime: activityUntilTime,
+        includeSystem: includeSystemActivity,
+      })
+      const accessToken = await acquireAdminAccessToken()
+      const response = await fetch(`${API_BASE_URL}${ADMIN_ACTIVITY_PATH}/report.pdf?${params}`, {
+        headers: {
+          Accept: 'application/pdf',
+          Authorization: `Bearer ${accessToken}`,
+        },
+      })
+      if (!response.ok) throw new Error(await getApiError(response))
+      if (!response.headers.get('Content-Type')?.includes('application/pdf')) {
+        throw new Error('The activity report API did not return a PDF.')
+      }
+
+      const contentDisposition = response.headers.get('Content-Disposition') ?? ''
+      const filename = contentDisposition.match(/filename="?([^";]+)"?/)?.[1] ??
+        `admin-activity-${new Date().toISOString().replace(/[:.]/g, '-')}.pdf`
+      const objectUrl = URL.createObjectURL(await response.blob())
+      const link = document.createElement('a')
+      link.href = objectUrl
+      link.download = filename
+      document.body.append(link)
+      link.click()
+      link.remove()
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000)
+    } catch (error) {
+      setActivityReportError(error instanceof Error ? error.message : 'Unable to download the activity report.')
+    } finally {
+      setIsDownloadingActivityReport(false)
+    }
+  }
 
   useEffect(() => {
     let isCurrent = true
@@ -383,6 +600,7 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
           )
           setUsers(adminUsers.map(user => ({
             id: `USR-${String(user.id).padStart(3, '0')}`,
+            userId: user.id,
             name: `${user.first_name} ${user.last_name}`,
             role: user.role === 'student' ? 'Student' : user.role === 'teacher' ? 'Teacher' : 'Admin',
             email: user.email,
@@ -617,6 +835,7 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
       }).format(new Date())
       setUsers(current => [{
         id: `USR-${String(createdUser.id).padStart(3, '0')}`,
+        userId: createdUser.id,
         name: `${createdUser.first_name} ${createdUser.last_name}`,
         role: createdUser.role === 'teacher' ? 'Teacher' : 'Admin',
         email: createdUser.email,
@@ -1142,28 +1361,190 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
 
       {activeTab === 'audit' && (
         <section className="admin-panel" aria-labelledby="admin-tab-audit" role="tabpanel">
+          <div className="admin-panel-toolbar admin-audit-toolbar">
+            <div className="admin-audit-row admin-audit-row--filters">
+              <div className="admin-audit-inline-field">
+                <label className="admin-filter-label" htmlFor="admin-activity-table">Table</label>
+                <select
+                  className="admin-filter"
+                  disabled={isLoadingActivity || isDownloadingActivityReport}
+                  id="admin-activity-table"
+                  onChange={event => {
+                    setActivityTable(event.target.value)
+                    resetDisplayedActivity()
+                  }}
+                  value={activityTable}
+                >
+                  <option value="">All tables</option>
+                  {ACTIVITY_TABLES.map(table => (
+                    <option key={table.value} value={table.value}>{table.label}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="admin-audit-inline-field">
+                <label className="admin-filter-label" htmlFor="admin-activity-actor">Actor ID</label>
+                <select
+                  className="admin-filter admin-activity-actor"
+                  disabled={isLoadingActivity || isDownloadingActivityReport}
+                  id="admin-activity-actor"
+                  onChange={event => {
+                    setActivityActorId(event.target.value)
+                    resetDisplayedActivity()
+                  }}
+                  value={activityActorId}
+                >
+                  <option value="">All actors</option>
+                  {[...(users ?? [])]
+                    .sort((left, right) => left.name.localeCompare(right.name))
+                    .map(user => (
+                      <option key={user.userId} value={user.userId}>
+                        {user.name} (ID: {user.userId})
+                      </option>
+                    ))}
+                </select>
+              </div>
+              <label className="admin-system-filter" htmlFor="admin-activity-system">
+                <input
+                  checked={includeSystemActivity}
+                  disabled={isLoadingActivity || isDownloadingActivityReport}
+                  id="admin-activity-system"
+                  onChange={event => {
+                    setIncludeSystemActivity(event.target.checked)
+                    resetDisplayedActivity()
+                  }}
+                  type="checkbox"
+                />
+                Include system events
+              </label>
+              <div className="admin-audit-actions">
+                <button
+                  className="admin-primary-button"
+                  disabled={isLoadingActivity || isDownloadingActivityReport}
+                  onClick={() => void displayActivity()}
+                  type="button"
+                >
+                  {isLoadingActivity ? 'Loading…' : 'Display'}
+                </button>
+                <button
+                  className="admin-primary-button"
+                  disabled={isDownloadingActivityReport || isLoadingActivity}
+                  onClick={() => void downloadActivityReport()}
+                  type="button"
+                >
+                  {isDownloadingActivityReport ? 'Generating…' : 'PDF'}
+                </button>
+              </div>
+            </div>
+            <div className="admin-audit-row">
+              <div className="admin-audit-date-group">
+                <span className="admin-filter-label">Since (inclusive)</span>
+                <div className="admin-audit-date-fields">
+                  <label className="admin-sr-only" htmlFor="admin-activity-since-date">Since date</label>
+                  <input
+                    className="admin-filter admin-activity-date"
+                    disabled={isLoadingActivity || isDownloadingActivityReport}
+                    id="admin-activity-since-date"
+                    onChange={event => {
+                      setActivitySinceDate(event.target.value)
+                      resetDisplayedActivity()
+                    }}
+                    type="date"
+                    value={activitySinceDate}
+                  />
+                  <label className="admin-sr-only" htmlFor="admin-activity-since-time">Since time</label>
+                  <input
+                    className="admin-filter admin-activity-time"
+                    disabled={isLoadingActivity || isDownloadingActivityReport}
+                    id="admin-activity-since-time"
+                    onChange={event => {
+                      setActivitySinceTime(event.target.value)
+                      resetDisplayedActivity()
+                    }}
+                    type="time"
+                    value={activitySinceTime}
+                  />
+                </div>
+              </div>
+            </div>
+            <div className="admin-audit-row">
+              <div className="admin-audit-date-group">
+                <span className="admin-filter-label">Until (exclusive)</span>
+                <div className="admin-audit-date-fields">
+                  <label className="admin-sr-only" htmlFor="admin-activity-until-date">Until date</label>
+                  <input
+                    className="admin-filter admin-activity-date"
+                    disabled={isLoadingActivity || isDownloadingActivityReport}
+                    id="admin-activity-until-date"
+                    onChange={event => {
+                      setActivityUntilDate(event.target.value)
+                      resetDisplayedActivity()
+                    }}
+                    type="date"
+                    value={activityUntilDate}
+                  />
+                  <label className="admin-sr-only" htmlFor="admin-activity-until-time">Until time</label>
+                  <input
+                    className="admin-filter admin-activity-time"
+                    disabled={isLoadingActivity || isDownloadingActivityReport}
+                    id="admin-activity-until-time"
+                    onChange={event => {
+                      setActivityUntilTime(event.target.value)
+                      resetDisplayedActivity()
+                    }}
+                    type="time"
+                    value={activityUntilTime}
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+          <div className="admin-audit-status" aria-live="polite">
+            {activityLoadError && <p className="admin-audit-error" role="alert">{activityLoadError}</p>}
+            {activityReportError && <p className="admin-audit-error" role="alert">{activityReportError}</p>}
+            {activityItems && (
+              <p>{activityItems.length} matching event{activityItems.length === 1 ? '' : 's'} displayed.</p>
+            )}
+          </div>
           <div className="admin-table-scroll">
             <table className="admin-table">
               <thead>
                 <tr>
-                  {['Type', 'Event', 'Actor', 'Target', 'Time'].map(heading => (
+                  {['Event', 'Actor', 'Subject', 'Table', 'Time'].map(heading => (
                     <th key={heading} scope="col">{heading}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
-                {auditEntries.map(entry => (
-                  <tr key={entry.id}>
-                    <td><span aria-label={entry.type} role="img">{auditIcons[entry.type]}</span></td>
-                    <td className="admin-strong">{entry.event}</td>
-                    <td className="admin-mono">{entry.actor}</td>
-                    <td className="admin-mono">{entry.target}</td>
-                    <td className="admin-muted admin-nowrap">{entry.time}</td>
+                {activityItems?.map(item => (
+                  <tr key={item.id}>
+                    <td className="admin-strong">{item.message}</td>
+                    <td>{item.actor ? `${item.actor.first_name} ${item.actor.last_name} (#${item.actor.user_id})` : 'System'}</td>
+                    <td>{item.subject ? `${item.subject.first_name} ${item.subject.last_name}` : '—'}</td>
+                    <td className="admin-mono">{item.table}</td>
+                    <td className="admin-muted admin-nowrap">{formatActivityDate(item.logged_at)}</td>
                   </tr>
                 ))}
+                {!isLoadingActivity && !activityLoadError && activityItems?.length === 0 && (
+                  <tr><td className="admin-muted" colSpan={5}>No matching activities.</td></tr>
+                )}
+                {activityItems === null && !isLoadingActivity && !activityLoadError && (
+                  <tr><td className="admin-muted" colSpan={5}>Choose filters and click Display to view matching activity.</td></tr>
+                )}
               </tbody>
             </table>
           </div>
+          {hasMoreActivity && activityItems && (
+            <div className="admin-audit-pagination">
+              <button
+                className="admin-text-button"
+                disabled={isLoadingActivity}
+                onClick={() => void displayActivity(activityItems.length, true)}
+                type="button"
+              >
+                {isLoadingActivity ? 'Loading…' : 'Load more'}
+              </button>
+            </div>
+          )}
         </section>
       )}
     </main>
