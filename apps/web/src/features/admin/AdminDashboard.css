@@ -128,6 +128,32 @@
   font-weight: 700;
 }
 
+.admin-stat-value-button {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font-family: inherit;
+  text-align: left;
+}
+
+.admin-stat-value-button:hover:not(:disabled) {
+  color: #6d28d9;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.admin-stat-value-button:focus-visible {
+  border-radius: 4px;
+  outline: 3px solid #c4b5fd;
+  outline-offset: 3px;
+}
+
+.admin-stat-value-button:disabled {
+  cursor: default;
+}
+
 .admin-stat-note {
   margin-top: 3px;
   color: #059669;
@@ -367,6 +393,30 @@
   border-radius: 16px;
   background: #ffffff;
   box-shadow: 0 20px 50px rgb(17 24 39 / 25%);
+}
+
+.admin-signups-modal {
+  display: flex;
+  width: min(100%, 900px);
+  max-height: min(85vh, 760px);
+  flex-direction: column;
+}
+
+.admin-signups-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.admin-signups-heading .admin-modal-description {
+  margin-bottom: 0;
+}
+
+.admin-signups-table-scroll {
+  min-height: 0;
+  margin-top: 20px;
+  overflow: auto;
 }
 
 .admin-modal h2 {

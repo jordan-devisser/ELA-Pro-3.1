@@ -447,6 +447,7 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
   const [dashboardMetrics, setDashboardMetrics] = useState<AdminDashboardMetrics | null>(null)
   const [isLoadingMetrics, setIsLoadingMetrics] = useState(true)
   const [metricsLoadError, setMetricsLoadError] = useState<string | null>(null)
+  const [isNewSignupsOpen, setIsNewSignupsOpen] = useState(false)
   const [filterRole, setFilterRole] = useState<'All' | UserRole>('All')
   const [users, setUsers] = useState<AdminUser[] | null>(null)
   const [userLoadError, setUserLoadError] = useState<string | null>(null)
@@ -510,6 +511,12 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
     mrr: Number(point.mrr_aud),
     disputes: point.disputed_responses,
   })) ?? []
+  const newSignupUsers = users?.filter(user => {
+    if (user.role !== 'Student' || !dashboardMetrics) return false
+    const createdAt = new Date(user.joinedAt).getTime()
+    return createdAt >= Date.parse(dashboardMetrics.period.window_start) &&
+      createdAt < Date.parse(dashboardMetrics.period.window_end)
+  }).sort((left, right) => Date.parse(right.joinedAt) - Date.parse(left.joinedAt)) ?? []
   const churnChange = dashboardMetrics?.overview.churn_change_percentage_points
   const editingSubscription = subscriptions?.find(
     subscription => subscription.id === editingSubscriptionId,
@@ -1127,12 +1134,92 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
         <article className="admin-stat-card">
           <span className="admin-stat-icon" aria-hidden="true">🎒</span>
           <p className="admin-stat-label">New Sign-ups</p>
-          <p className="admin-stat-value">{dashboardMetrics?.overview.new_signups.toLocaleString() ?? '—'}</p>
+          <button
+            aria-haspopup="dialog"
+            className="admin-stat-value admin-stat-value-button"
+            disabled={!dashboardMetrics}
+            onClick={() => setIsNewSignupsOpen(true)}
+            type="button"
+          >
+            {dashboardMetrics?.overview.new_signups.toLocaleString() ?? '—'}
+          </button>
           <p className="admin-stat-note">
             {dashboardMetrics ? `Last ${dashboardMetrics.period.window_days} days` : 'Loading period...'}
           </p>
         </article>
       </section>
+
+      {isNewSignupsOpen && dashboardMetrics && (
+        <div
+          className="admin-modal-backdrop"
+          onKeyDown={event => {
+            if (event.key === 'Escape') setIsNewSignupsOpen(false)
+          }}
+          onClick={event => {
+            if (event.target === event.currentTarget) setIsNewSignupsOpen(false)
+          }}
+        >
+          <section
+            aria-labelledby="admin-new-signups-dialog-title"
+            aria-modal="true"
+            className="admin-modal admin-signups-modal"
+            role="dialog"
+          >
+            <div className="admin-signups-heading">
+              <div>
+                <h2 id="admin-new-signups-dialog-title">New sign-ups</h2>
+                <p className="admin-modal-description">
+                  Students who registered in the last {dashboardMetrics.period.window_days} days.
+                </p>
+              </div>
+              <button
+                aria-label="Close new sign-ups"
+                autoFocus
+                className="admin-text-button"
+                onClick={() => setIsNewSignupsOpen(false)}
+                type="button"
+              >
+                Close
+              </button>
+            </div>
+            {users === null ? (
+              <p role={userLoadError ? 'alert' : 'status'}>
+                {userLoadError ?? 'Loading sign-ups...'}
+              </p>
+            ) : newSignupUsers.length === 0 ? (
+              <p className="admin-modal-description">No matching sign-ups.</p>
+            ) : (
+              <div className="admin-table-scroll admin-signups-table-scroll">
+                <table className="admin-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">ID</th>
+                      <th scope="col">Name</th>
+                      <th scope="col">Email</th>
+                      <th scope="col">Plan</th>
+                      <th scope="col">Signed up</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {newSignupUsers.map(user => (
+                      <tr key={user.id}>
+                        <td className="admin-mono">{user.id}</td>
+                        <td className="admin-strong admin-nowrap">{user.name}</td>
+                        <td className="admin-muted">{user.email}</td>
+                        <td>{user.plan === '—'
+                          ? <span className="admin-empty-value">—</span>
+                          : <Badge label={user.plan} tone={user.plan === 'Premium' ? 'purple' : user.plan === 'Standard' ? 'blue' : 'gray'} />}
+                        </td>
+                        <td className="admin-muted admin-nowrap">{formatActivityDate(user.joinedAt)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        </div>
+      )}
 
       <div className="admin-tabs" role="tablist" aria-label="Admin dashboard sections">
         {tabs.map(({ id, label }) => (
