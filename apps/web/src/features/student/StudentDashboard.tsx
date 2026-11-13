@@ -1,5 +1,5 @@
 import { Fragment, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useStudentSubscriptionUsage, useStudentSubscriptions } from '../../components/Subscription'
 import WelcomeBanner from '../../components/WelcomeBanner'
 import ScoreTrend from '../../components/ScoreTrend'
@@ -83,6 +83,10 @@ function StudentDashboard({
   const [submissionExportError, setSubmissionExportError] = useState<string | null>(null)
   const [submissionPage, setSubmissionPage] = useState(1)
   const [submissionsPerPage, setSubmissionsPerPage] = useState(10)
+  const [pendingExtraReview, setPendingExtraReview] = useState<{
+    submissionId: number
+    price: string | number
+  } | null>(null)
   const {
     exam: currentExam,
     timeRemaining,
@@ -304,6 +308,14 @@ function StudentDashboard({
       reloadSubscriptionUsage()
       setRequestCommentSubmission(null)
       setRequestComments({ task1: '', task2: '' })
+    }
+    return requested
+  }
+
+  const confirmExtraReview = async () => {
+    if (!pendingExtraReview) return
+    if (await submitReviewRequest(pendingExtraReview.submissionId, true)) {
+      setPendingExtraReview(null)
     }
   }
 
@@ -659,6 +671,11 @@ function StudentDashboard({
                             {detailError?.id === attempt.submission_id && (
                               <div role="alert">
                                 <p>{detailError.message}</p>
+                                {detailError.historyLimited && (
+                                  <p>
+                                    <Link to="/account">Upgrade your subscription to access this exam.</Link>
+                                  </p>
+                                )}
                                 <button type="button" onClick={retrySubmissionDetail}>
                                   Retry
                                 </button>
@@ -817,10 +834,22 @@ function StudentDashboard({
                                         type="button"
                                         className="review-button review-button--purchase"
                                         disabled={reviewActionLoadingId === attempt.submission_id}
-                                        onClick={() => void submitReviewRequest(attempt.submission_id, true)}
+                                        onClick={() => {
+                                          if (reviewActionError.extraPrice === null) return
+                                          setPendingExtraReview({
+                                            submissionId: attempt.submission_id,
+                                            price: reviewActionError.extraPrice,
+                                          })
+                                        }}
                                       >
-                                        Request with extra review · {formatCurrency(Number(reviewActionError.extraPrice))}
+                                        Continue with extra review · {formatCurrency(Number(reviewActionError.extraPrice))}
                                       </button>
+                                    )}
+                                    {reviewActionError.quotaExceeded && !reviewActionError.canBuyExtra && (
+                                      <p>
+                                        An extra review is not available on this plan.{' '}
+                                        <Link to="/account">Upgrade your subscription</Link>
+                                      </p>
                                     )}
                                   </div>
                                 )}
@@ -884,6 +913,49 @@ function StudentDashboard({
           freeTier={isFreePlan}
         />
       </div>
+      {pendingExtraReview && (
+        <div
+          className="current-exam-dialog-backdrop"
+          onMouseDown={event => {
+            if (event.target === event.currentTarget && reviewActionLoadingId === null) {
+              setPendingExtraReview(null)
+            }
+          }}
+        >
+          <section
+            className="current-exam-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="extra-review-confirmation-title"
+          >
+            <h2 id="extra-review-confirmation-title">Confirm extra teacher review</h2>
+            <p>
+              The extra review price is {formatCurrency(Number(pendingExtraReview.price))}.
+            </p>
+            <p>No payment is taken yet. The price is recorded for a future payment step.</p>
+            <div className="current-exam-dialog-actions">
+              <button
+                type="button"
+                className="current-exam-dialog-cancel"
+                disabled={reviewActionLoadingId !== null}
+                onClick={() => setPendingExtraReview(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="review-button"
+                disabled={reviewActionLoadingId !== null}
+                onClick={() => void confirmExtraReview()}
+              >
+                {reviewActionLoadingId === pendingExtraReview.submissionId
+                  ? 'Submitting...'
+                  : 'Confirm and request review'}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
     </main>
   )
 }

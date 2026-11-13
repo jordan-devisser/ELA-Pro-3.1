@@ -107,16 +107,20 @@ export interface SubmissionDetail extends Omit<SubmissionSummary, 'task_1' | 'ta
 type ScoredSubmissionSummary = SubmissionSummary & {
   exam_type: Exclude<ExamType, null>
   overall_band: number
-  task_1: SummaryTask & { overall_band: number; criteria: Record<CriterionName, number> }
-  task_2: SummaryTask & { overall_band: number; criteria: Record<CriterionName, number> }
+  task_1: SummaryTask & { overall_band: number; criteria: Record<CriterionName, number> | null }
+  task_2: SummaryTask & { overall_band: number; criteria: Record<CriterionName, number> | null }
 }
 
 interface ApiErrorBody {
   detail?: string | {
     code?: string
     message?: string
+    quota?: 'submissions' | 'reviews'
+    used?: number
+    limit?: number
+    resets_at?: string
     can_buy_extra?: boolean
-    extra_price?: string | null
+    extra_price?: string | number | null
   }
 }
 
@@ -139,18 +143,17 @@ const hasTrendBands = (attempt: SubmissionSummary): attempt is ScoredSubmissionS
   attempt.exam_type !== null &&
   typeof attempt.overall_band === 'number' &&
   typeof attempt.task_1.overall_band === 'number' &&
-  typeof attempt.task_2.overall_band === 'number' &&
-  typeof attempt.task_1.criteria === 'object' &&
-  attempt.task_1.criteria !== null &&
-  typeof attempt.task_2.criteria === 'object' &&
-  attempt.task_2.criteria !== null
+  typeof attempt.task_2.overall_band === 'number'
 
-const trendCriteria = (criteria: Record<CriterionName, number>): Record<CriterionKey, number> => ({
-  taskResponse: criteria.task_response,
-  coherenceCohesion: criteria.coherence_cohesion,
-  lexicalResource: criteria.lexical_resource,
-  grammaticalRange: criteria.grammatical_range_accuracy,
-})
+const trendCriteria = (criteria: Record<CriterionName, number> | null): Record<CriterionKey, number> | null =>
+  criteria === null
+    ? null
+    : {
+        taskResponse: criteria.task_response,
+        coherenceCohesion: criteria.coherence_cohesion,
+        lexicalResource: criteria.lexical_resource,
+        grammaticalRange: criteria.grammatical_range_accuracy,
+      }
 
 export function useSubmissionHistory() {
   const { instance, accounts, inProgress } = useMsal()
@@ -160,12 +163,17 @@ export function useSubmissionHistory() {
   const [isLoadingSubmissions, setIsLoadingSubmissions] = useState(true)
   const [submissionError, setSubmissionError] = useState<string | null>(null)
   const [loadingDetailId, setLoadingDetailId] = useState<number | null>(null)
-  const [detailError, setDetailError] = useState<{ id: number; message: string } | null>(null)
+  const [detailError, setDetailError] = useState<{
+    id: number
+    message: string
+    historyLimited: boolean
+  } | null>(null)
   const [reviewActionError, setReviewActionError] = useState<{
     id: number
     message: string
     canBuyExtra: boolean
-    extraPrice: string | null
+    extraPrice: string | number | null
+    quotaExceeded: boolean
   } | null>(null)
   const [reviewActionLoadingId, setReviewActionLoadingId] = useState<number | null>(null)
   const [listRetry, setListRetry] = useState(0)
@@ -280,10 +288,12 @@ export function useSubmissionHistory() {
           canBuyExtra: error instanceof ApiRequestError
             && error.detail?.code === 'quota_exceeded'
             && error.detail.can_buy_extra === true
-            && typeof error.detail.extra_price === 'string',
-          extraPrice: error instanceof ApiRequestError && typeof error.detail?.extra_price === 'string'
+            && (typeof error.detail.extra_price === 'string' || typeof error.detail.extra_price === 'number'),
+          extraPrice: error instanceof ApiRequestError
+            && (typeof error.detail?.extra_price === 'string' || typeof error.detail?.extra_price === 'number')
             ? error.detail.extra_price
             : null,
+          quotaExceeded: error instanceof ApiRequestError && error.detail?.code === 'quota_exceeded',
         })
         return false
       } finally {
@@ -321,6 +331,7 @@ export function useSubmissionHistory() {
           message,
           canBuyExtra: false,
           extraPrice: null,
+          quotaExceeded: false,
         })
         return false
       } finally {
@@ -376,6 +387,7 @@ export function useSubmissionHistory() {
           setDetailError({
             id: submissionId,
             message: error instanceof Error ? error.message : 'Unable to load submission details.',
+            historyLimited: error instanceof ApiRequestError && error.detail?.code === 'history_limited',
           })
         }
       } finally {

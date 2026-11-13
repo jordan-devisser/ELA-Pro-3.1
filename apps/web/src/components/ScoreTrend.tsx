@@ -12,7 +12,7 @@ type Timeframe = 'last10' | 'last20' | 'all' | 'custom'
 
 interface TaskScores {
   score: number
-  criteria: Record<CriterionKey, number>
+  criteria: Record<CriterionKey, number> | null
 }
 
 export interface TrendAttempt {
@@ -50,7 +50,10 @@ const criteria: { key: CriterionKey; label: string; color: string }[] = [
 ]
 
 const criterionForAttempt = (
-  attempt: TrendAttempt,
+  attempt: TrendAttempt & {
+    task1: TaskScores & { criteria: Record<CriterionKey, number> }
+    task2: TaskScores & { criteria: Record<CriterionKey, number> }
+  },
   key: CriterionKey,
 ) => {
   return Math.round(
@@ -58,6 +61,13 @@ const criterionForAttempt = (
     attempt.task2.criteria[key] * 0.67,
   )
 }
+
+const hasCriteria = (
+  attempt: TrendAttempt,
+): attempt is TrendAttempt & {
+  task1: TaskScores & { criteria: Record<CriterionKey, number> }
+  task2: TaskScores & { criteria: Record<CriterionKey, number> }
+} => attempt.task1.criteria !== null && attempt.task2.criteria !== null
 
 const formatDate = (date: string, options: Intl.DateTimeFormatOptions) =>
   new Date(`${date}T00:00:00`).toLocaleDateString('en-AU', options)
@@ -99,10 +109,11 @@ export default function ScoreTrend({
       ? matchingAttempts.slice(-20)
       : matchingAttempts
 
-  const trendPoints: TrendPoint[] = limitedAttempts.map(attempt => {
+  const trendPoints: TrendPoint[] = limitedAttempts.flatMap(attempt => {
     let values: Record<string, number>
 
     if (selectedComparison === 'criteria') {
+      if (!hasCriteria(attempt)) return []
       values = Object.fromEntries(criteria.map(({ key }) => [
         key,
         criterionForAttempt(attempt, key),
@@ -118,7 +129,7 @@ export default function ScoreTrend({
           }
     }
 
-    return { id: attempt.id, date: attempt.date, values }
+    return [{ id: attempt.id, date: attempt.date, values }]
   })
 
   const primarySeriesKey = series[0].key

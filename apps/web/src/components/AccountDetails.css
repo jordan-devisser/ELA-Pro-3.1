@@ -80,6 +80,40 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 24px;
 }
+.subscription-tabs {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: 8px;
+  padding: 4px;
+  border-radius: 12px;
+  background: #eaf0f8;
+}
+.subscription-tabs button {
+  flex: 1;
+  min-height: 42px;
+  padding: 9px 16px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: #475569;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.subscription-tabs button[aria-selected="true"] {
+  background: #ffffff;
+  color: #1d4ed8;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+}
+.subscription-tabs button:focus-visible,
+.subscription-tab-panel:focus-visible {
+  outline: 3px solid #93c5fd;
+  outline-offset: 2px;
+}
+.subscription-tab-panel {
+  grid-column: 1 / -1;
+}
 .exam-screen .subscription-card {
   width: 100%;
   max-width: 640px;
@@ -546,6 +580,13 @@
 }
 
 @media (max-width: 760px) {
+  .subscription-current-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(140px, 180px);
+    gap: 12px;
+  }
+}
+
+@media (max-width: 520px) {
   .subscription-current-layout {
     grid-template-columns: minmax(0, 1fr);
   }

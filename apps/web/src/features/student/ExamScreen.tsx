@@ -1,5 +1,6 @@
 import './ExamScreen.css'
 import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { type ExamTaskKey, useExamSubmission } from './useExamSubmission'
 
 interface ExamPageProps {
@@ -30,6 +31,7 @@ function ExamPage({ userID, preview = false, onReturnToDashboard }: ExamPageProp
     timeRemaining,
     saveStatus,
     error,
+    quotaError,
     isLoading,
     isSubmitting,
     isAbandoning,
@@ -65,7 +67,17 @@ function ExamPage({ userID, preview = false, onReturnToDashboard }: ExamPageProp
   if (!exam) {
     return (
       <main className="exam-page">
-        {error && <p className="exam-api-error" role="alert">{error}</p>}
+        {error && (
+          <div className="exam-api-error" role="alert">
+            <p>{error}</p>
+            {quotaError && (
+              <p>
+                Your submission allowance resets on {new Date(quotaError.resetsAt).toLocaleString('en-AU')}.
+                {' '}<Link to="/account">Upgrade your subscription</Link>
+              </p>
+            )}
+          </div>
+        )}
         <div className="exam-type-backdrop">
           <section
             className="exam-type-dialog"
@@ -107,7 +119,17 @@ function ExamPage({ userID, preview = false, onReturnToDashboard }: ExamPageProp
         </div>
       </header>
 
-      {error && <p className="exam-api-error" role="alert">{error}</p>}
+      {error && (
+        <div className="exam-api-error" role="alert">
+          <p>{error}</p>
+          {quotaError && (
+            <p>
+              Your submission allowance resets on {new Date(quotaError.resetsAt).toLocaleString('en-AU')}.
+              {' '}<Link to="/account">Upgrade your subscription</Link>
+            </p>
+          )}
+        </div>
+      )}
 
       <nav className="task-tabs">
         <div className="task-tab-buttons">

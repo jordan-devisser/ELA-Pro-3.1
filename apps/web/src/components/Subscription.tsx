@@ -5,7 +5,7 @@ import {
   type IPublicClientApplication,
 } from '@azure/msal-browser'
 import { useMsal } from '@azure/msal-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type KeyboardEvent } from 'react'
 import { tokenRequest } from '../auth/msalConfig'
 import toastService from '../services/toastService'
 
@@ -401,6 +401,7 @@ function Subscriptions({ firstName }: SubscriptionProps) {
   const [isPlanDialogOpen, setIsPlanDialogOpen] = useState(false)
   const [pendingPlan, setPendingPlan] = useState<StudentSubscriptionPlan | null>(null)
   const [isCancelDialogOpen, setIsCancelDialogOpen] = useState(false)
+  const [activeTab, setActiveTab] = useState<'current' | 'history'>('current')
 
   const currentPlan = plans.find(plan => plan.id === currentSubscription?.plan_id)
   const paidSubscription = Boolean(
@@ -413,7 +414,6 @@ function Subscriptions({ firstName }: SubscriptionProps) {
       && currentSubscription.status_name === 'Active'
       && (currentSubscription.cancels_at_period_end || currentSubscription.scheduled_plan_id !== null),
   )
-  const scheduledPlan = plans.find(plan => plan.id === currentSubscription?.scheduled_plan_id)
 
   const confirmPlanChange = async () => {
     if (!pendingPlan) return
@@ -449,9 +449,68 @@ function Subscriptions({ firstName }: SubscriptionProps) {
     }))
     .filter(tier => tier.plans.length > 0)
 
+  const handleTabKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const tabs = Array.from(
+      event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'),
+    )
+    if (!(event.target instanceof HTMLButtonElement)) return
+    const currentIndex = tabs.indexOf(event.target)
+    if (currentIndex === -1) return
+
+    let nextIndex: number | null = null
+    if (event.key === 'ArrowRight') nextIndex = (currentIndex + 1) % tabs.length
+    if (event.key === 'ArrowLeft') nextIndex = (currentIndex + tabs.length - 1) % tabs.length
+    if (event.key === 'Home') nextIndex = 0
+    if (event.key === 'End') nextIndex = tabs.length - 1
+    if (nextIndex === null) return
+
+    event.preventDefault()
+    const nextTab = tabs[nextIndex]
+    nextTab.focus()
+    setActiveTab(nextTab.dataset.subscriptionTab as 'current' | 'history')
+  }
+
   return (
     <div className="subscription-grid">
-      <section className="subscription-card subscription-current-card">
+      <div
+        className="subscription-tabs"
+        role="tablist"
+        aria-label="Subscription information"
+        onKeyDown={handleTabKeyDown}
+      >
+        <button
+          type="button"
+          id="subscription-current-tab"
+          role="tab"
+          aria-selected={activeTab === 'current'}
+          aria-controls="subscription-current-panel"
+          tabIndex={activeTab === 'current' ? 0 : -1}
+          data-subscription-tab="current"
+          onClick={() => setActiveTab('current')}
+        >
+          Current Plan & Usage
+        </button>
+        <button
+          type="button"
+          id="subscription-history-tab"
+          role="tab"
+          aria-selected={activeTab === 'history'}
+          aria-controls="subscription-history-panel"
+          tabIndex={activeTab === 'history' ? 0 : -1}
+          data-subscription-tab="history"
+          onClick={() => setActiveTab('history')}
+        >
+          Subscription History
+        </button>
+      </div>
+      <section
+        className="subscription-card subscription-current-card subscription-tab-panel"
+        id="subscription-current-panel"
+        role="tabpanel"
+        aria-labelledby="subscription-current-tab"
+        tabIndex={0}
+        hidden={activeTab !== 'current'}
+      >
         <h2>Current Plan for {firstName}</h2>
         {isLoading ? (
           <p role="status">Loading subscription details...</p>
@@ -473,11 +532,6 @@ function Subscriptions({ firstName }: SubscriptionProps) {
                 </span>
               </div>
               {currentPlan && (
-                <ul className="subscription-plan-features">
-                  {planFeatures(currentPlan).map(feature => <li key={feature}>{feature}</li>)}
-                </ul>
-              )}
-              {currentPlan && (
                 <p className="subscription-price">
                   {formatPrice(currentPlan.price)}
                   {currentPlan.billing_interval !== 'once' && (
@@ -485,21 +539,9 @@ function Subscriptions({ firstName }: SubscriptionProps) {
                   )}
                 </p>
               )}
-              <p className="subscription-next-billing">
-                {currentSubscription.status_name === 'Active' && paidSubscription
-                  ? `Renews or expires ${formatDate(currentSubscription.expires_at) ?? 'date unavailable'}`
-                  : `Started ${formatDate(currentSubscription.start_date) ?? 'date unavailable'}`}
-              </p>
               {currentSubscription.expires_at === null && paidSubscription && (
                 <p className="subscription-next-billing" role="alert">
                   Expiry information is unavailable for this paid plan.
-                </p>
-              )}
-              {hasPendingSubscriptionChange && (
-                <p className="subscription-next-billing" role="status">
-                  {currentSubscription.cancels_at_period_end
-                    ? `Your paid plan is scheduled to end on ${formatDate(currentSubscription.expires_at) ?? 'the end of its term'}. Resume it before then to keep your plan.`
-                    : `Your plan is scheduled to change to ${scheduledPlan?.name ?? 'another plan'} on ${formatDate(currentSubscription.expires_at) ?? 'the end of its term'}. Resume it before then to keep your current plan.`}
                 </p>
               )}
             </div>
@@ -544,7 +586,7 @@ function Subscriptions({ firstName }: SubscriptionProps) {
             ) : usage ? (
               <>
                 <p className="subscription-usage-period">
-                  {usage.plan_name} · Term {formatDate(usage.term_start) ?? 'date unavailable'} – {formatDate(usage.term_end) ?? 'date unavailable'}
+                  {usage.plan_name} · Term starts {formatDate(usage.term_start) ?? 'date unavailable'}
                 </p>
                 <p className="subscription-usage-period">
                   Allowance period {formatDate(usage.usage_period_start) ?? 'date unavailable'} – {formatDate(usage.usage_period_end) ?? 'date unavailable'}
@@ -575,7 +617,7 @@ function Subscriptions({ firstName }: SubscriptionProps) {
                     </dd>
                   </div>
                   <div>
-                    <dt>Allowance resets</dt>
+                    <dt>Allowance resets on</dt>
                     <dd>{formatDateTime(usage.usage_period_end) ?? 'Date unavailable'}</dd>
                   </div>
                   <div>
@@ -587,6 +629,9 @@ function Subscriptions({ firstName }: SubscriptionProps) {
                     <dd>{usage.detailed_feedback ? 'Included' : 'Not included'}</dd>
                   </div>
                 </dl>
+                <p className="subscription-next-billing" role="status">
+                  {usage.cancels_at_period_end ? 'Your subscription ends' : 'Your subscription renews/ends'} on {formatDate(usage.term_end) ?? 'date unavailable'}.
+                </p>
                 {usage.cancels_at_period_end && (
                   <p className="subscription-next-billing" role="status">
                     Your paid plan is scheduled to end on {formatDate(usage.term_end) ?? 'the end of its term'}.
@@ -611,7 +656,14 @@ function Subscriptions({ firstName }: SubscriptionProps) {
         {mutationError && <p className="subscription-error" role="alert">{mutationError}</p>}
       </section>
 
-      <section className="subscription-card subscription-history-card">
+      <section
+        className="subscription-card subscription-history-card subscription-tab-panel"
+        id="subscription-history-panel"
+        role="tabpanel"
+        aria-labelledby="subscription-history-tab"
+        tabIndex={0}
+        hidden={activeTab !== 'history'}
+      >
         <h2>Subscription History</h2>
         {isLoading ? (
           <p role="status">Loading subscription history...</p>
