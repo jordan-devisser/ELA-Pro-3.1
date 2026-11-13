@@ -112,7 +112,24 @@ type ScoredSubmissionSummary = SubmissionSummary & {
 }
 
 interface ApiErrorBody {
-  detail?: string | { code?: string; message?: string }
+  detail?: string | {
+    code?: string
+    message?: string
+    can_buy_extra?: boolean
+    extra_price?: string | null
+  }
+}
+
+class ApiRequestError extends Error {
+  readonly detail?: Exclude<ApiErrorBody['detail'], string | undefined>
+
+  constructor(
+    message: string,
+    detail?: Exclude<ApiErrorBody['detail'], string | undefined>,
+  ) {
+    super(message)
+    this.detail = detail
+  }
 }
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000'
@@ -144,7 +161,12 @@ export function useSubmissionHistory() {
   const [submissionError, setSubmissionError] = useState<string | null>(null)
   const [loadingDetailId, setLoadingDetailId] = useState<number | null>(null)
   const [detailError, setDetailError] = useState<{ id: number; message: string } | null>(null)
-  const [reviewActionError, setReviewActionError] = useState<{ id: number; message: string } | null>(null)
+  const [reviewActionError, setReviewActionError] = useState<{
+    id: number
+    message: string
+    canBuyExtra: boolean
+    extraPrice: string | null
+  } | null>(null)
   const [reviewActionLoadingId, setReviewActionLoadingId] = useState<number | null>(null)
   const [listRetry, setListRetry] = useState(0)
   const [detailRetry, setDetailRetry] = useState(0)
@@ -180,9 +202,13 @@ export function useSubmissionHistory() {
       })
       if (!response.ok) {
         const body = (await response.json().catch(() => null)) as ApiErrorBody | null
-        if (typeof body?.detail === 'string') throw new Error(body.detail)
-        if (typeof body?.detail?.message === 'string') throw new Error(body.detail.message)
-        throw new Error(`The request failed (${response.status}). Please try again.`)
+        const detail = typeof body?.detail === 'string' ? undefined : body?.detail
+        const message = typeof body?.detail === 'string'
+          ? body.detail
+          : typeof detail?.message === 'string'
+            ? detail.message
+            : `The request failed (${response.status}). Please try again.`
+        throw new ApiRequestError(message, detail)
       }
       if (response.status === 204) return undefined as T
       return (await response.json()) as T
@@ -218,7 +244,7 @@ export function useSubmissionHistory() {
   }, [loadSubmissionDetails])
 
   const requestTeacherReview = useCallback(
-    async (submissionId: number, task1Comment: string, task2Comment: string) => {
+    async (submissionId: number, task1Comment: string, task2Comment: string, buyExtra = false) => {
       setReviewActionLoadingId(submissionId)
       setReviewActionError(null)
       try {
@@ -229,6 +255,7 @@ export function useSubmissionHistory() {
             body: JSON.stringify({
               task_1_comment: task1Comment.trim() || null,
               task_2_comment: task2Comment.trim() || null,
+              buy_extra: buyExtra,
             }),
           },
         )
@@ -250,6 +277,13 @@ export function useSubmissionHistory() {
         setReviewActionError({
           id: submissionId,
           message,
+          canBuyExtra: error instanceof ApiRequestError
+            && error.detail?.code === 'quota_exceeded'
+            && error.detail.can_buy_extra === true
+            && typeof error.detail.extra_price === 'string',
+          extraPrice: error instanceof ApiRequestError && typeof error.detail?.extra_price === 'string'
+            ? error.detail.extra_price
+            : null,
         })
         return false
       } finally {
@@ -285,6 +319,8 @@ export function useSubmissionHistory() {
         setReviewActionError({
           id: submissionId,
           message,
+          canBuyExtra: false,
+          extraPrice: null,
         })
         return false
       } finally {

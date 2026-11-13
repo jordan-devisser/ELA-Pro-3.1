@@ -41,8 +41,20 @@ interface StudentSubscriptionPlan {
   is_active: boolean
 }
 
+interface StudentSubscriptionUsage {
+  reviews: {
+    used: number
+    limit: number | null
+    included: number | null
+    extra_purchased: number
+    can_buy_extra: boolean
+    extra_price: number | string | null
+  }
+}
+
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000'
 const SUBSCRIPTIONS_PATH = '/api/v1/student/me/subscriptions'
+const SUBSCRIPTION_USAGE_PATH = `${SUBSCRIPTIONS_PATH}/usage`
 const studentSubscriptionPaths = {
   current: `${SUBSCRIPTIONS_PATH}/current`,
   history: SUBSCRIPTIONS_PATH,
@@ -219,6 +231,50 @@ export function useStudentSubscriptions({
     reload,
     resumeSubscription,
   }
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function useStudentSubscriptionUsage() {
+  const { instance, accounts, inProgress } = useMsal()
+  const [usage, setUsage] = useState<StudentSubscriptionUsage | null>(null)
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [reloadKey, setReloadKey] = useState(0)
+
+  const reload = useCallback(() => {
+    setIsLoading(true)
+    setError(null)
+    setReloadKey(key => key + 1)
+  }, [])
+
+  useEffect(() => {
+    if (inProgress !== InteractionStatus.None) return
+
+    let isCurrent = true
+    const load = async () => {
+      try {
+        const result = await requestStudentSubscriptionApi<StudentSubscriptionUsage>(
+          instance,
+          accounts,
+          SUBSCRIPTION_USAGE_PATH,
+        )
+        if (isCurrent) setUsage(result)
+      } catch (loadError) {
+        if (isCurrent) {
+          setError(loadError instanceof Error ? loadError.message : 'Unable to load subscription usage.')
+        }
+      } finally {
+        if (isCurrent) setIsLoading(false)
+      }
+    }
+
+    void load()
+    return () => {
+      isCurrent = false
+    }
+  }, [accounts, inProgress, instance, reloadKey])
+
+  return { error, isLoading, reload, usage }
 }
 
 const formatPrice = (price: number | string) =>

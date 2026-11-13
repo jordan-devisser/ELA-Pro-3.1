@@ -24,6 +24,9 @@ interface WelcomeBannerProps {
   studentSummaryError?: boolean
   studentSubscriptionLoading?: boolean
   studentSubscriptionError?: boolean
+  studentRemainingReviews?: number | null
+  studentReviewUsageLoading?: boolean
+  studentReviewUsageError?: boolean
   teacherSummary?: TeacherSummary
 }
 
@@ -53,6 +56,9 @@ function WelcomeBanner({
   studentSummaryError = false,
   studentSubscriptionLoading = false,
   studentSubscriptionError = false,
+  studentRemainingReviews = null,
+  studentReviewUsageLoading = false,
+  studentReviewUsageError = false,
   teacherSummary,
 }: WelcomeBannerProps) {
   const now = new Date()
@@ -134,13 +140,13 @@ function WelcomeBanner({
               ))}
               <div>
                 <p className="Welcome-msg">
-                  <span
-                    title="Review allowances are not included in the available subscription plan data."
-                    aria-label="Review allowance unavailable."
-                    tabIndex={0}
-                  >
-                    N/A
-                  </span>
+                  {studentReviewUsageLoading
+                    ? '…'
+                    : studentReviewUsageError
+                      ? '—'
+                      : studentRemainingReviews === null
+                        ? 'N/A'
+                        : String(studentRemainingReviews)}
                 </p>
                 <p className="Date-msg">Remaining Reviews</p>
               </div>

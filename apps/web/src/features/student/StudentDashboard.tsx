@@ -1,6 +1,6 @@
-import { Fragment, useEffect, useMemo, useState } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useStudentSubscriptions } from '../../components/Subscription'
+import { useStudentSubscriptionUsage, useStudentSubscriptions } from '../../components/Subscription'
 import WelcomeBanner from '../../components/WelcomeBanner'
 import ScoreTrend from '../../components/ScoreTrend'
 import SubmissionDetail from '../../components/SubmissionDetail'
@@ -97,7 +97,6 @@ function StudentDashboard({
     isLoadingSubmissions,
     loadingDetailId,
     cancelTeacherReview,
-    loadReviewRequests,
     loadSubmissionDetails,
     requestTeacherReview,
     reviewActionError,
@@ -117,6 +116,16 @@ function StudentDashboard({
     plans,
     reload: reloadSubscription,
   } = useStudentSubscriptions()
+  const {
+    usage: subscriptionUsage,
+    isLoading: isLoadingSubscriptionUsage,
+    error: subscriptionUsageError,
+    reload: reloadSubscriptionUsage,
+  } = useStudentSubscriptionUsage()
+  const reviewLimit = subscriptionUsage?.reviews.limit
+  const remainingReviews = !subscriptionUsage || reviewLimit === null || reviewLimit === undefined || reviewLimit === 0
+    ? null
+    : Math.max(0, reviewLimit - subscriptionUsage.reviews.used)
   const currentPlan = plans.find(plan => plan.id === currentSubscription?.plan_id)
   const canViewFullFeedback = currentPlan?.detailed_feedback ?? false
   const isFreePlan = currentPlan?.name.toLowerCase() === 'free'
@@ -224,88 +233,6 @@ function StudentDashboard({
     () => trendPoints.filter(point => visibleSubmissionIds.has(Number(point.id))),
     [trendPoints, visibleSubmissionIds],
   )
-  const reviewPeriod = useMemo(() => ({
-    start: currentSubscription ? new Date(currentSubscription.start_date) : null,
-    end: currentSubscription?.expires_at ? new Date(currentSubscription.expires_at) : null,
-  }), [currentSubscription])
-  const reviewPeriodSubmissionIds = useMemo(() => {
-    const { start, end } = reviewPeriod
-    if (!start || !end) return []
-    return sortedAttempts
-      .filter(attempt => {
-        if (!attempt.submitted_at) return false
-        const submittedAt = new Date(attempt.submitted_at)
-        return submittedAt >= start && submittedAt < end
-      })
-      .map(attempt => attempt.submission_id)
-  }, [reviewPeriod, sortedAttempts])
-  const [reviewUsageRefresh, setReviewUsageRefresh] = useState(0)
-  const reviewUsageKey = `${currentSubscription?.id ?? ''}:${reviewPeriodSubmissionIds.join(',')}:${reviewUsageRefresh}`
-  const [reviewUsageState, setReviewUsageState] = useState<{
-    key: string
-    requests: { requested_at: string }[]
-    error: string | null
-  }>({ key: '', requests: [], error: null })
-  useEffect(() => {
-    if (isLoadingSubmissions || isLoadingSubscription || submissionError || subscriptionError) return
-    if (currentPlan?.reviews_per_month === 0 || currentPlan?.reviews_per_month === null) return
-
-    let active = true
-    void loadReviewRequests(reviewPeriodSubmissionIds)
-      .then(requests => {
-        if (active) {
-          setReviewUsageState({
-            key: reviewUsageKey,
-            requests,
-            error: null,
-          })
-        }
-      })
-      .catch(error => {
-        if (active) {
-          setReviewUsageState({
-            key: reviewUsageKey,
-            requests: [],
-            error: error instanceof Error ? error.message : 'Unable to check monthly review usage.',
-          })
-        }
-      })
-    return () => {
-      active = false
-    }
-  }, [
-    isLoadingSubmissions,
-    isLoadingSubscription,
-    currentPlan,
-    loadReviewRequests,
-    reviewPeriodSubmissionIds,
-    reviewUsageKey,
-    submissionError,
-    subscriptionError,
-  ])
-  const reviewUsageIsLoading = reviewUsageState.key !== reviewUsageKey
-  const reviewUsageError = reviewUsageIsLoading ? null : reviewUsageState.error
-  const includedReviewsUsed = reviewUsageIsLoading || reviewUsageError
-    ? null
-    : reviewUsageState.requests.filter(request => {
-      const requestedAt = new Date(request.requested_at)
-      return reviewPeriod.start !== null
-        && reviewPeriod.end !== null
-        && requestedAt >= reviewPeriod.start
-        && requestedAt < reviewPeriod.end
-    }).length
-  const includedReviewsRemaining = currentPlan?.reviews_per_month === null
-    ? null
-    : currentPlan?.reviews_per_month === 0
-      ? 0
-      : currentPlan && includedReviewsUsed !== null
-        ? Math.max(0, currentPlan.reviews_per_month - includedReviewsUsed)
-        : null
-  const reviewQuotaIsKnown = currentPlan?.reviews_per_month === 0
-    || currentPlan?.reviews_per_month === null
-    || (!reviewUsageIsLoading && !reviewUsageError)
-  const [pendingExtraReviewSubmission, setPendingExtraReviewSubmission] = useState<number | null>(null)
-  const [extraReviewCredits, setExtraReviewCredits] = useState(0)
   const submissionStats = useMemo(() => {
     const now = new Date()
     const periodStart = currentSubscription
@@ -366,28 +293,22 @@ function StudentDashboard({
   const [requestCommentSubmission, setRequestCommentSubmission] = useState<number | null>(null)
   const [requestComments, setRequestComments] = useState({ task1: '', task2: '' })
 
-  const confirmExtraReview = () => {
-    if (pendingExtraReviewSubmission === null || currentPlan?.extra_review_price == null) return
-    setExtraReviewCredits(credits => credits + 1)
-    setRequestComments({ task1: '', task2: '' })
-    setRequestCommentSubmission(pendingExtraReviewSubmission)
-    setPendingExtraReviewSubmission(null)
-  }
-
-  const submitReviewRequest = async (submissionId: number) => {
-    const usesExtraReview = includedReviewsRemaining === 0
-    if (usesExtraReview && extraReviewCredits === 0) return
+  const submitReviewRequest = async (submissionId: number, buyExtra = false) => {
     const requested = await requestTeacherReview(
       submissionId,
       requestComments.task1,
       requestComments.task2,
+      buyExtra,
     )
     if (requested) {
-      if (usesExtraReview) setExtraReviewCredits(credits => Math.max(0, credits - 1))
-      setReviewUsageRefresh(refresh => refresh + 1)
+      reloadSubscriptionUsage()
       setRequestCommentSubmission(null)
       setRequestComments({ task1: '', task2: '' })
     }
+  }
+
+  const cancelReviewRequest = async (submissionId: number) => {
+    if (await cancelTeacherReview(submissionId)) reloadSubscriptionUsage()
   }
 
   const startNewExam = () => {
@@ -435,6 +356,9 @@ function StudentDashboard({
         studentSummaryError={Boolean(submissionError)}
         studentSubscriptionLoading={isLoadingSubscription}
         studentSubscriptionError={Boolean(subscriptionError)}
+        studentRemainingReviews={remainingReviews}
+        studentReviewUsageLoading={isLoadingSubscriptionUsage}
+        studentReviewUsageError={Boolean(subscriptionUsageError)}
       />
 
       {isLoadingCurrentExam && (
@@ -671,22 +595,10 @@ function StudentDashboard({
                     && detail.task_1.grading_state !== 'pending'
                     && detail.task_2.grading_state !== 'pending'
                   const canRequestReview = reviewIsEligible
-                    && reviewQuotaIsKnown
+                    && currentPlan !== undefined
                     && (
-                      includedReviewsRemaining === null
-                      || includedReviewsRemaining > 0
-                      || extraReviewCredits > 0
-                    )
-                  const canPurchaseExtraReview = reviewIsEligible
-                    && currentPlan?.extra_review_price !== null
-                    && currentPlan?.extra_review_price !== undefined
-                    && (
-                      currentPlan.reviews_per_month === 0
-                      || (
-                        includedReviewsRemaining === 0
-                        && !reviewUsageIsLoading
-                        && !reviewUsageError
-                      )
+                      currentPlan.reviews_per_month !== 0
+                      || currentPlan.extra_review_price !== null
                     )
                   const canCancelReview = reviewRequest?.status === 'pending'
                     && reviewRequest.task_1.status === 'pending'
@@ -781,7 +693,7 @@ function StudentDashboard({
                                         type="button"
                                         className="review-button review-button--cancel"
                                         disabled={reviewActionLoadingId === attempt.submission_id}
-                                        onClick={() => void cancelTeacherReview(attempt.submission_id)}
+                                        onClick={() => void cancelReviewRequest(attempt.submission_id)}
                                       >
                                         {reviewActionLoadingId === attempt.submission_id
                                           ? 'Cancelling...'
@@ -866,16 +778,6 @@ function StudentDashboard({
                                       </form>
                                     ) : (
                                       <div>
-                                        {canPurchaseExtraReview && (
-                                          <button
-                                            type="button"
-                                            className="review-button review-button--purchase"
-                                            title={`An extra teacher review is available. Price: ${formatCurrency(Number(currentPlan.extra_review_price))}.`}
-                                            onClick={() => setPendingExtraReviewSubmission(attempt.submission_id)}
-                                          >
-                                            Continue with extra review · {formatCurrency(Number(currentPlan.extra_review_price))}
-                                          </button>
-                                        )}
                                         <button
                                           type="button"
                                           disabled={!canRequestReview}
@@ -887,13 +789,6 @@ function StudentDashboard({
                                           title={
                                             canRequestReview
                                               ? 'Request a teacher review'
-                                              : reviewUsageError
-                                                ? 'Unable to verify your included teacher-review usage.'
-                                                : reviewUsageIsLoading
-                                                  && currentPlan?.reviews_per_month !== 0
-                                                    ? 'Checking included teacher-review usage.'
-                                                  : includedReviewsRemaining === 0
-                                                    ? 'No included reviews remain. Continue with an extra review at the displayed price.'
                                               : 'Teacher review is available after AI grading has finished.'
                                           }
                                         >
@@ -903,12 +798,6 @@ function StudentDashboard({
                                           <p className="student-review-request-note">
                                             {isFreePlan
                                               ? 'Upgrade your subscription to access teacher-review requests.'
-                                              : reviewUsageError
-                                                ? `Unable to verify teacher-review usage: ${reviewUsageError}`
-                                                : reviewUsageIsLoading && currentPlan?.reviews_per_month !== 0
-                                                  ? 'Checking your included teacher-review allowance...'
-                                                  : includedReviewsRemaining === 0
-                                                    ? `No included teacher reviews remain. ${canPurchaseExtraReview ? 'Use the extra-review option above to continue.' : 'An extra review is not available for this plan.'}`
                                               : isLoadingSubscription || !currentPlan
                                                 ? 'Checking your subscription before enabling teacher-review requests.'
                                                 : canViewFullFeedback
@@ -921,9 +810,19 @@ function StudentDashboard({
                                   </div>
                                 )}
                                 {reviewActionError?.id === attempt.submission_id && (
-                                  <p className="student-review-request-error" role="alert">
-                                    {reviewActionError.message}
-                                  </p>
+                                  <div className="student-review-request-error" role="alert">
+                                    <p>{reviewActionError.message}</p>
+                                    {reviewActionError.canBuyExtra && reviewActionError.extraPrice !== null && (
+                                      <button
+                                        type="button"
+                                        className="review-button review-button--purchase"
+                                        disabled={reviewActionLoadingId === attempt.submission_id}
+                                        onClick={() => void submitReviewRequest(attempt.submission_id, true)}
+                                      >
+                                        Request with extra review · {formatCurrency(Number(reviewActionError.extraPrice))}
+                                      </button>
+                                    )}
+                                  </div>
                                 )}
                               </>
                             )}
@@ -985,45 +884,6 @@ function StudentDashboard({
           freeTier={isFreePlan}
         />
       </div>
-      {pendingExtraReviewSubmission !== null && currentPlan?.extra_review_price != null && (
-        <div
-          className="current-exam-dialog-backdrop"
-          onMouseDown={event => {
-            if (event.target === event.currentTarget) setPendingExtraReviewSubmission(null)
-          }}
-        >
-          <section
-            className="current-exam-dialog"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="extra-review-confirmation-title"
-          >
-            <h2 id="extra-review-confirmation-title">Continue with an extra teacher review?</h2>
-            <p>
-              The extra-review price is {formatCurrency(Number(currentPlan.extra_review_price))}.
-            </p>
-            <p>
-              Continuing opens the teacher-review request form. This frontend workflow does not charge you or record a purchase.
-            </p>
-            <div className="current-exam-dialog-actions">
-              <button
-                type="button"
-                className="current-exam-dialog-cancel"
-                onClick={() => setPendingExtraReviewSubmission(null)}
-              >
-                Go back
-              </button>
-              <button
-                type="button"
-                className="review-button"
-                onClick={confirmExtraReview}
-              >
-                Continue to request form
-              </button>
-            </div>
-          </section>
-        </div>
-      )}
     </main>
   )
 }
