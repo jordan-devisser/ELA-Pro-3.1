@@ -42,6 +42,20 @@ interface StudentSubscriptionPlan {
 }
 
 interface StudentSubscriptionUsage {
+  subscription_id: number
+  plan_id: number
+  plan_name: string
+  billing_interval: string
+  term_start: string
+  term_end: string
+  cancels_at_period_end: boolean
+  scheduled_plan_id: number | null
+  usage_period_start: string
+  usage_period_end: string
+  submissions: {
+    used: number
+    limit: number | null
+  }
   reviews: {
     used: number
     limit: number | null
@@ -50,6 +64,11 @@ interface StudentSubscriptionUsage {
     can_buy_extra: boolean
     extra_price: number | string | null
   }
+  history: {
+    visible_exams: number | null
+    visible_months: number | null
+  }
+  detailed_feedback: boolean
 }
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000'
@@ -293,6 +312,30 @@ const formatDate = (date: string | null) =>
     })
     : null
 
+const formatDateTime = (date: string | null) =>
+  date
+    ? new Date(date).toLocaleString('en-AU', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+    })
+    : null
+
+const allowanceUsage = (used: number, limit: number | null) =>
+  `${used} / ${limit === null ? 'Unlimited' : limit}`
+
+const historyAllowance = (usage: StudentSubscriptionUsage) => {
+  const { visible_exams, visible_months } = usage.history
+  if (visible_exams === null && visible_months === null) return 'Full history'
+  if (visible_exams !== null && visible_months !== null) {
+    return `Most recent ${visible_exams} exams from the last ${visible_months} months`
+  }
+  if (visible_exams !== null) return `Most recent ${visible_exams} exams`
+  return `Last ${visible_months} months`
+}
+
 const billingPeriodLabel = (plan: StudentSubscriptionPlan) => {
   const interval = plan.interval_count === 1
     ? plan.billing_interval
@@ -349,6 +392,12 @@ function Subscriptions({ firstName }: SubscriptionProps) {
     plans,
     resumeSubscription,
   } = useStudentSubscriptions({ includeHistory: true })
+  const {
+    usage,
+    isLoading: isLoadingUsage,
+    error: usageError,
+    reload: reloadUsage,
+  } = useStudentSubscriptionUsage()
   const [isPlanDialogOpen, setIsPlanDialogOpen] = useState(false)
   const [pendingPlan, setPendingPlan] = useState<StudentSubscriptionPlan | null>(null)
   const [isCancelDialogOpen, setIsCancelDialogOpen] = useState(false)
@@ -370,6 +419,7 @@ function Subscriptions({ firstName }: SubscriptionProps) {
     if (!pendingPlan) return
     if (await changePlan(pendingPlan.id)) {
       toastService.success(`Subscription changed to the ${pendingPlan.name} plan.`)
+      reloadUsage()
       setPendingPlan(null)
       setIsPlanDialogOpen(false)
     }
@@ -379,6 +429,7 @@ function Subscriptions({ firstName }: SubscriptionProps) {
     if (!currentSubscription) return
     if (await cancelSubscription(currentSubscription.id)) {
       toastService.success('Subscription cancelled.')
+      reloadUsage()
       setIsCancelDialogOpen(false)
     }
   }
@@ -387,6 +438,7 @@ function Subscriptions({ firstName }: SubscriptionProps) {
     if (!currentSubscription) return
     if (await resumeSubscription(currentSubscription.id)) {
       toastService.success('Your subscription will continue on its current plan.')
+      reloadUsage()
     }
   }
 
@@ -406,7 +458,8 @@ function Subscriptions({ firstName }: SubscriptionProps) {
         ) : error ? (
           <p className="subscription-error" role="alert">{error}</p>
         ) : currentSubscription ? (
-          <div className="subscription-current-layout">
+          <>
+            <div className="subscription-current-layout">
             <div className={`subscription-plan${currentSubscription.cancels_at_period_end ? ' subscription-plan--cancellation-pending' : ''}`}>
               <div className="subscription-plan-header">
                 <div>
@@ -479,7 +532,79 @@ function Subscriptions({ firstName }: SubscriptionProps) {
                 </button>
               )}
             </div>
-          </div>
+            </div>
+            <section className="subscription-usage" aria-labelledby="subscription-usage-heading">
+            <h3 id="subscription-usage-heading">Current plan usage</h3>
+            {isLoadingUsage ? (
+              <p role="status">Loading plan usage...</p>
+            ) : usageError ? (
+              <p className="subscription-error" role="alert">
+                Unable to load your plan usage: {usageError}
+              </p>
+            ) : usage ? (
+              <>
+                <p className="subscription-usage-period">
+                  {usage.plan_name} · Term {formatDate(usage.term_start) ?? 'date unavailable'} – {formatDate(usage.term_end) ?? 'date unavailable'}
+                </p>
+                <p className="subscription-usage-period">
+                  Allowance period {formatDate(usage.usage_period_start) ?? 'date unavailable'} – {formatDate(usage.usage_period_end) ?? 'date unavailable'}
+                </p>
+                <dl className="subscription-usage-list">
+                  <div>
+                    <dt>Exam submissions this month</dt>
+                    <dd>{allowanceUsage(usage.submissions.used, usage.submissions.limit)}</dd>
+                  </div>
+                  <div>
+                    <dt>Teacher reviews this month</dt>
+                    <dd>{allowanceUsage(usage.reviews.used, usage.reviews.limit)}</dd>
+                  </div>
+                  <div>
+                    <dt>Included reviews</dt>
+                    <dd>{usage.reviews.included === null ? 'Unlimited' : usage.reviews.included}</dd>
+                  </div>
+                  <div>
+                    <dt>Extra reviews purchased this month</dt>
+                    <dd>{usage.reviews.extra_purchased}</dd>
+                  </div>
+                  <div>
+                    <dt>Extra review price</dt>
+                    <dd>
+                      {usage.reviews.can_buy_extra && usage.reviews.extra_price !== null
+                        ? `${formatPrice(usage.reviews.extra_price)} each`
+                        : 'Not available on this plan'}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Allowance resets</dt>
+                    <dd>{formatDateTime(usage.usage_period_end) ?? 'Date unavailable'}</dd>
+                  </div>
+                  <div>
+                    <dt>Submission history</dt>
+                    <dd>{historyAllowance(usage)}</dd>
+                  </div>
+                  <div>
+                    <dt>Detailed feedback</dt>
+                    <dd>{usage.detailed_feedback ? 'Included' : 'Not included'}</dd>
+                  </div>
+                </dl>
+                {usage.cancels_at_period_end && (
+                  <p className="subscription-next-billing" role="status">
+                    Your paid plan is scheduled to end on {formatDate(usage.term_end) ?? 'the end of its term'}.
+                  </p>
+                )}
+                {!usage.cancels_at_period_end && usage.scheduled_plan_id !== null && (
+                  <p className="subscription-next-billing" role="status">
+                    Your plan is scheduled to change to {plans.find(plan => plan.id === usage.scheduled_plan_id)?.name ?? 'another plan'} on {formatDate(usage.term_end) ?? 'the end of its term'}.
+                  </p>
+                )}
+              </>
+            ) : (
+              <p className="subscription-error" role="alert">
+                Usage details are unavailable. Every student account should have an active Free plan; please contact support if this continues.
+              </p>
+            )}
+            </section>
+          </>
         ) : (
           <p role="alert">No current subscription was returned.</p>
         )}
