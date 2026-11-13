@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes import (
     admin_activity,
+    admin_metrics,
     admin_users,
     auth,
     health,
@@ -70,3 +71,4 @@ app.include_router(admin_users.subscription_plans_router, prefix=PREFIX)
 app.include_router(review_requests.router, prefix=PREFIX)
 app.include_router(teacher.router, prefix=PREFIX)
 app.include_router(admin_activity.router, prefix=PREFIX)
+app.include_router(admin_metrics.router, prefix=PREFIX)
