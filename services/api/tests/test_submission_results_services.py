@@ -245,3 +245,97 @@ def test_detail_includes_active_review_request(db):
     assert detail.review_request.status == ReviewRequestStatus.pending
     assert (detail.review_request.task_1.response_id, detail.review_request.task_1.student_comment) == (1, "Check my coherence")
     assert detail.review_request.task_2.response_id == 2
+
+
+
+
+# PLAN RULES (history limits and detailed feedback)
+
+FULL = svc.HistoryRules(limit=None, months=None, detailed_feedback=True)
+FREE = svc.HistoryRules(limit=5, months=None, detailed_feedback=False)
+TWELVE_MONTHS = svc.HistoryRules(limit=None, months=12, detailed_feedback=True)
+CUTOFF = START - timedelta(days=365)
+
+
+def test_list_applies_history_limits_to_the_query(db, monkeypatch):
+    monkeypatch.setattr(svc, "history_cutoff", lambda rules: CUTOFF if rules.months else None)
+    db.scalars.side_effect = [rows([])]
+
+    svc.list_submission_summaries_for_student(db, student_id=42, rules=FREE)
+    assert_sql(db.scalars.call_args.args[0], "ORDER BY submissions.submitted_at DESC, submissions.id DESC", "LIMIT 5")
+
+    db.scalars.side_effect = [rows([])]
+    svc.list_submission_summaries_for_student(db, student_id=42, rules=TWELVE_MONTHS)
+    sql = db.scalars.call_args.args[0]
+    assert_sql(sql, "submissions.submitted_at >= '2025-10-01 00:00:00+00:00'")
+    assert "LIMIT" not in str(sql)
+
+
+@pytest.mark.parametrize("rules, has_criteria", [(FULL, True), (FREE, False)])
+def test_list_hides_criteria_bands_without_detailed_feedback(db, monkeypatch, rules, has_criteria):
+    monkeypatch.setattr(svc, "history_cutoff", lambda rules: None)
+    db.scalars.side_effect = [
+        rows([submission(100)]),
+        rows([response(1), response(2, task_type_id=2)]),
+        rows([result(1), result(2)]),
+    ]
+
+    [summary] = svc.list_submission_summaries_for_student(db, student_id=42, rules=rules)
+
+    assert (summary.task_1.criteria is not None) is has_criteria
+    assert (summary.task_2.criteria is not None) is has_criteria
+    assert summary.task_1.overall_band == 6.5   # the overall band is always shown
+
+
+def detail_queries(db):
+    db.scalars.side_effect = [
+        rows([response(1), response(2, task_type_id=2)]),
+        rows([result(1), result(2)]),
+        rows([]),
+    ]
+
+
+def test_detail_hides_criteria_without_detailed_feedback(db, monkeypatch):
+    monkeypatch.setattr(svc, "history_cutoff", lambda rules: None)
+    db.scalar.side_effect = [submission(100), 0]   # the exam, then how many newer exams the Student has
+    detail_queries(db)
+
+    detail = svc.get_submission_detail_for_student(db, student_id=42, submission_id=100, rules=FREE)
+
+    for task in (detail.task_1, detail.task_2):
+        assert task.criteria is None
+        assert task.result.criteria == ()
+        assert (task.result.overall_band, task.result.feedback_summary) == (6.5, "Summary r1")
+
+
+def test_detail_hides_exam_older_than_the_most_recent_n(db, monkeypatch):
+    monkeypatch.setattr(svc, "history_cutoff", lambda rules: None)
+    db.scalar.side_effect = [submission(100), 5]   # five newer exams, the plan shows five
+
+    with pytest.raises(svc.SubmissionHistoryLimitedError):
+        svc.get_submission_detail_for_student(db, student_id=42, submission_id=100, rules=FREE)
+
+    assert_sql(
+        db.scalar.call_args.args[0],
+        "submissions.user_id = 42",
+        "submissions.status = 'submitted'",
+        "submissions.submitted_at > '2026-10-01 00:55:00+00:00' OR submissions.submitted_at = '2026-10-01 00:55:00+00:00' AND submissions.id > 100",
+    )
+
+
+def test_detail_hides_exam_older_than_the_plan_allows(db, monkeypatch):
+    monkeypatch.setattr(svc, "history_cutoff", lambda rules: START + timedelta(hours=1))   # after this exam
+    db.scalar.side_effect = [submission(100)]
+
+    with pytest.raises(svc.SubmissionHistoryLimitedError):
+        svc.get_submission_detail_for_student(db, student_id=42, submission_id=100, rules=TWELVE_MONTHS)
+
+
+def test_detail_within_history_limits_keeps_full_feedback(db, monkeypatch):
+    monkeypatch.setattr(svc, "history_cutoff", lambda rules: CUTOFF)
+    db.scalar.side_effect = [submission(100)]
+    detail_queries(db)
+
+    detail = svc.get_submission_detail_for_student(db, student_id=42, submission_id=100, rules=TWELVE_MONTHS)
+
+    assert len(detail.task_1.result.criteria) == 4

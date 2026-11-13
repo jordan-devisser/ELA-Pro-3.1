@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 import app.api.routes.submissions as routes
 import app.main as main
 import app.services.submission_results as svc
+from app.services.subscription_usage import HistoryRules, NoActiveSubscriptionError
 from app.core.auth import get_current_user
 from app.db.session import get_db
 from app.schemas.submission import ExamType
@@ -17,6 +18,7 @@ from app.schemas.submission_results import SubmissionGradingState as ExamState, 
 
 NOW = datetime(2026, 10, 18, tzinfo=timezone.utc)
 BASE = "/api/v1/student/me/submissions"
+RULES = HistoryRules(limit=5, months=None, detailed_feedback=False)
 
 TASK_FIELDS = dict(
     response_id=1, task_id=11, task_type_id=1, task_type_name="Academic Task 1", task_number=1, word_count=180,
@@ -58,9 +60,13 @@ def api(monkeypatch):
     main.app.dependency_overrides[get_current_user] = lambda: current
     monkeypatch.setattr(main.settings, "environment", "test")
 
+    # The student's plan rules (tested in test_subscription_usage.py)
+    rules = Mock(return_value=RULES)
+    monkeypatch.setattr(routes, "get_history_rules", rules)
+
     try:
-        with TestClient(main.app) as client:
-            yield NS(client=client, db=db, current=current)
+         with TestClient(main.app) as client:
+            yield NS(client=client, db=db, current=current, rules=rules)
     finally:
         main.app.dependency_overrides.clear()
         main.app.dependency_overrides.update(overrides)
@@ -79,7 +85,8 @@ def test_list_returns_summaries(api, monkeypatch):
         "task_response": 6.0, "coherence_cohesion": 7.0, "lexical_resource": 6.0, "grammatical_range_accuracy": 7.0,
     }
     assert (body[0]["grading_state"], body[0]["task_2"]["criteria"]) == ("pending", None)
-    service.assert_called_once_with(api.db, student_id=42)
+    service.assert_called_once_with(api.db, student_id=42, rules=RULES)
+    api.rules.assert_called_once_with(api.db, student_id=42)
 
 
 def test_list_with_no_submissions_returns_empty_list(api, monkeypatch):
@@ -103,12 +110,13 @@ def test_detail_returns_feedback(api, monkeypatch):
         {"start_offset": 0, "end_offset": 4, "quoted_text": "Cars", "feedback": "Good"},
     ]
     assert response.json()["task_2"]["result"] is None
-    service.assert_called_once_with(api.db, student_id=42, submission_id=100)
+    service.assert_called_once_with(api.db, student_id=42, submission_id=100, rules=RULES)
 
 
 @pytest.mark.parametrize("error, status", [
     (svc.SubmissionResultsNotFoundError(), 404),
     (svc.SubmissionResultsUnavailableError("Bad shape"), 503),
+    (svc.SubmissionHistoryLimitedError(), 403),
 ])
 def test_detail_errors(api, monkeypatch, error, status):
     monkeypatch.setattr(routes, "get_submission_detail_for_student", Mock(side_effect=error))
@@ -116,6 +124,17 @@ def test_detail_errors(api, monkeypatch, error, status):
     response = api.client.get(BASE + "/100")
 
     assert response.status_code == status
+    if status == 403:
+        assert response.json()["detail"]["code"] == "history_limited"
+
+
+@pytest.mark.parametrize("path", [BASE, BASE + "/100"])
+def test_results_without_active_subscription_fail(api, monkeypatch, path):
+    api.rules.side_effect = NoActiveSubscriptionError()
+    monkeypatch.setattr(routes, "list_submission_summaries_for_student", Mock())
+    monkeypatch.setattr(routes, "get_submission_detail_for_student", Mock())
+
+    assert api.client.get(path).status_code == 500
 
 
 def test_current_exam_route_is_not_mistaken_for_a_submission_id(api, monkeypatch):

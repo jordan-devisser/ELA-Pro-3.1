@@ -30,6 +30,7 @@ class AuditedTable(StrEnum):
     SUBMISSIONS = "submissions"
     REVIEW_REQUESTS = "review_requests"
     RESULTS_OVERALL = "results_overall"
+    EXTRA_REVIEW_PURCHASES = "extra_review_purchases"
 
 
 class AuditAction(StrEnum):
@@ -87,6 +88,10 @@ class ActivityEvent(StrEnum):
     RESULT_TEACHER_GRADED = "result.teacher_graded"
     RESULT_UPDATED = "result.updated"
     RESULT_DELETED = "result.deleted"
+    # extra_review_purchases
+    EXTRA_REVIEW_PURCHASED = "extra_review.purchased"
+    EXTRA_REVIEW_UPDATED = "extra_review.updated"
+    EXTRA_REVIEW_DELETED = "extra_review.deleted"
 
 class ActivityFilterParams(BaseModel):
     # Filters shared by the activity feed and PDF reports

@@ -194,6 +194,7 @@ class Users(Base):
     tasks_created_by: Mapped[list['Tasks']] = relationship('Tasks', foreign_keys='[Tasks.created_by]', back_populates='users')
     tasks_updated_by: Mapped[list['Tasks']] = relationship('Tasks', foreign_keys='[Tasks.updated_by]', back_populates='users_')
     user_identities: Mapped[list['UserIdentities']] = relationship('UserIdentities', back_populates='user')
+    extra_review_purchases: Mapped[list['ExtraReviewPurchases']] = relationship('ExtraReviewPurchases', back_populates='user')
     results_overall: Mapped[list['ResultsOverall']] = relationship('ResultsOverall', back_populates='users')
     review_requests: Mapped[list['ReviewRequests']] = relationship('ReviewRequests', back_populates='users')
 
@@ -260,6 +261,7 @@ class Submissions(Base):
     submitted_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
 
     user: Mapped['Users'] = relationship('Users', back_populates='submissions')
+    extra_review_purchases: Mapped[list['ExtraReviewPurchases']] = relationship('ExtraReviewPurchases', back_populates='submission')
     submission_drafts: Mapped[list['SubmissionDrafts']] = relationship('SubmissionDrafts', back_populates='submission')
     submission_responses: Mapped[list['SubmissionResponses']] = relationship('SubmissionResponses', back_populates='submission')
 
@@ -292,6 +294,7 @@ class Subscriptions(Base):
     scheduled_plan: Mapped[Optional['SubscriptionPlans']] = relationship('SubscriptionPlans', foreign_keys=[scheduled_plan_id], back_populates='subscriptions_scheduled_plan')
     status: Mapped['SubscriptionStatuses'] = relationship('SubscriptionStatuses', back_populates='subscriptions')
     user: Mapped['Users'] = relationship('Users', back_populates='subscriptions')
+    extra_review_purchases: Mapped[list['ExtraReviewPurchases']] = relationship('ExtraReviewPurchases', back_populates='subscription')
 
 
 class Tasks(Base):
@@ -340,6 +343,29 @@ class UserIdentities(Base):
     password_hash: Mapped[Optional[str]] = mapped_column(Text)
 
     user: Mapped['Users'] = relationship('Users', back_populates='user_identities')
+
+
+class ExtraReviewPurchases(Base):
+    __tablename__ = 'extra_review_purchases'
+    __table_args__ = (
+        CheckConstraint('price >= 0::numeric', name='extra_review_purchases_price_check'),
+        ForeignKeyConstraint(['submission_id'], ['submissions.id'], name='extra_review_purchases_submission_id_fkey'),
+        ForeignKeyConstraint(['subscription_id'], ['subscriptions.id'], name='extra_review_purchases_subscription_id_fkey'),
+        ForeignKeyConstraint(['user_id'], ['users.id'], name='extra_review_purchases_user_id_fkey'),
+        PrimaryKeyConstraint('id', name='extra_review_purchases_pkey'),
+        Index('ix_extra_review_purchases_user', 'user_id', 'purchased_at')
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True, start=1, increment=1, minvalue=1, maxvalue=9223372036854775807, cycle=False, cache=1), primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    subscription_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    submission_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    price: Mapped[decimal.Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    purchased_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, server_default=text('now()'))
+
+    submission: Mapped['Submissions'] = relationship('Submissions', back_populates='extra_review_purchases')
+    subscription: Mapped['Subscriptions'] = relationship('Subscriptions', back_populates='extra_review_purchases')
+    user: Mapped['Users'] = relationship('Users', back_populates='extra_review_purchases')
 
 
 class SubmissionDrafts(Base):

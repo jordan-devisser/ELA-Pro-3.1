@@ -78,6 +78,37 @@ def test_current_subscription_endpoint_uses_authenticated_student(api, monkeypat
     service.assert_called_once_with(api.db, student_id=42)
 
 
+def test_usage_endpoint_returns_this_months_usage(api, monkeypatch):
+    usage = Mock()
+    service = Mock(return_value=usage)
+    build = Mock(return_value={
+        "subscription_id": 100, "plan_id": 2, "plan_name": "Standard", "billing_interval": "month",
+        "term_start": NOW, "term_end": EXPIRES, "cancels_at_period_end": False, "scheduled_plan_id": None,
+        "usage_period_start": NOW, "usage_period_end": EXPIRES,
+        "submissions": {"used": 3, "limit": 30},
+        "reviews": {"used": 0, "limit": 0, "included": 0, "extra_purchased": 0, "can_buy_extra": True, "extra_price": "9.99"},
+        "history": {"visible_exams": None, "visible_months": 12},
+        "detailed_feedback": True,
+    })
+    monkeypatch.setattr(routes, "get_plan_usage", service)
+    monkeypatch.setattr(routes, "build_usage_response", build)
+
+    response = api.client.get(BASE + "/usage")
+
+    assert response.status_code == status.HTTP_200_OK
+    assert response.json()["submissions"] == {"used": 3, "limit": 30}
+    assert response.json()["usage_period_end"] == "2026-05-20T00:00:00Z"
+    service.assert_called_once_with(api.db, student_id=42)
+    build.assert_called_once_with(usage)
+    api.db.commit.assert_called_once()   # keeps a term rolled over while working out the usage
+
+
+def test_usage_endpoint_without_active_subscription(api, monkeypatch):
+    monkeypatch.setattr(routes, "get_plan_usage", Mock(side_effect=routes.NoActiveSubscriptionError()))
+
+    assert api.client.get(BASE + "/usage").status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
+
+
 def test_subscription_history_endpoint_uses_authenticated_student(api, monkeypatch):
     expected = [make_subscription_response()]
     service = Mock(return_value=expected)
@@ -194,6 +225,7 @@ def test_resume_endpoint_uses_authenticated_student_id(api, monkeypatch):
         ("POST", BASE + "/change-plan", {"plan_id": 2}),
         ("POST", BASE + "/100/cancel", None),
         ("POST", BASE + "/100/resume", None),
+        ("GET", BASE + "/usage", None),
     ],
 )
 def test_subscription_endpoints_reject_non_students(api, method, path, json):

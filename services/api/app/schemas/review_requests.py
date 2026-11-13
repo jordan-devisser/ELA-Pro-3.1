@@ -24,6 +24,8 @@ class ReviewRequestStatus(str, Enum):
 class ReviewRequestCreateRequest(BaseModel):
     task_1_comment: str | None = Field(default=None, max_length=REVIEW_COMMENT_MAX_CHARS)
     task_2_comment: str | None = Field(default=None, max_length=REVIEW_COMMENT_MAX_CHARS)
+    # Buy an extra review if the plan's reviews for this month are used up. Ignored while reviews are left.
+    buy_extra: bool = False
 
     @field_validator("task_1_comment", "task_2_comment", mode="before")
     @classmethod
