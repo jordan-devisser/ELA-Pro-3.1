@@ -17,6 +17,8 @@ type SubscriptionPlan = string
 type SubscriptionStatus = 'Active' | 'Cancelled' | 'Expired'
 type SubscriptionPlanFilter = string
 type SubscriptionCycleFilter = string
+type UserSortKey = 'id' | 'name' | 'role' | 'email' | 'plan' | 'status' | 'joined'
+type SortDirection = 'asc' | 'desc'
 
 interface AdminUser {
   id: string
@@ -27,6 +29,7 @@ interface AdminUser {
   plan: string
   status: 'Active' | 'Inactive'
   joined: string
+  joinedAt: string
 }
 
 interface PreregisteredUserResponse {
@@ -303,6 +306,10 @@ function Chart({ data, color, formatValue }: {
 function AdminDashboard({ firstName }: AdminDashboardProps) {
   const { instance, accounts } = useMsal()
   const [activeTab, setActiveTab] = useState<AdminTab>('users')
+  const [userSort, setUserSort] = useState<{ key: UserSortKey; direction: SortDirection }>({
+    key: 'id',
+    direction: 'asc',
+  })
   const [activityTable, setActivityTable] = useState('')
   const [activityActorId, setActivityActorId] = useState('')
   const [activitySinceDate, setActivitySinceDate] = useState('')
@@ -354,6 +361,23 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
       user.id.toLocaleLowerCase().includes(normalizedSearch) ||
       user.name.toLocaleLowerCase().includes(normalizedSearch)),
   )
+  const sortedUsers = [...filteredUsers].sort((left, right) => {
+    const comparison = userSort.key === 'id'
+      ? left.userId - right.userId
+      : userSort.key === 'joined'
+        ? new Date(left.joinedAt).getTime() - new Date(right.joinedAt).getTime()
+        : left[userSort.key].localeCompare(right[userSort.key], undefined, { sensitivity: 'base' })
+    const directedComparison = userSort.direction === 'asc' ? comparison : -comparison
+    if (directedComparison !== 0) return directedComparison
+    if (['role', 'plan', 'status'].includes(userSort.key)) return left.userId - right.userId
+    return 0
+  })
+  const toggleUserSort = (key: UserSortKey) => {
+    setUserSort(current => ({
+      key,
+      direction: current.key === key && current.direction === 'asc' ? 'desc' : 'asc',
+    }))
+  }
   const currentDate = new Intl.DateTimeFormat(undefined, {
     weekday: 'long',
     month: 'long',
@@ -611,6 +635,7 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
               day: 'numeric',
               year: 'numeric',
             }).format(new Date(user.created_at)),
+            joinedAt: user.created_at,
           })))
           setSubscriptionPlans(plans)
           setSubscriptions(studentSubscriptions)
@@ -842,6 +867,7 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
         plan: ' ',
         status: createdUser.is_active ? 'Active' : 'Inactive',
         joined,
+        joinedAt: new Date().toISOString(),
       }, ...(current ?? [])])
       setNewUserFirstName('')
       setNewUserLastName('')
@@ -951,9 +977,37 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
             <table className="admin-table">
               <thead>
                 <tr>
-                  {['ID', 'Name', 'Role', 'Email', 'Plan', 'Status', 'Joined', ''].map(heading => (
-                    <th key={heading} scope="col">{heading}</th>
+                  {([
+                    ['id', 'ID'],
+                    ['name', 'Name'],
+                    ['role', 'Role'],
+                    ['email', 'Email'],
+                    ['plan', 'Plan'],
+                    ['status', 'Status'],
+                    ['joined', 'Joined'],
+                  ] as const).map(([key, heading]) => (
+                    <th
+                      aria-sort={userSort.key === key
+                        ? userSort.direction === 'asc' ? 'ascending' : 'descending'
+                        : 'none'}
+                      className={userSort.key === key ? 'admin-table-sort-active' : undefined}
+                      key={key}
+                      scope="col"
+                    >
+                      <button
+                        aria-label={`Sort by ${heading}${userSort.key === key ? `, currently ${userSort.direction === 'asc' ? 'ascending' : 'descending'}` : ''}`}
+                        className="admin-sort-button"
+                        onClick={() => toggleUserSort(key)}
+                        type="button"
+                      >
+                        {heading}
+                        <span aria-hidden="true">
+                          {userSort.key === key ? userSort.direction === 'asc' ? ' ▲' : ' ▼' : ' ↕'}
+                        </span>
+                      </button>
+                    </th>
                   ))}
+                  <th scope="col" />
                 </tr>
               </thead>
               <tbody>
@@ -961,7 +1015,7 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
                   <tr><td colSpan={8}>{userLoadError ? 'Users could not be loaded.' : 'Loading users...'}</td></tr>
                 ) : filteredUsers.length === 0 ? (
                   <tr><td colSpan={8}>No users match your search.</td></tr>
-                ) : filteredUsers.map(user => (
+                ) : sortedUsers.map(user => (
                   <tr key={user.id}>
                     <td className="admin-mono">{user.id}</td>
                     <td className="admin-strong admin-nowrap">{user.name}</td>
