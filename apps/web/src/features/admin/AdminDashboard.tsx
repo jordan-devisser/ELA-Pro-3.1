@@ -165,6 +165,7 @@ const SUBSCRIPTION_PLANS_PATH = '/api/v1/admin/subscription-plans'
 const ADMIN_ACTIVITY_PATH = '/api/v1/admin/activity'
 const ADMIN_METRICS_PATH = '/api/v1/admin/metrics'
 const ACTIVITY_PAGE_SIZES = [10, 25, 50, 100, 200] as const
+const USER_PAGE_SIZES = [10, 25, 50, 100] as const
 const ACTIVITY_TABLES: { value: ActivityTable; label: string }[] = [
   { value: 'users', label: 'Users' },
   { value: 'subscriptions', label: 'Subscriptions' },
@@ -450,6 +451,10 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
   const [isNewSignupsOpen, setIsNewSignupsOpen] = useState(false)
   const [filterRole, setFilterRole] = useState<'All' | UserRole>('All')
   const [users, setUsers] = useState<AdminUser[] | null>(null)
+  const [userPageSize, setUserPageSize] = useState<(typeof USER_PAGE_SIZES)[number]>(10)
+  const [userPage, setUserPage] = useState(0)
+  const [subscriptionPageSize, setSubscriptionPageSize] = useState<(typeof USER_PAGE_SIZES)[number]>(10)
+  const [subscriptionPage, setSubscriptionPage] = useState(0)
   const [userLoadError, setUserLoadError] = useState<string | null>(null)
   const [subscriptionLoadError, setSubscriptionLoadError] = useState<string | null>(null)
   const [editingUserId, setEditingUserId] = useState<string | null>(null)
@@ -493,7 +498,20 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
     if (['role', 'plan', 'status'].includes(userSort.key)) return left.userId - right.userId
     return 0
   })
+  const userPageCount = Math.max(1, Math.ceil(sortedUsers.length / userPageSize))
+  const displayedUserPage = Math.min(userPage, userPageCount - 1)
+  const paginatedUsers = sortedUsers.slice(
+    displayedUserPage * userPageSize,
+    (displayedUserPage + 1) * userPageSize,
+  )
+  const firstUserRow = sortedUsers.length === 0 ? 0 : displayedUserPage * userPageSize + 1
+  const lastUserRow = Math.min((displayedUserPage + 1) * userPageSize, sortedUsers.length)
+  useEffect(() => {
+    if (userPage !== displayedUserPage) setUserPage(displayedUserPage)
+  }, [displayedUserPage, userPage])
+
   const toggleUserSort = (key: UserSortKey) => {
+    setUserPage(0)
     setUserSort(current => ({
       key,
       direction: current.key === key && current.direction === 'asc' ? 'desc' : 'asc',
@@ -558,7 +576,25 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
     }
     return 0
   })
+  const subscriptionPageCount = Math.max(1, Math.ceil(sortedSubscriptions.length / subscriptionPageSize))
+  const displayedSubscriptionPage = Math.min(subscriptionPage, subscriptionPageCount - 1)
+  const paginatedSubscriptions = sortedSubscriptions.slice(
+    displayedSubscriptionPage * subscriptionPageSize,
+    (displayedSubscriptionPage + 1) * subscriptionPageSize,
+  )
+  const firstSubscriptionRow = sortedSubscriptions.length === 0
+    ? 0
+    : displayedSubscriptionPage * subscriptionPageSize + 1
+  const lastSubscriptionRow = Math.min(
+    (displayedSubscriptionPage + 1) * subscriptionPageSize,
+    sortedSubscriptions.length,
+  )
+  useEffect(() => {
+    if (subscriptionPage !== displayedSubscriptionPage) setSubscriptionPage(displayedSubscriptionPage)
+  }, [displayedSubscriptionPage, subscriptionPage])
+
   const toggleSubscriptionSort = (key: SubscriptionSortKey) => {
+    setSubscriptionPage(0)
     setSubscriptionSort(current => ({
       key,
       direction: current.key === key && current.direction === 'asc' ? 'desc' : 'asc',
@@ -1244,7 +1280,10 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
             <select
               className="admin-filter"
               id="admin-role-filter"
-              onChange={event => setFilterRole(event.target.value as 'All' | UserRole)}
+              onChange={event => {
+                setFilterRole(event.target.value as 'All' | UserRole)
+                setUserPage(0)
+              }}
               value={filterRole}
             >
               <option>All</option>
@@ -1256,11 +1295,26 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
             <input
               className="admin-search"
               id="admin-user-search"
-              onChange={event => setUserSearch(event.target.value)}
+              onChange={event => {
+                setUserSearch(event.target.value)
+                setUserPage(0)
+              }}
               placeholder="Search by ID or name"
               type="search"
               value={userSearch}
             />
+            <label className="admin-filter-label" htmlFor="admin-user-page-size">Rows per page</label>
+            <select
+              className="admin-filter"
+              id="admin-user-page-size"
+              onChange={event => {
+                setUserPageSize(Number(event.target.value) as (typeof USER_PAGE_SIZES)[number])
+                setUserPage(0)
+              }}
+              value={userPageSize}
+            >
+              {USER_PAGE_SIZES.map(size => <option key={size} value={size}>{size}</option>)}
+            </select>
             <span className="admin-user-count">{users === null ? '—' : filteredUsers.length} users</span>
             {userLoadError && <span role="alert">{userLoadError}</span>}
             <button
@@ -1316,7 +1370,7 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
                   <tr><td colSpan={8}>{userLoadError ? 'Users could not be loaded.' : 'Loading users...'}</td></tr>
                 ) : filteredUsers.length === 0 ? (
                   <tr><td colSpan={8}>No users match your search.</td></tr>
-                ) : sortedUsers.map(user => (
+                ) : paginatedUsers.map(user => (
                   <tr key={user.id}>
                     <td className="admin-mono">{user.id}</td>
                     <td className="admin-strong admin-nowrap">{user.name}</td>
@@ -1342,6 +1396,54 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
               </tbody>
             </table>
           </div>
+          {users !== null && filteredUsers.length > 0 && (
+            <nav className="admin-user-pagination" aria-label="User table pages">
+              <span className="admin-user-page-range">
+                Showing {firstUserRow}–{lastUserRow} of {filteredUsers.length}
+              </span>
+              <div className="admin-user-page-controls">
+                <button
+                  aria-label="First page"
+                  className="admin-page-button"
+                  disabled={displayedUserPage === 0}
+                  onClick={() => setUserPage(0)}
+                  type="button"
+                >
+                  «
+                </button>
+                <button
+                  aria-label="Previous page"
+                  className="admin-page-button"
+                  disabled={displayedUserPage === 0}
+                  onClick={() => setUserPage(displayedUserPage - 1)}
+                  type="button"
+                >
+                  ‹
+                </button>
+                <span className="admin-page-indicator">
+                  Page {displayedUserPage + 1} of {userPageCount}
+                </span>
+                <button
+                  aria-label="Next page"
+                  className="admin-page-button"
+                  disabled={displayedUserPage >= userPageCount - 1}
+                  onClick={() => setUserPage(displayedUserPage + 1)}
+                  type="button"
+                >
+                  ›
+                </button>
+                <button
+                  aria-label="Last page"
+                  className="admin-page-button"
+                  disabled={displayedUserPage >= userPageCount - 1}
+                  onClick={() => setUserPage(userPageCount - 1)}
+                  type="button"
+                >
+                  »
+                </button>
+              </div>
+            </nav>
+          )}
         </section>
       )}
 
@@ -1519,7 +1621,10 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
               <select
                 className="admin-filter"
                 id="admin-subscription-plan-filter"
-                onChange={event => setFilterSubscriptionPlan(event.target.value as SubscriptionPlanFilter)}
+                onChange={event => {
+                  setFilterSubscriptionPlan(event.target.value as SubscriptionPlanFilter)
+                  setSubscriptionPage(0)
+                }}
                 value={filterSubscriptionPlan}
               >
                 <option>All</option>
@@ -1529,7 +1634,10 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
               <select
                 className="admin-filter"
                 id="admin-subscription-cycle-filter"
-                onChange={event => setFilterSubscriptionCycle(event.target.value as SubscriptionCycleFilter)}
+                onChange={event => {
+                  setFilterSubscriptionCycle(event.target.value as SubscriptionCycleFilter)
+                  setSubscriptionPage(0)
+                }}
                 value={filterSubscriptionCycle}
               >
                 <option>All</option>
@@ -1539,11 +1647,26 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
               <input
                 className="admin-search"
                 id="admin-subscription-student-search"
-                onChange={event => setStudentSearch(event.target.value)}
+                onChange={event => {
+                  setStudentSearch(event.target.value)
+                  setSubscriptionPage(0)
+                }}
                 placeholder="Search by ID or name"
                 type="search"
                 value={studentSearch}
               />
+              <label className="admin-filter-label" htmlFor="admin-subscription-page-size">Rows per page</label>
+              <select
+                className="admin-filter"
+                id="admin-subscription-page-size"
+                onChange={event => {
+                  setSubscriptionPageSize(Number(event.target.value) as (typeof USER_PAGE_SIZES)[number])
+                  setSubscriptionPage(0)
+                }}
+                value={subscriptionPageSize}
+              >
+                {USER_PAGE_SIZES.map(size => <option key={size} value={size}>{size}</option>)}
+              </select>
             </div>
             <div className="admin-table-scroll">
               <table className="admin-table">
@@ -1589,7 +1712,7 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
                     <tr><td colSpan={8}>{subscriptionLoadError ? 'Subscriptions could not be loaded.' : 'Loading subscriptions...'}</td></tr>
                   ) : filteredSubscriptions.length === 0 ? (
                     <tr><td colSpan={8}>No subscriptions match your search and filters.</td></tr>
-                  ) : sortedSubscriptions.map(subscription => (
+                  ) : paginatedSubscriptions.map(subscription => (
                     <tr key={subscription.id}>
                       <td className="admin-mono">{subscription.id}</td>
                       <td className="admin-strong admin-nowrap">{subscription.name}</td>
@@ -1613,6 +1736,54 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
                 </tbody>
               </table>
             </div>
+            {subscriptions !== null && filteredSubscriptions.length > 0 && (
+              <nav className="admin-user-pagination" aria-label="Subscription table pages">
+                <span className="admin-user-page-range">
+                  Showing {firstSubscriptionRow}–{lastSubscriptionRow} of {filteredSubscriptions.length}
+                </span>
+                <div className="admin-user-page-controls">
+                  <button
+                    aria-label="First page"
+                    className="admin-page-button"
+                    disabled={displayedSubscriptionPage === 0}
+                    onClick={() => setSubscriptionPage(0)}
+                    type="button"
+                  >
+                    «
+                  </button>
+                  <button
+                    aria-label="Previous page"
+                    className="admin-page-button"
+                    disabled={displayedSubscriptionPage === 0}
+                    onClick={() => setSubscriptionPage(displayedSubscriptionPage - 1)}
+                    type="button"
+                  >
+                    ‹
+                  </button>
+                  <span className="admin-page-indicator">
+                    Page {displayedSubscriptionPage + 1} of {subscriptionPageCount}
+                  </span>
+                  <button
+                    aria-label="Next page"
+                    className="admin-page-button"
+                    disabled={displayedSubscriptionPage >= subscriptionPageCount - 1}
+                    onClick={() => setSubscriptionPage(displayedSubscriptionPage + 1)}
+                    type="button"
+                  >
+                    ›
+                  </button>
+                  <button
+                    aria-label="Last page"
+                    className="admin-page-button"
+                    disabled={displayedSubscriptionPage >= subscriptionPageCount - 1}
+                    onClick={() => setSubscriptionPage(subscriptionPageCount - 1)}
+                    type="button"
+                  >
+                    »
+                  </button>
+                </div>
+              </nav>
+            )}
           </section>
 
           <section className="admin-panel admin-plan-panel">
