@@ -211,6 +211,8 @@ function TeacherDashboard({ firstName, userID }: TeacherDashboardProps) {
   const [details, setDetails] = useState<Record<number, TeacherSubmissionDetail>>({})
   const [isExportingSubmissions, setIsExportingSubmissions] = useState(false)
   const [submissionExportError, setSubmissionExportError] = useState<string | null>(null)
+  const [submissionPage, setSubmissionPage] = useState(1)
+  const [submissionsPerPage, setSubmissionsPerPage] = useState(10)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [assignmentLoadError, setAssignmentLoadError] = useState<string | null>(null)
@@ -467,14 +469,23 @@ function TeacherDashboard({ firstName, userID }: TeacherDashboardProps) {
     [submissions],
   )
 
-  const filteredSubmissions = useMemo(() => submissions.filter(submission => {
-    const matchesStudent = studentFilter === 'all'
-      || submission.student.user_id === Number(studentFilter)
-    const matchesStatus = statusFilter === 'all'
-      || (statusFilter === 'my-pending' && myPendingSubmissionIds.has(submission.submission_id))
-      || statusDetails(submission).label === statusFilter
-    return matchesStudent && matchesStatus
-  }), [myPendingSubmissionIds, statusFilter, studentFilter, submissions])
+  const filteredSubmissions = useMemo(() => submissions
+    .filter(submission => {
+      const matchesStudent = studentFilter === 'all'
+        || submission.student.user_id === Number(studentFilter)
+      const matchesStatus = statusFilter === 'all'
+        || (statusFilter === 'my-pending' && myPendingSubmissionIds.has(submission.submission_id))
+        || statusDetails(submission).label === statusFilter
+      return matchesStudent && matchesStatus
+    })
+    .sort((a, b) => b.submitted_at.localeCompare(a.submitted_at)),
+  [myPendingSubmissionIds, statusFilter, studentFilter, submissions])
+  const submissionPageCount = Math.max(1, Math.ceil(filteredSubmissions.length / submissionsPerPage))
+  const currentSubmissionPage = Math.min(submissionPage, submissionPageCount)
+  const pageSubmissions = filteredSubmissions.slice(
+    (currentSubmissionPage - 1) * submissionsPerPage,
+    currentSubmissionPage * submissionsPerPage,
+  )
 
   const exportSubmissions = async () => {
     setIsExportingSubmissions(true)
@@ -832,7 +843,13 @@ function TeacherDashboard({ firstName, userID }: TeacherDashboardProps) {
           <div className="teacher-table-toolbar">
             <label>
               <span className="teacher-visually-hidden">Filter by student</span>
-              <select value={studentFilter} onChange={event => setStudentFilter(event.target.value)}>
+              <select
+                value={studentFilter}
+                onChange={event => {
+                  setStudentFilter(event.target.value)
+                  setSubmissionPage(1)
+                }}
+              >
                 <option value="all">All students</option>
                 {studentOptions.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
               </select>
@@ -844,6 +861,7 @@ function TeacherDashboard({ firstName, userID }: TeacherDashboardProps) {
                 onChange={event => {
                   const nextStatus = event.target.value
                   setStatusFilter(nextStatus)
+                  setSubmissionPage(1)
                   if (nextStatus === 'all') {
                     setStudentFilter('all')
                     setExpandedSubmission(null)
@@ -889,7 +907,7 @@ function TeacherDashboard({ firstName, userID }: TeacherDashboardProps) {
                 {!loading && !loadError && filteredSubmissions.length === 0 && (
                   <tr><td className="teacher-empty-state" colSpan={9}>No submissions match these filters.</td></tr>
                 )}
-                {!loading && filteredSubmissions.map((submission, index) => {
+                {!loading && pageSubmissions.map((submission, index) => {
                   const expanded = expandedSubmission === submission.submission_id
                   const detailsId = `${submission.submission_id}-details`
                   const status = statusDetails(submission)
@@ -933,7 +951,7 @@ function TeacherDashboard({ firstName, userID }: TeacherDashboardProps) {
                   return (
                     <Fragment key={submission.submission_id}>
                       <tr
-                        className={`attempt-row${expanded ? ' is-expanded' : ''}${index === filteredSubmissions.length - 1 && !expanded ? ' is-last' : ''}`}
+                        className={`attempt-row${expanded ? ' is-expanded' : ''}${index === pageSubmissions.length - 1 && !expanded ? ' is-last' : ''}`}
                         onClick={() => {
                           setExpandedSubmission(expanded ? null : submission.submission_id)
                           if (!expanded) void loadDetail(submission.submission_id)
@@ -1278,6 +1296,44 @@ function TeacherDashboard({ firstName, userID }: TeacherDashboardProps) {
               </tbody>
             </table>
           </div>
+          {!loading && !loadError && filteredSubmissions.length > 0 && (
+            <nav className="submission-pagination" aria-label="Submission pages">
+              <label>
+                Submissions per page
+                <select
+                  value={submissionsPerPage}
+                  onChange={event => {
+                    setSubmissionsPerPage(Number(event.target.value))
+                    setSubmissionPage(1)
+                  }}
+                >
+                  {[10, 25, 50, 100].map(size => <option key={size} value={size}>{size}</option>)}
+                </select>
+              </label>
+              <div className="submission-pagination-controls">
+                <span>
+                  Showing {(currentSubmissionPage - 1) * submissionsPerPage + 1}–
+                  {Math.min(currentSubmissionPage * submissionsPerPage, filteredSubmissions.length)}
+                  {' '}of {filteredSubmissions.length}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSubmissionPage(currentSubmissionPage - 1)}
+                  disabled={currentSubmissionPage <= 1}
+                >
+                  Previous
+                </button>
+                <span>Page {currentSubmissionPage} of {submissionPageCount}</span>
+                <button
+                  type="button"
+                  onClick={() => setSubmissionPage(currentSubmissionPage + 1)}
+                  disabled={currentSubmissionPage >= submissionPageCount}
+                >
+                  Next
+                </button>
+              </div>
+            </nav>
+          )}
         </section>
       )}
 

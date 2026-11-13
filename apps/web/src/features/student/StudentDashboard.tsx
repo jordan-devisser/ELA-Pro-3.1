@@ -81,6 +81,8 @@ function StudentDashboard({
   const [showAbandonCurrentExamDialog, setShowAbandonCurrentExamDialog] = useState(false)
   const [isExportingSubmissions, setIsExportingSubmissions] = useState(false)
   const [submissionExportError, setSubmissionExportError] = useState<string | null>(null)
+  const [submissionPage, setSubmissionPage] = useState(1)
+  const [submissionsPerPage, setSubmissionsPerPage] = useState(10)
   const {
     exam: currentExam,
     timeRemaining,
@@ -134,6 +136,12 @@ function StudentDashboard({
     }
     return attempts
   }, [currentPlan, sortedAttempts])
+  const submissionPageCount = Math.max(1, Math.ceil(visibleAttempts.length / submissionsPerPage))
+  const currentSubmissionPage = Math.min(submissionPage, submissionPageCount)
+  const pageAttempts = visibleAttempts.slice(
+    (currentSubmissionPage - 1) * submissionsPerPage,
+    currentSubmissionPage * submissionsPerPage,
+  )
   const visibleSubmissionIds = useMemo(
     () => new Set(visibleAttempts.map(attempt => attempt.submission_id)),
     [visibleAttempts],
@@ -650,10 +658,10 @@ function StudentDashboard({
                   </tr>
                 )}
                 {!isLoadingSubmissions && !isLoadingSubscription
-                  && !submissionError && !subscriptionError && visibleAttempts.map((attempt, index) => {
+                  && !submissionError && !subscriptionError && pageAttempts.map((attempt, index) => {
                   const isExpanded = expandedRow === attempt.submission_id
                   const detailsId = `${attempt.submission_id}-details`
-                  const isLast = index === visibleAttempts.length - 1
+                  const isLast = index === pageAttempts.length - 1
                   const status = gradingStatus(attempt.grading_state)
                   const detail = submissionDetails[attempt.submission_id]
                   const reviewRequest = detail?.review_request
@@ -928,6 +936,45 @@ function StudentDashboard({
               </tbody>
             </table>
           </div>
+          {!isLoadingSubmissions && !isLoadingSubscription
+            && !submissionError && !subscriptionError && visibleAttempts.length > 0 && (
+            <nav className="submission-pagination" aria-label="Submission pages">
+              <label>
+                Submissions per page
+                <select
+                  value={submissionsPerPage}
+                  onChange={event => {
+                    setSubmissionsPerPage(Number(event.target.value))
+                    setSubmissionPage(1)
+                  }}
+                >
+                  {[10, 25, 50, 100].map(size => <option key={size} value={size}>{size}</option>)}
+                </select>
+              </label>
+              <div className="submission-pagination-controls">
+                <span>
+                  Showing {(currentSubmissionPage - 1) * submissionsPerPage + 1}–
+                  {Math.min(currentSubmissionPage * submissionsPerPage, visibleAttempts.length)}
+                  {' '}of {visibleAttempts.length}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSubmissionPage(currentSubmissionPage - 1)}
+                  disabled={currentSubmissionPage <= 1}
+                >
+                  Previous
+                </button>
+                <span>Page {currentSubmissionPage} of {submissionPageCount}</span>
+                <button
+                  type="button"
+                  onClick={() => setSubmissionPage(currentSubmissionPage + 1)}
+                  disabled={currentSubmissionPage >= submissionPageCount}
+                >
+                  Next
+                </button>
+              </div>
+            </nav>
+          )}
         </div>
       </div>
 

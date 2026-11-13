@@ -280,6 +280,63 @@ h1 {
   border-radius: 16px;
   background: #ffffff;
 }
+.submission-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  padding: 14px 18px;
+  border-top: 1px solid #f3f4f6;
+  color: #64748b;
+  font-size: 13px;
+}
+.submission-pagination-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.submission-pagination label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.submission-pagination select,
+.submission-pagination button {
+  min-height: 34px;
+  padding: 6px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  background: #ffffff;
+  color: #334155;
+  font: inherit;
+}
+.submission-pagination button {
+  font-weight: 600;
+  cursor: pointer;
+}
+.submission-pagination button:hover:not(:disabled) {
+  background: #f8fafc;
+}
+.submission-pagination button:disabled {
+  color: #94a3b8;
+  cursor: not-allowed;
+}
+.submission-pagination select:focus-visible,
+.submission-pagination button:focus-visible {
+  outline: 3px solid #93c5fd;
+  outline-offset: 2px;
+}
+@media (max-width: 600px) {
+  .submission-pagination {
+    align-items: flex-start;
+  }
+  .submission-pagination-controls {
+    width: 100%;
+    justify-content: flex-start;
+  }
+}
 .exam-attempt-table-scroll {
   overflow-x: auto;
 }
