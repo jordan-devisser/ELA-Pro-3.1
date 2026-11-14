@@ -22,6 +22,8 @@ interface WelcomeBannerProps {
   studentSummary?: StudentSummary | null
   studentSummaryLoading?: boolean
   studentSummaryError?: boolean
+  studentPeriodSubmissionsLoading?: boolean
+  studentPeriodSubmissionsError?: boolean
   studentSubscriptionLoading?: boolean
   studentSubscriptionError?: boolean
   studentRemainingReviews?: number | null
@@ -54,6 +56,8 @@ function WelcomeBanner({
   studentSummary,
   studentSummaryLoading = false,
   studentSummaryError = false,
+  studentPeriodSubmissionsLoading = studentSummaryLoading,
+  studentPeriodSubmissionsError = studentSummaryError,
   studentSubscriptionLoading = false,
   studentSubscriptionError = false,
   studentRemainingReviews = null,
@@ -88,7 +92,14 @@ function WelcomeBanner({
     return value === null ? 'N/A' : String(value)
   }
   const summaryItems = [
-    [formatSummaryValue(summary.monthlySubmissions, studentSummaryLoading, studentSummaryError), 'Current Period Submissions'],
+    [
+      formatSummaryValue(
+        summary.monthlySubmissions,
+        studentPeriodSubmissionsLoading,
+        studentPeriodSubmissionsError,
+      ),
+      'Current Period Submissions',
+    ],
     [
       studentSummaryError
         ? '—'

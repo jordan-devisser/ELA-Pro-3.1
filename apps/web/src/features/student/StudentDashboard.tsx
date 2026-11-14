@@ -238,18 +238,6 @@ function StudentDashboard({
     [trendPoints, visibleSubmissionIds],
   )
   const submissionStats = useMemo(() => {
-    const now = new Date()
-    const periodStart = currentSubscription
-      ? new Date(currentSubscription.start_date)
-      : new Date(now.getFullYear(), now.getMonth(), 1)
-    const periodEnd = currentSubscription?.expires_at
-      ? new Date(currentSubscription.expires_at)
-      : new Date(now.getFullYear(), now.getMonth() + 1, 1)
-    const monthlySubmissions = sortedAttempts.filter(attempt => {
-      if (!attempt.submitted_at) return false
-      const submittedAt = new Date(attempt.submitted_at)
-      return submittedAt >= periodStart && submittedAt < periodEnd
-    }).length
     const scoredSubmissions = sortedAttempts.filter(
       attempt => typeof attempt.overall_band === 'number',
     )
@@ -263,33 +251,29 @@ function StudentDashboard({
 
     return {
       totalSubmissions: sortedAttempts.length,
-      monthlySubmissions,
       averageBand,
-      periodEnd,
     }
-  }, [currentSubscription, sortedAttempts])
-  const isCheckingSubmissionAllowance = isLoadingSubmissions || isLoadingSubscription
-  const isSubmissionAllowanceUnavailable = Boolean(submissionError || subscriptionError)
-    || (!isCheckingSubmissionAllowance && (!currentSubscription || !currentPlan))
+  }, [sortedAttempts])
+  const isCheckingSubmissionAllowance = isLoadingSubmissions
+    || isLoadingSubscription
+    || isLoadingSubscriptionUsage
+  const isSubmissionAllowanceUnavailable = Boolean(
+    submissionError || subscriptionError || subscriptionUsageError,
+  ) || (!isCheckingSubmissionAllowance && (!currentSubscription || !currentPlan || !subscriptionUsage))
   const hasNoRemainingSubmissions = !isCheckingSubmissionAllowance
     && !isSubmissionAllowanceUnavailable
-    && currentPlan !== undefined
-    && currentPlan.submissions_per_month !== null
-    && submissionStats.monthlySubmissions >= currentPlan.submissions_per_month
+    && subscriptionUsage !== null
+    && subscriptionUsage.submissions.limit !== null
+    && subscriptionUsage.submissions.used >= subscriptionUsage.submissions.limit
   const canStartNewExam = !isLoadingCurrentExam
     && !isCheckingSubmissionAllowance
     && !isSubmissionAllowanceUnavailable
     && !hasNoRemainingSubmissions
-  const subscriptionExpiry = currentSubscription?.expires_at
-    ? new Date(currentSubscription.expires_at)
+  const submissionResetDate = subscriptionUsage
+    ? formatDate(subscriptionUsage.usage_period_end)
     : null
-  const submissionResetDate = subscriptionExpiry && subscriptionExpiry > new Date()
-    ? subscriptionExpiry
-    : submissionStats.periodEnd
   const submissionLimitMessage = hasNoRemainingSubmissions
-    ? `You have no remaining submissions. Your allowance resets on ${
-      submissionResetDate ? formatDate(submissionResetDate.toISOString()) : 'a date unavailable for this plan'
-    }.`
+    ? `You have no remaining submissions. Your allowance resets on ${submissionResetDate ?? 'a date unavailable for this plan'}.`
     : null
   const submissionAllowanceMessage = isSubmissionAllowanceUnavailable
     ? 'Your subscription allowance could not be verified. Please try again before starting a new exam.'
@@ -355,17 +339,19 @@ function StudentDashboard({
           totalSubmissions: isLoadingSubmissions || submissionError
             ? null
             : submissionStats.totalSubmissions,
-          monthlySubmissions: isLoadingSubmissions || submissionError
+          monthlySubmissions: isLoadingSubscriptionUsage || subscriptionUsageError
             ? null
-            : submissionStats.monthlySubmissions,
-          submissionLimit: currentPlan?.submissions_per_month ?? null,
-          submissionLimitKnown: Boolean(currentPlan),
+            : subscriptionUsage?.submissions.used ?? null,
+          submissionLimit: subscriptionUsage?.submissions.limit ?? null,
+          submissionLimitKnown: Boolean(subscriptionUsage),
           averageBandScore: isLoadingSubmissions || submissionError
             ? null
             : submissionStats.averageBand,
         }}
         studentSummaryLoading={isLoadingSubmissions}
         studentSummaryError={Boolean(submissionError)}
+        studentPeriodSubmissionsLoading={isLoadingSubscriptionUsage}
+        studentPeriodSubmissionsError={Boolean(subscriptionUsageError)}
         studentSubscriptionLoading={isLoadingSubscription}
         studentSubscriptionError={Boolean(subscriptionError)}
         studentRemainingReviews={remainingReviews}
