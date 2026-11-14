@@ -67,6 +67,12 @@ interface AdminUserResponse {
   } | null
 }
 
+interface AdminUserMutationResponse {
+  id: number
+  role: 'student' | 'teacher' | 'admin'
+  is_active: boolean
+}
+
 interface SubscriptionPlanResponse {
   id: number
   name: string
@@ -301,6 +307,14 @@ function isActivityItem(value: unknown): value is ActivityItem {
     item.changed_fields.every(field => typeof field === 'string')
 }
 
+function isAdminUserMutationResponse(value: unknown): value is AdminUserMutationResponse {
+  if (!value || typeof value !== 'object') return false
+  const user = value as Partial<AdminUserMutationResponse>
+  return typeof user.id === 'number' &&
+    ['student', 'teacher', 'admin'].includes(user.role ?? '') &&
+    typeof user.is_active === 'boolean'
+}
+
 function formatActivityDate(value: string): string {
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return 'Unknown date'
@@ -476,10 +490,10 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
   const [userLoadError, setUserLoadError] = useState<string | null>(null)
   const [subscriptionLoadError, setSubscriptionLoadError] = useState<string | null>(null)
   const [editingUserId, setEditingUserId] = useState<string | null>(null)
-  const [draftUserName, setDraftUserName] = useState('')
   const [draftUserRole, setDraftUserRole] = useState<UserRole>('Student')
-  const [draftUserEmail, setDraftUserEmail] = useState('')
   const [draftUserStatus, setDraftUserStatus] = useState<AdminUser['status']>('Active')
+  const [userMutationError, setUserMutationError] = useState<string | null>(null)
+  const [isSavingUser, setIsSavingUser] = useState(false)
   const [isAddUserOpen, setIsAddUserOpen] = useState(false)
   const [newUserFirstName, setNewUserFirstName] = useState('')
   const [newUserLastName, setNewUserLastName] = useState('')
@@ -1066,33 +1080,92 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
 
   const openUserEditor = (user: AdminUser) => {
     setEditingUserId(user.id)
-    setDraftUserName(user.name)
     setDraftUserRole(user.role)
-    setDraftUserEmail(user.email)
     setDraftUserStatus(user.status)
+    setUserMutationError(null)
   }
 
-  const saveUserChanges = (event: FormEvent<HTMLFormElement>) => {
+  const saveUserChanges = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (!editingUserId) return
+    if (!editingUser) return
 
-    setUsers(current => (current ?? []).map(user =>
-      user.id === editingUserId
-        ? {
-          ...user,
-          name: draftUserName.trim(),
-          role: draftUserRole,
-          email: draftUserEmail.trim(),
-          status: draftUserStatus,
+    const roleChanged = draftUserRole !== editingUser.role
+    const statusChanged = draftUserStatus !== editingUser.status
+    if (!roleChanged && !statusChanged) {
+      setEditingUserId(null)
+      return
+    }
+
+    setIsSavingUser(true)
+    setUserMutationError(null)
+    try {
+      const accessToken = await acquireAdminAccessToken()
+      const headers = {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${accessToken}`,
+      }
+
+      const applyUserUpdate = (updated: AdminUserMutationResponse) => {
+        setUsers(current => (current ?? []).map(user =>
+          user.id === editingUser.id
+            ? {
+              ...user,
+              role: updated.role === 'student' ? 'Student' : updated.role === 'teacher' ? 'Teacher' : 'Admin',
+              status: updated.is_active ? 'Active' : 'Inactive',
+            }
+            : user,
+        ))
+      }
+
+      if (roleChanged) {
+        const response = await fetch(
+          `${API_BASE_URL}${ADMIN_USERS_PATH}/${editingUser.userId}/role`,
+          {
+            method: 'PATCH',
+            headers,
+            body: JSON.stringify({ role: draftUserRole.toLowerCase() }),
+          },
+        )
+        if (!response.ok) throw new Error(await getApiError(response))
+        const updated: unknown = await response.json()
+        if (
+          !isAdminUserMutationResponse(updated) ||
+          updated.id !== editingUser.userId ||
+          updated.role !== draftUserRole.toLowerCase()
+        ) {
+          throw new Error('The admin API returned an unexpected user update response.')
         }
-        : user,
-    ))
-    setSubscriptions(current => (current ?? []).map(subscription =>
-      subscription.id === editingUserId
-        ? { ...subscription, name: draftUserName.trim() }
-        : subscription,
-    ))
-    setEditingUserId(null)
+        applyUserUpdate(updated)
+      }
+
+      if (statusChanged) {
+        const response = await fetch(
+          `${API_BASE_URL}${ADMIN_USERS_PATH}/${editingUser.userId}/active-state`,
+          {
+            method: 'PATCH',
+            headers,
+            body: JSON.stringify({ is_active: draftUserStatus === 'Active' }),
+          },
+        )
+        if (!response.ok) throw new Error(await getApiError(response))
+        const updated: unknown = await response.json()
+        if (
+          !isAdminUserMutationResponse(updated) ||
+          updated.id !== editingUser.userId ||
+          updated.is_active !== (draftUserStatus === 'Active')
+        ) {
+          throw new Error('The admin API returned an unexpected user update response.')
+        }
+        applyUserUpdate(updated)
+      }
+
+      setEditingUserId(null)
+    } catch (error) {
+      setUserMutationError(error instanceof Error ? error.message : 'Unable to update this user.')
+    } finally {
+      setIsSavingUser(false)
+    }
   }
 
   const closeAddUserDialog = () => {
@@ -1516,10 +1589,10 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
         <div
           className="admin-modal-backdrop"
           onKeyDown={event => {
-            if (event.key === 'Escape') setEditingUserId(null)
+            if (event.key === 'Escape' && !isSavingUser) setEditingUserId(null)
           }}
           onClick={event => {
-            if (event.target === event.currentTarget) setEditingUserId(null)
+            if (event.target === event.currentTarget && !isSavingUser) setEditingUserId(null)
           }}
         >
           <section
@@ -1529,22 +1602,20 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
             role="dialog"
           >
             <h2 id="admin-edit-user-dialog-title">Edit user</h2>
-            <p className="admin-modal-description">Update this user's account details.</p>
+            <p className="admin-modal-description">Name and email address cannot be changed. Update the role or active status.</p>
             <form className="admin-add-user-form" onSubmit={saveUserChanges}>
-              <label className="admin-form-field" htmlFor="admin-edit-user-name">
-                Name
-                <input
-                  autoComplete="name"
-                  id="admin-edit-user-name"
-                  maxLength={101}
-                  onChange={event => setDraftUserName(event.target.value)}
-                  required
-                  value={draftUserName}
-                />
-              </label>
+              <div className="admin-form-field">
+                <span>Name</span>
+                <span className="admin-form-field-value">{editingUser.name}</span>
+              </div>
+              <div className="admin-form-field">
+                <span>Email address</span>
+                <span className="admin-form-field-value">{editingUser.email}</span>
+              </div>
               <label className="admin-form-field" htmlFor="admin-edit-user-role">
                 Role
                 <select
+                  disabled={isSavingUser}
                   id="admin-edit-user-role"
                   onChange={event => setDraftUserRole(event.target.value as UserRole)}
                   value={draftUserRole}
@@ -1554,20 +1625,10 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
                   <option>Admin</option>
                 </select>
               </label>
-              <label className="admin-form-field" htmlFor="admin-edit-user-email">
-                Email address
-                <input
-                  autoComplete="email"
-                  id="admin-edit-user-email"
-                  onChange={event => setDraftUserEmail(event.target.value)}
-                  required
-                  type="email"
-                  value={draftUserEmail}
-                />
-              </label>
               <label className="admin-form-field" htmlFor="admin-edit-user-status">
                 Status
                 <select
+                  disabled={isSavingUser}
                   id="admin-edit-user-status"
                   onChange={event => setDraftUserStatus(event.target.value as AdminUser['status'])}
                   value={draftUserStatus}
@@ -1579,15 +1640,17 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
               <div className="admin-modal-actions">
                 <button
                   className="admin-text-button"
+                  disabled={isSavingUser}
                   onClick={() => setEditingUserId(null)}
                   type="button"
                 >
                   Cancel
                 </button>
-                <button className="admin-primary-button" type="submit">
-                  Save changes
+                <button className="admin-primary-button" disabled={isSavingUser} type="submit">
+                  {isSavingUser ? 'Saving…' : 'Save changes'}
                 </button>
               </div>
+              {userMutationError && <p className="admin-audit-error" role="alert">{userMutationError}</p>}
             </form>
           </section>
         </div>

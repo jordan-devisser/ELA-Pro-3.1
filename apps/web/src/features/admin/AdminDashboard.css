@@ -497,6 +497,13 @@
   font-weight: 500;
 }
 
+.admin-form-field-value {
+  color: #1f2937;
+  font-size: 14px;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
 .admin-form-field input,
 .admin-form-field select {
   width: 100%;
