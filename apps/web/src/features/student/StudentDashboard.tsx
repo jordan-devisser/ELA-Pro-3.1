@@ -1,8 +1,11 @@
 import { Fragment, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
+import { useStudentSubscriptionUsage, useStudentSubscriptions } from '../../components/Subscription'
 import WelcomeBanner from '../../components/WelcomeBanner'
 import ScoreTrend from '../../components/ScoreTrend'
 import SubmissionDetail from '../../components/SubmissionDetail'
+import { exportCsv } from '../../components/exportCsv'
+import toastService from '../../services/toastService'
 import { useExamSubmission } from './useExamSubmission'
 import {
   type SubmissionGradingState,
@@ -35,6 +38,12 @@ const formatDate = (date: string | null) =>
         year: 'numeric',
       })
     : '—'
+
+const formatCurrency = (amount: number) =>
+  new Intl.NumberFormat('en-AU', {
+      style: 'currency',
+      currency: 'AUD',
+  }).format(amount)
 
 const formatCountdown = (seconds: number) => {
   const hours = Math.floor(seconds / 3600)
@@ -70,6 +79,14 @@ function StudentDashboard({
   const accent = '#2563EB'
   const [showCurrentExamDialog, setShowCurrentExamDialog] = useState(false)
   const [showAbandonCurrentExamDialog, setShowAbandonCurrentExamDialog] = useState(false)
+  const [isExportingSubmissions, setIsExportingSubmissions] = useState(false)
+  const [submissionExportError, setSubmissionExportError] = useState<string | null>(null)
+  const [submissionPage, setSubmissionPage] = useState(1)
+  const [submissionsPerPage, setSubmissionsPerPage] = useState(10)
+  const [pendingExtraReview, setPendingExtraReview] = useState<{
+    submissionId: number
+    price: string | number
+  } | null>(null)
   const {
     exam: currentExam,
     timeRemaining,
@@ -84,6 +101,7 @@ function StudentDashboard({
     isLoadingSubmissions,
     loadingDetailId,
     cancelTeacherReview,
+    loadSubmissionDetails,
     requestTeacherReview,
     reviewActionError,
     reviewActionLoadingId,
@@ -95,15 +113,131 @@ function StudentDashboard({
     toggleAttemptRow,
     trendPoints,
   } = useSubmissionHistory()
+  const {
+    currentSubscription,
+    isLoading: isLoadingSubscription,
+    error: subscriptionError,
+    plans,
+    reload: reloadSubscription,
+  } = useStudentSubscriptions()
+  const {
+    usage: subscriptionUsage,
+    isLoading: isLoadingSubscriptionUsage,
+    error: subscriptionUsageError,
+    reload: reloadSubscriptionUsage,
+  } = useStudentSubscriptionUsage()
+  const reviewLimit = subscriptionUsage?.reviews.limit
+  const remainingReviews = !subscriptionUsage || reviewLimit === null || reviewLimit === undefined || reviewLimit === 0
+    ? null
+    : Math.max(0, reviewLimit - subscriptionUsage.reviews.used)
+  const currentPlan = plans.find(plan => plan.id === currentSubscription?.plan_id)
+  const canViewFullFeedback = currentPlan?.detailed_feedback ?? false
+  const isFreePlan = currentPlan?.name.toLowerCase() === 'free'
+  const visibleAttempts = useMemo(() => {
+    if (!currentPlan) return []
+    let attempts = sortedAttempts
+    if (currentPlan.submission_history_months !== null) {
+      const historyStart = new Date()
+      historyStart.setMonth(historyStart.getMonth() - currentPlan.submission_history_months)
+      attempts = attempts.filter(attempt => {
+        const submissionDate = new Date(attempt.submitted_at ?? attempt.started_at)
+        return submissionDate >= historyStart
+      })
+    }
+    if (currentPlan.submission_history_limit !== null) {
+      attempts = attempts.slice(0, currentPlan.submission_history_limit)
+    }
+    return attempts
+  }, [currentPlan, sortedAttempts])
+  const submissionPageCount = Math.max(1, Math.ceil(visibleAttempts.length / submissionsPerPage))
+  const currentSubmissionPage = Math.min(submissionPage, submissionPageCount)
+  const pageAttempts = visibleAttempts.slice(
+    (currentSubmissionPage - 1) * submissionsPerPage,
+    currentSubmissionPage * submissionsPerPage,
+  )
+  const visibleSubmissionIds = useMemo(
+    () => new Set(visibleAttempts.map(attempt => attempt.submission_id)),
+    [visibleAttempts],
+  )
+  const exportSubmissions = async () => {
+    setIsExportingSubmissions(true)
+    setSubmissionExportError(null)
+    try {
+      const details = await loadSubmissionDetails(visibleAttempts.map(attempt => attempt.submission_id))
+      const headers = [
+        'Date', 'Type', 'Overall Band', 'Status', 'Review Status',
+        'Task 1 Type', 'Task 1 Prompt', 'Task 1 Response',
+        'Task 1 Word Count', 'Task 1 Band', 'Task 1 Grading State',
+        'Task 1 Feedback Summary', 'Task 1 Grader', 'Task 1 Graded At',
+        ...(canViewFullFeedback ? ['Task 1 Criteria', 'Task 1 Student Comment'] : []),
+        'Task 2 Type', 'Task 2 Prompt', 'Task 2 Response',
+        'Task 2 Word Count', 'Task 2 Band', 'Task 2 Grading State',
+        'Task 2 Feedback Summary', 'Task 2 Grader', 'Task 2 Graded At',
+        ...(canViewFullFeedback ? ['Task 2 Criteria', 'Task 2 Student Comment'] : []),
+      ]
+      const rows = details.map(detail => {
+        const formatGrader = (task: typeof detail.task_1) => task.result
+          ? [
+              task.result.grader_type === 'human' ? 'Teacher' : task.result.grader_type,
+              task.result.reviewed_by
+                ? `${task.result.reviewed_by.first_name} ${task.result.reviewed_by.last_name}`.trim()
+                : null,
+            ].filter(Boolean).join(' · ')
+          : ''
+        const formatCriteria = (task: typeof detail.task_1) => canViewFullFeedback
+          ? task.result?.criteria.map(criterion => [
+              `${criterion.name || criterion.criterion}: ${criterion.band.toFixed(1)}`,
+              criterion.comment,
+            ].filter(Boolean).join('\n')).join('\n\n') ?? ''
+          : ''
+        const review = detail.review_request
+        return [
+          formatDate(detail.submitted_at ?? detail.started_at),
+          detail.exam_type ? formatLabel(detail.exam_type) : '—',
+          formatBand(detail.overall_band),
+          gradingStatus(detail.grading_state).label,
+          review?.status ?? '',
+          detail.task_1.task_type_name,
+          detail.task_1.instruction,
+          detail.task_1.response_text,
+          detail.task_1.word_count,
+          formatBand(detail.task_1.overall_band),
+          detail.task_1.grading_state,
+          detail.task_1.result?.feedback_summary ?? '',
+          formatGrader(detail.task_1),
+          detail.task_1.result ? formatDate(detail.task_1.result.graded_at) : '',
+          ...(canViewFullFeedback
+            ? [formatCriteria(detail.task_1), review?.task_1.student_comment ?? '']
+            : []),
+          detail.task_2.task_type_name,
+          detail.task_2.instruction,
+          detail.task_2.response_text,
+          detail.task_2.word_count,
+          formatBand(detail.task_2.overall_band),
+          detail.task_2.grading_state,
+          detail.task_2.result?.feedback_summary ?? '',
+          formatGrader(detail.task_2),
+          detail.task_2.result ? formatDate(detail.task_2.result.graded_at) : '',
+          ...(canViewFullFeedback
+            ? [formatCriteria(detail.task_2), review?.task_2.student_comment ?? '']
+            : []),
+        ]
+      })
+      exportCsv(`student-submissions-${new Date().toISOString().slice(0, 10)}.csv`, headers, rows)
+      toastService.success('Submission history exported as CSV.')
+    } catch (error) {
+      setSubmissionExportError(
+        error instanceof Error ? `Unable to export submissions: ${error.message}` : 'Unable to export submissions.',
+      )
+    } finally {
+      setIsExportingSubmissions(false)
+    }
+  }
+  const visibleTrendPoints = useMemo(
+    () => trendPoints.filter(point => visibleSubmissionIds.has(Number(point.id))),
+    [trendPoints, visibleSubmissionIds],
+  )
   const submissionStats = useMemo(() => {
-    const now = new Date()
-    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1)
-    const nextMonthStart = new Date(now.getFullYear(), now.getMonth() + 1, 1)
-    const monthlySubmissions = sortedAttempts.filter(attempt => {
-      if (!attempt.submitted_at) return false
-      const submittedAt = new Date(attempt.submitted_at)
-      return submittedAt >= monthStart && submittedAt < nextMonthStart
-    }).length
     const scoredSubmissions = sortedAttempts.filter(
       attempt => typeof attempt.overall_band === 'number',
     )
@@ -117,26 +251,64 @@ function StudentDashboard({
 
     return {
       totalSubmissions: sortedAttempts.length,
-      monthlySubmissions,
       averageBand,
     }
   }, [sortedAttempts])
+  const isCheckingSubmissionAllowance = isLoadingSubmissions
+    || isLoadingSubscription
+    || isLoadingSubscriptionUsage
+  const isSubmissionAllowanceUnavailable = Boolean(
+    submissionError || subscriptionError || subscriptionUsageError,
+  ) || (!isCheckingSubmissionAllowance && (!currentSubscription || !currentPlan || !subscriptionUsage))
+  const hasNoRemainingSubmissions = !isCheckingSubmissionAllowance
+    && !isSubmissionAllowanceUnavailable
+    && subscriptionUsage !== null
+    && subscriptionUsage.submissions.limit !== null
+    && subscriptionUsage.submissions.used >= subscriptionUsage.submissions.limit
+  const canStartNewExam = !isLoadingCurrentExam
+    && !isCheckingSubmissionAllowance
+    && !isSubmissionAllowanceUnavailable
+    && !hasNoRemainingSubmissions
+  const submissionResetDate = subscriptionUsage
+    ? formatDate(subscriptionUsage.usage_period_end)
+    : null
+  const submissionLimitMessage = hasNoRemainingSubmissions
+    ? `You have no remaining submissions. Your allowance resets on ${submissionResetDate ?? 'a date unavailable for this plan'}.`
+    : null
+  const submissionAllowanceMessage = isSubmissionAllowanceUnavailable
+    ? 'Your subscription allowance could not be verified. Please try again before starting a new exam.'
+    : submissionLimitMessage
   const [requestCommentSubmission, setRequestCommentSubmission] = useState<number | null>(null)
   const [requestComments, setRequestComments] = useState({ task1: '', task2: '' })
 
-  const submitReviewRequest = async (submissionId: number) => {
+  const submitReviewRequest = async (submissionId: number, buyExtra = false) => {
     const requested = await requestTeacherReview(
       submissionId,
       requestComments.task1,
       requestComments.task2,
+      buyExtra,
     )
     if (requested) {
+      reloadSubscriptionUsage()
       setRequestCommentSubmission(null)
       setRequestComments({ task1: '', task2: '' })
     }
+    return requested
+  }
+
+  const confirmExtraReview = async () => {
+    if (!pendingExtraReview) return
+    if (await submitReviewRequest(pendingExtraReview.submissionId, true)) {
+      setPendingExtraReview(null)
+    }
+  }
+
+  const cancelReviewRequest = async (submissionId: number) => {
+    if (await cancelTeacherReview(submissionId)) reloadSubscriptionUsage()
   }
 
   const startNewExam = () => {
+    if (!canStartNewExam) return
     if (currentExam) {
       setShowCurrentExamDialog(true)
       return
@@ -145,6 +317,7 @@ function StudentDashboard({
   }
 
   const abandonAndStartNewExam = async () => {
+    if (!canStartNewExam) return
     if (await abandonExam()) {
       setShowCurrentExamDialog(false)
       navigate('exam')
@@ -166,15 +339,24 @@ function StudentDashboard({
           totalSubmissions: isLoadingSubmissions || submissionError
             ? null
             : submissionStats.totalSubmissions,
-          monthlySubmissions: isLoadingSubmissions || submissionError
+          monthlySubmissions: isLoadingSubscriptionUsage || subscriptionUsageError
             ? null
-            : submissionStats.monthlySubmissions,
+            : subscriptionUsage?.submissions.used ?? null,
+          submissionLimit: subscriptionUsage?.submissions.limit ?? null,
+          submissionLimitKnown: Boolean(subscriptionUsage),
           averageBandScore: isLoadingSubmissions || submissionError
             ? null
             : submissionStats.averageBand,
         }}
         studentSummaryLoading={isLoadingSubmissions}
         studentSummaryError={Boolean(submissionError)}
+        studentPeriodSubmissionsLoading={isLoadingSubscriptionUsage}
+        studentPeriodSubmissionsError={Boolean(subscriptionUsageError)}
+        studentSubscriptionLoading={isLoadingSubscription}
+        studentSubscriptionError={Boolean(subscriptionError)}
+        studentRemainingReviews={remainingReviews}
+        studentReviewUsageLoading={isLoadingSubscriptionUsage}
+        studentReviewUsageError={Boolean(subscriptionUsageError)}
       />
 
       {isLoadingCurrentExam && (
@@ -244,14 +426,34 @@ function StudentDashboard({
       <div className="student-dashboard-header">
         <h2 className="past-submissions-heading">Past Submissions</h2>
         <button
+          type="button"
+          className="export-csv-button"
+          onClick={() => void exportSubmissions()}
+          disabled={visibleAttempts.length === 0 || isLoadingSubmissions || isLoadingSubscription || isExportingSubmissions}
+        >
+          {isExportingSubmissions ? 'Preparing CSV…' : 'Export CSV'}
+        </button>
+        <button
           onClick={startNewExam}
-          className="start-exam-button"
-          style={{ background: accent }}
-          disabled={isLoadingCurrentExam}
+          className={`start-exam-button${hasNoRemainingSubmissions ? ' is-limit-reached' : ''}`}
+          style={{ background: hasNoRemainingSubmissions ? '#9ca3af' : accent }}
+          disabled={!canStartNewExam}
+          aria-describedby="submission-allowance-message"
+          title={submissionLimitMessage ?? undefined}
         >
           <span>✏️</span> Start New Exam
         </button>
       </div>
+      {submissionExportError && <p className="current-exam-message" role="alert">{submissionExportError}</p>}
+      {(submissionAllowanceMessage || isCheckingSubmissionAllowance) && (
+        <p
+          id="submission-allowance-message"
+          className="current-exam-message"
+          role={isSubmissionAllowanceUnavailable ? 'alert' : 'status'}
+        >
+          {submissionAllowanceMessage ?? 'Checking your subscription allowance before starting a new exam...'}
+        </p>
+      )}
 
       {showCurrentExamDialog && currentExam && (
         <div className="current-exam-dialog-backdrop">
@@ -268,9 +470,9 @@ function StudentDashboard({
                 type="button"
                 className="current-exam-abandon-button"
                 onClick={() => void abandonAndStartNewExam()}
-                disabled={isAbandoning}
+                disabled={isAbandoning || !canStartNewExam}
               >
-                {isAbandoning ? 'Abandoning…' : 'Abandon & Start New'}
+                {isAbandoning ? 'Abandoning…' : hasNoRemainingSubmissions ? 'No Submissions Remaining' : 'Abandon & Start New'}
               </button>
               <button
                 type="button"
@@ -290,6 +492,9 @@ function StudentDashboard({
                 Cancel
               </button>
             </div>
+            {submissionLimitMessage && (
+              <p className="current-exam-message" role="status">{submissionLimitMessage}</p>
+            )}
           </section>
         </div>
       )}
@@ -341,41 +546,58 @@ function StudentDashboard({
               </thead>
               <tbody>
                 {/* Show loading, API errors, and empty history as distinct table states. */}
-                {isLoadingSubmissions && (
+                {(isLoadingSubmissions || isLoadingSubscription) && (
                   <tr>
                     <td className="attempt-empty-state" colSpan={7} role="status">
-                      Loading submissions...
+                    Loading submissions and subscription details...
                     </td>
                   </tr>
                 )}
-                {!isLoadingSubmissions && submissionError && (
+                {!isLoadingSubmissions && !isLoadingSubscription && (submissionError || subscriptionError) && (
                   <tr>
                     <td className="attempt-empty-state" colSpan={7}>
-                      <p role="alert">{submissionError}</p>
-                      <button type="button" onClick={retrySubmissions}>
-                        Retry
-                      </button>
-                    </td>
-                  </tr>
+                    <p role="alert">
+                      {submissionError ?? subscriptionError ?? 'Submission history is unavailable.'}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (subscriptionError) reloadSubscription()
+                        if (submissionError) retrySubmissions()
+                      }}
+                    >
+                      Retry
+                    </button>
+                  </td>
+                </tr>
                 )}
-                {!isLoadingSubmissions && !submissionError && sortedAttempts.length === 0 && (
+                {!isLoadingSubmissions && !isLoadingSubscription
+                && !submissionError && !subscriptionError && visibleAttempts.length === 0 && (
                   <tr>
                     <td className="attempt-empty-state" colSpan={7}>
                       No historic submissions available.
                     </td>
                   </tr>
                 )}
-                {!isLoadingSubmissions && !submissionError && sortedAttempts.map((attempt, index) => {
+                {!isLoadingSubmissions && !isLoadingSubscription
+                  && !submissionError && !subscriptionError && pageAttempts.map((attempt, index) => {
                   const isExpanded = expandedRow === attempt.submission_id
                   const detailsId = `${attempt.submission_id}-details`
-                  const isLast = index === sortedAttempts.length - 1
+                  const isLast = index === pageAttempts.length - 1
                   const status = gradingStatus(attempt.grading_state)
                   const detail = submissionDetails[attempt.submission_id]
                   const reviewRequest = detail?.review_request
-                  const canRequestReview = detail !== undefined
+                  const reviewIsEligible = canViewFullFeedback
+                    && detail !== undefined
                     && !reviewRequest
                     && detail.task_1.grading_state !== 'pending'
                     && detail.task_2.grading_state !== 'pending'
+                  const canRequestReview = reviewIsEligible
+                    && currentPlan !== undefined
+                    && (
+                      currentPlan.reviews_per_month !== 0
+                      || currentPlan.extra_review_price !== null
+                    )
                   const canCancelReview = reviewRequest?.status === 'pending'
                     && reviewRequest.task_1.status === 'pending'
                     && reviewRequest.task_2.status === 'pending'
@@ -435,6 +657,11 @@ function StudentDashboard({
                             {detailError?.id === attempt.submission_id && (
                               <div role="alert">
                                 <p>{detailError.message}</p>
+                                {detailError.historyLimited && (
+                                  <p>
+                                    <Link to="/account">Upgrade your subscription to access this exam.</Link>
+                                  </p>
+                                )}
                                 <button type="button" onClick={retrySubmissionDetail}>
                                   Retry
                                 </button>
@@ -442,7 +669,7 @@ function StudentDashboard({
                             )}
                             {detail && (
                               <>
-                                <SubmissionDetail detail={detail} />
+                                <SubmissionDetail detail={detail} showCriteria={canViewFullFeedback} />
                                 {reviewRequest ? (
                                   <section className="student-review-request" aria-label="Teacher review request">
                                     <div className="student-review-request-heading">
@@ -469,7 +696,7 @@ function StudentDashboard({
                                         type="button"
                                         className="review-button review-button--cancel"
                                         disabled={reviewActionLoadingId === attempt.submission_id}
-                                        onClick={() => void cancelTeacherReview(attempt.submission_id)}
+                                        onClick={() => void cancelReviewRequest(attempt.submission_id)}
                                       >
                                         {reviewActionLoadingId === attempt.submission_id
                                           ? 'Cancelling...'
@@ -483,7 +710,21 @@ function StudentDashboard({
                                   </section>
                                 ) : (
                                   <div className="review-button-container">
-                                    {requestCommentSubmission === attempt.submission_id ? (
+                                    {isFreePlan ? (
+                                      <div>
+                                        <button
+                                          type="button"
+                                          disabled
+                                          className="review-button is-disabled"
+                                          title="Upgrade your subscription to request a teacher review."
+                                        >
+                                          Request Teacher Review
+                                        </button>
+                                        <p className="student-review-request-note">
+                                          Upgrade your subscription to access teacher-review requests.
+                                        </p>
+                                      </div>
+                                    ) : requestCommentSubmission === attempt.submission_id ? (
                                       <form
                                         className="review-request-form"
                                         onSubmit={event => {
@@ -558,7 +799,13 @@ function StudentDashboard({
                                         </button>
                                         {!canRequestReview && (
                                           <p className="student-review-request-note">
-                                            Teacher review can be requested once AI grading has finished.
+                                            {isFreePlan
+                                              ? 'Upgrade your subscription to access teacher-review requests.'
+                                              : isLoadingSubscription || !currentPlan
+                                                ? 'Checking your subscription before enabling teacher-review requests.'
+                                                : canViewFullFeedback
+                                                  ? 'Teacher review can be requested once AI grading has finished.'
+                                                  : 'Upgrade your subscription to access teacher-review requests.'}
                                           </p>
                                         )}
                                       </div>
@@ -566,9 +813,31 @@ function StudentDashboard({
                                   </div>
                                 )}
                                 {reviewActionError?.id === attempt.submission_id && (
-                                  <p className="student-review-request-error" role="alert">
-                                    {reviewActionError.message}
-                                  </p>
+                                  <div className="student-review-request-error" role="alert">
+                                    <p>{reviewActionError.message}</p>
+                                    {reviewActionError.canBuyExtra && reviewActionError.extraPrice !== null && (
+                                      <button
+                                        type="button"
+                                        className="review-button review-button--purchase"
+                                        disabled={reviewActionLoadingId === attempt.submission_id}
+                                        onClick={() => {
+                                          if (reviewActionError.extraPrice === null) return
+                                          setPendingExtraReview({
+                                            submissionId: attempt.submission_id,
+                                            price: reviewActionError.extraPrice,
+                                          })
+                                        }}
+                                      >
+                                        Continue with extra review · {formatCurrency(Number(reviewActionError.extraPrice))}
+                                      </button>
+                                    )}
+                                    {reviewActionError.quotaExceeded && !reviewActionError.canBuyExtra && (
+                                      <p>
+                                        An extra review is not available on this plan.{' '}
+                                        <Link to="/account">Upgrade your subscription</Link>
+                                      </p>
+                                    )}
+                                  </div>
                                 )}
                               </>
                             )}
@@ -581,12 +850,98 @@ function StudentDashboard({
               </tbody>
             </table>
           </div>
+          {!isLoadingSubmissions && !isLoadingSubscription
+            && !submissionError && !subscriptionError && visibleAttempts.length > 0 && (
+            <nav className="submission-pagination" aria-label="Submission pages">
+              <label>
+                Submissions per page
+                <select
+                  value={submissionsPerPage}
+                  onChange={event => {
+                    setSubmissionsPerPage(Number(event.target.value))
+                    setSubmissionPage(1)
+                  }}
+                >
+                  {[10, 25, 50, 100].map(size => <option key={size} value={size}>{size}</option>)}
+                </select>
+              </label>
+              <div className="submission-pagination-controls">
+                <span>
+                  Showing {(currentSubmissionPage - 1) * submissionsPerPage + 1}–
+                  {Math.min(currentSubmissionPage * submissionsPerPage, visibleAttempts.length)}
+                  {' '}of {visibleAttempts.length}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSubmissionPage(currentSubmissionPage - 1)}
+                  disabled={currentSubmissionPage <= 1}
+                >
+                  Previous
+                </button>
+                <span>Page {currentSubmissionPage} of {submissionPageCount}</span>
+                <button
+                  type="button"
+                  onClick={() => setSubmissionPage(currentSubmissionPage + 1)}
+                  disabled={currentSubmissionPage >= submissionPageCount}
+                >
+                  Next
+                </button>
+              </div>
+            </nav>
+          )}
         </div>
       </div>
 
       <div className="score-trend-card">
-        <ScoreTrend points={trendPoints} />
+        <ScoreTrend
+          points={visibleTrendPoints}
+          showCriteria={canViewFullFeedback}
+          freeTier={isFreePlan}
+        />
       </div>
+      {pendingExtraReview && (
+        <div
+          className="current-exam-dialog-backdrop"
+          onMouseDown={event => {
+            if (event.target === event.currentTarget && reviewActionLoadingId === null) {
+              setPendingExtraReview(null)
+            }
+          }}
+        >
+          <section
+            className="current-exam-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="extra-review-confirmation-title"
+          >
+            <h2 id="extra-review-confirmation-title">Confirm extra teacher review</h2>
+            <p>
+              The extra review price is {formatCurrency(Number(pendingExtraReview.price))}.
+            </p>
+            <p>No payment is taken yet. The price is recorded for a future payment step.</p>
+            <div className="current-exam-dialog-actions">
+              <button
+                type="button"
+                className="current-exam-dialog-cancel"
+                disabled={reviewActionLoadingId !== null}
+                onClick={() => setPendingExtraReview(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="review-button"
+                disabled={reviewActionLoadingId !== null}
+                onClick={() => void confirmExtraReview()}
+              >
+                {reviewActionLoadingId === pendingExtraReview.submissionId
+                  ? 'Submitting...'
+                  : 'Confirm and request review'}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
     </main>
   )
 }

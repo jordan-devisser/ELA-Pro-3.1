@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { InteractionRequiredAuthError } from '@azure/msal-browser'
 import { useMsal } from '@azure/msal-react'
 import { tokenRequest } from '../../auth/msalConfig'
+import toastService from '../../services/toastService'
 
 export type ExamTaskKey = 'task1' | 'task2'
 export type ExamType = 'general' | 'academic'
@@ -30,11 +31,27 @@ export interface SubmissionExam {
 }
 
 interface ApiErrorBody {
-  detail?: string | { message?: string }
+  detail?: string | {
+    code?: string
+    message?: string
+    quota?: 'submissions' | 'reviews'
+    used?: number
+    limit?: number
+    resets_at?: string
+  }
 }
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000'
 const CURRENT_SUBMISSION_PATH = '/api/v1/student/me/submissions/current'
+
+class ExamApiError extends Error {
+  readonly detail?: Exclude<ApiErrorBody['detail'], string | undefined>
+
+  constructor(message: string, detail?: Exclude<ApiErrorBody['detail'], string | undefined>) {
+    super(message)
+    this.detail = detail
+  }
+}
 const PREVIEW_TASKS: Record<ExamTaskKey, Pick<SubmissionTask, 'task_id' | 'task_type_id' | 'task_type_name' | 'task_number' | 'instruction' | 'image_url' | 'min_words'>> = {
   task1: {
     task_id: 1,
@@ -56,13 +73,15 @@ const PREVIEW_TASKS: Record<ExamTaskKey, Pick<SubmissionTask, 'task_id' | 'task_
   },
 }
 
-async function getApiError(response: Response): Promise<string> {
+async function getApiError(response: Response): Promise<ExamApiError> {
   const body = (await response.json().catch(() => null)) as ApiErrorBody | null
-  if (typeof body?.detail === 'string') return body.detail
-  if (body?.detail && typeof body.detail.message === 'string') {
-    return body.detail.message
-  }
-  return `The request failed (${response.status}). Please try again.`
+  const detail = typeof body?.detail === 'string' ? undefined : body?.detail
+  const message = typeof body?.detail === 'string'
+    ? body.detail
+    : typeof detail?.message === 'string'
+      ? detail.message
+      : `The request failed (${response.status}). Please try again.`
+  return new ExamApiError(message, detail)
 }
 
 export function useExamSubmission({
@@ -78,6 +97,7 @@ export function useExamSubmission({
   const [timeRemaining, setTimeRemaining] = useState(0)
   const [saveStatus, setSaveStatus] = useState('Draft saved')
   const [error, setError] = useState<string | null>(null)
+  const [quotaError, setQuotaError] = useState<{ message: string; resetsAt: string } | null>(null)
   const [isLoading, setIsLoading] = useState(!preview)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isAbandoning, setIsAbandoning] = useState(false)
@@ -119,7 +139,7 @@ export function useExamSubmission({
           Authorization: `Bearer ${accessToken}`,
         },
       })
-      if (!response.ok) throw new Error(await getApiError(response))
+      if (!response.ok) throw await getApiError(response)
       if (response.status === 204) return undefined as T
       return (await response.json()) as T
     },
@@ -138,6 +158,7 @@ export function useExamSubmission({
     setTimeRemaining(Math.max(0, Math.ceil((Date.parse(nextExam.ends_at) - Date.now()) / 1000)))
     setSaveStatus('Draft saved')
     setError(null)
+    setQuotaError(null)
   }, [])
 
   useEffect(() => {
@@ -147,6 +168,7 @@ export function useExamSubmission({
     const loadCurrentExam = async () => {
       setIsLoading(true)
       setError(null)
+      setQuotaError(null)
       try {
         const current = await requestApi<SubmissionExam>(CURRENT_SUBMISSION_PATH)
         if (!cancelled) setCurrentExam(current)
@@ -227,6 +249,17 @@ export function useExamSubmission({
         }
       } else {
         setError(startError instanceof Error ? startError.message : 'Unable to start the exam.')
+        if (
+          startError instanceof ExamApiError
+          && startError.detail?.code === 'quota_exceeded'
+          && startError.detail.quota === 'submissions'
+          && typeof startError.detail.resets_at === 'string'
+        ) {
+          setQuotaError({
+            message: startError.message,
+            resetsAt: startError.detail.resets_at,
+          })
+        }
       }
     } finally {
       setIsLoading(false)
@@ -339,6 +372,7 @@ export function useExamSubmission({
     if (preview) {
       setIsSubmitted(true)
       setIsSubmitting(false)
+      toastService.success('Exam submitted successfully.')
       return
     }
     try {
@@ -355,9 +389,11 @@ export function useExamSubmission({
         },
       )
       setIsSubmitted(true)
+      toastService.success('Exam submitted successfully.')
     } catch (submitError) {
       if (submitError instanceof Error && submitError.message.includes('already been finalized')) {
         setIsSubmitted(true)
+        toastService.info('This exam was already submitted.')
       } else {
         setError(submitError instanceof Error ? submitError.message : 'Unable to submit your exam.')
         submittingRef.current = false
@@ -389,6 +425,7 @@ export function useExamSubmission({
       setResponses(emptyResponses)
       setTimeRemaining(0)
       setSaveStatus('Exam abandoned')
+      toastService.success('Exam abandoned.')
       return true
     } catch (abandonError) {
       setError(abandonError instanceof Error ? abandonError.message : 'Unable to abandon your exam.')
@@ -424,6 +461,7 @@ export function useExamSubmission({
     timeRemaining,
     saveStatus,
     error,
+    quotaError,
     isLoading,
     isSubmitting,
     isAbandoning,

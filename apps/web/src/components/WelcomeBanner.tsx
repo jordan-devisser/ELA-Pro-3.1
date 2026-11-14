@@ -3,19 +3,10 @@ import './WelcomeBanner.css'
 export interface StudentSummary {
   totalSubmissions: number | null
   monthlySubmissions: number | null
-  monthlyReviewRequests?: number | null
+  submissionLimit?: number | null
+  submissionLimitKnown?: boolean
   averageBandScore: number | null
 }
-
-type SubscriptionTier = 'free' | 'standard' | 'premium'
-
-const subscriptionLimits: Record<SubscriptionTier, { submissions: number; reviews: number }> = {
-  free: { submissions: 2, reviews: 0 },
-  standard: { submissions: 30, reviews: 0 },
-  premium: { submissions: 100, reviews: 3 },
-}
-
-const studentSubscriptionTier: SubscriptionTier = 'free'
 
 export interface TeacherSummary {
   activeStudents: number
@@ -31,12 +22,21 @@ interface WelcomeBannerProps {
   studentSummary?: StudentSummary | null
   studentSummaryLoading?: boolean
   studentSummaryError?: boolean
+  studentPeriodSubmissionsLoading?: boolean
+  studentPeriodSubmissionsError?: boolean
+  studentSubscriptionLoading?: boolean
+  studentSubscriptionError?: boolean
+  studentRemainingReviews?: number | null
+  studentReviewUsageLoading?: boolean
+  studentReviewUsageError?: boolean
   teacherSummary?: TeacherSummary
 }
 
 const emptySummary: StudentSummary = {
   totalSubmissions: 0,
   monthlySubmissions: 0,
+  submissionLimit: null,
+  submissionLimitKnown: false,
   averageBandScore: null,
 }
 
@@ -56,6 +56,13 @@ function WelcomeBanner({
   studentSummary,
   studentSummaryLoading = false,
   studentSummaryError = false,
+  studentPeriodSubmissionsLoading = studentSummaryLoading,
+  studentPeriodSubmissionsError = studentSummaryError,
+  studentSubscriptionLoading = false,
+  studentSubscriptionError = false,
+  studentRemainingReviews = null,
+  studentReviewUsageLoading = false,
+  studentReviewUsageError = false,
   teacherSummary,
 }: WelcomeBannerProps) {
   const now = new Date()
@@ -67,17 +74,11 @@ function WelcomeBanner({
   }).format(now)
   const greeting = now.getHours() < 12 ? 'Good morning' : 'Good afternoon'
   const summary = studentSummary ?? emptySummary
-  const limits = subscriptionLimits[studentSubscriptionTier]
-  const remainingSubmissions = summary.monthlySubmissions === null
+  const remainingSubmissions = !summary.submissionLimitKnown || summary.monthlySubmissions === null
     ? null
-    : Math.max(0, limits.submissions - summary.monthlySubmissions)
-  const remainingReviews = summary.monthlyReviewRequests == null
-    ? null
-    : Math.max(0, limits.reviews - summary.monthlyReviewRequests)
-  const summaryItems = [
-    [formatSummaryValue(summary.monthlySubmissions, studentSummaryLoading, studentSummaryError), 'Current Submissions'],
-    [formatSummaryValue(remainingSubmissions, studentSummaryLoading, studentSummaryError), 'Remaining Submissions'],
-  ]
+    : summary.submissionLimit == null
+      ? 'Unlimited'
+      : Math.max(0, summary.submissionLimit - summary.monthlySubmissions)
   const teacherSummaryItems = teacherSummary
     ? [
         [String(teacherSummary.activeStudents), 'Active Students'],
@@ -85,6 +86,27 @@ function WelcomeBanner({
         [teacherSummary.averageBandScore?.toFixed(1) ?? 'N/A', 'Cohort Avg Band'],
       ]
     : []
+  const subscriptionValue = (value: number | string | null) => {
+    if (studentSubscriptionLoading) return '…'
+    if (studentSubscriptionError) return '—'
+    return value === null ? 'N/A' : String(value)
+  }
+  const summaryItems = [
+    [
+      formatSummaryValue(
+        summary.monthlySubmissions,
+        studentPeriodSubmissionsLoading,
+        studentPeriodSubmissionsError,
+      ),
+      'Current Period Submissions',
+    ],
+    [
+      studentSummaryError
+        ? '—'
+        : subscriptionValue(studentSummaryLoading ? null : remainingSubmissions),
+      'Remaining Submissions',
+    ],
+  ]
 
   return (
     <section className={`welcome-banner${role === 'teacher' ? ' welcome-banner--teacher' : ''}`} aria-label="Welcome">
@@ -117,6 +139,9 @@ function WelcomeBanner({
                     : formatBand(summary.averageBandScore)
                 }`}
             </p>
+            {studentSubscriptionError && (
+              <p className="Date-msg" role="alert">Subscription details could not be loaded.</p>
+            )}
             <div className="score-summary">
               {summaryItems.map(([value, label]) => (
                 <div key={label}>
@@ -126,21 +151,13 @@ function WelcomeBanner({
               ))}
               <div>
                 <p className="Welcome-msg">
-                  {limits.reviews === 0
-                    ? (
-                      <span
-                        title="Upgrade subscription tier to get reviews."
-                        aria-label="Not included. Upgrade subscription tier to get reviews."
-                        tabIndex={0}
-                      >
-                        N/A
-                      </span>
-                    )
-                    : formatSummaryValue(
-                      remainingReviews,
-                      studentSummaryLoading,
-                      studentSummaryError,
-                    )}
+                  {studentReviewUsageLoading
+                    ? '…'
+                    : studentReviewUsageError
+                      ? '—'
+                      : studentRemainingReviews === null
+                        ? 'N/A'
+                        : String(studentRemainingReviews)}
                 </p>
                 <p className="Date-msg">Remaining Reviews</p>
               </div>

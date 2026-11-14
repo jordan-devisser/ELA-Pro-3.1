@@ -134,7 +134,8 @@
 .teacher-review-form textarea,
 .teacher-review-criterion input,
 .teacher-review-criterion textarea,
-.teacher-reassign-form input {
+.teacher-reassign-form input,
+.teacher-reassign-form select {
   width: 100%;
   min-width: 0;
   box-sizing: border-box;
@@ -216,6 +217,10 @@
 
 .teacher-reassign-form input {
   max-width: 180px;
+}
+.teacher-reassign-form select {
+  max-width: 280px;
+  background: #ffffff;
 }
 
 .teacher-review-assignment {
@@ -312,7 +317,8 @@
 .teacher-task-feedback-editor input:focus-visible,
 .teacher-task-feedback-editor textarea:focus-visible,
 .teacher-cancel-feedback-button:focus-visible,
-.teacher-reassign-form input:focus-visible {
+.teacher-reassign-form input:focus-visible,
+.teacher-reassign-form select:focus-visible {
   outline: 3px solid #6ee7b7;
   outline-offset: 2px;
 }
@@ -434,6 +440,28 @@
   font-size: 13px;
 }
 
+.teacher-export-csv-button {
+  min-height: 36px;
+  padding: 7px 12px;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #374151;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.teacher-export-csv-button:hover:not(:disabled) {
+  background: #f9fafb;
+}
+
+.teacher-export-csv-button:disabled {
+  color: #9ca3af;
+  cursor: not-allowed;
+}
+
 .teacher-results-count {
   margin-left: auto;
   color: #9ca3af;
@@ -461,6 +489,22 @@
   letter-spacing: 0.05em;
   text-transform: uppercase;
   white-space: nowrap;
+}
+
+.teacher-sort-button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+
+.teacher-sort-button:hover,
+.teacher-sort-button:focus-visible {
+  color: #374151;
 }
 
 .teacher-table td {

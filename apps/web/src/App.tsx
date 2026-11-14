@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import ELAlogo from './assets/favicon.ico'
 
 import './App.css'
 
@@ -16,6 +15,7 @@ import TeacherDashboard from './features/teacher/TeacherDashboard'
 import AdminDashboard from './features/admin/AdminDashboard'
 import AccountDetails from './components/AccountDetails'
 import TopBanner from './components/TopBanner'
+import { LoginLoadingScreen, LoginPage } from './components/LoginPage'
 
 // Supported dashboard roles in the application.
 type DashboardRole = 'student' | 'teacher' | 'admin'
@@ -266,36 +266,10 @@ function AppRoutes() {
         element={
           currentUser ? (
             <Navigate to={getRolePath(currentUser.role)} replace />
+          ) : inProgress !== InteractionStatus.None || (activeAccount && isLoadingUser) ? (
+            <LoginLoadingScreen />
           ) : (
-            <main className="login-page">
-              <section className="login-card">
-                <img src={ELAlogo} className="book" alt="ELA Pro logo" />
-
-                <h1>Welcome to ELA Pro</h1>
-
-                <p className="subtitle">
-                  Your AI-powered IELTS assessment platform.
-                </p>
-
-                {loginPageError ? (
-                  <p className="login-info" style={{ color: '#b91c1c', maxWidth: '28rem' }}>
-                    {loginPageError}
-                  </p>
-                ) : null}
-
-                <button
-                  type="button"
-                  className="LoginButton"
-                  onClick={handleLogin}
-                >
-                  Login / Signup with Microsoft
-                </button>
-
-                <p className="login-info">
-                  Sign in using your ELA Pro account
-                </p>
-              </section>
-            </main>
+            <LoginPage error={loginPageError} onLogin={handleLogin} />
           )
         }
       />

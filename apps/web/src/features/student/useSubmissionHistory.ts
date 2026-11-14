@@ -3,6 +3,7 @@ import { InteractionRequiredAuthError } from '@azure/msal-browser'
 import { useMsal } from '@azure/msal-react'
 import type { CriterionKey, TrendAttempt } from '../../components/ScoreTrend'
 import { tokenRequest } from '../../auth/msalConfig'
+import toastService from '../../services/toastService'
 
 type ExamType = 'academic' | 'general' | null
 export type SubmissionGradingState =
@@ -106,12 +107,33 @@ export interface SubmissionDetail extends Omit<SubmissionSummary, 'task_1' | 'ta
 type ScoredSubmissionSummary = SubmissionSummary & {
   exam_type: Exclude<ExamType, null>
   overall_band: number
-  task_1: SummaryTask & { overall_band: number; criteria: Record<CriterionName, number> }
-  task_2: SummaryTask & { overall_band: number; criteria: Record<CriterionName, number> }
+  task_1: SummaryTask & { overall_band: number; criteria: Record<CriterionName, number> | null }
+  task_2: SummaryTask & { overall_band: number; criteria: Record<CriterionName, number> | null }
 }
 
 interface ApiErrorBody {
-  detail?: string | { code?: string; message?: string }
+  detail?: string | {
+    code?: string
+    message?: string
+    quota?: 'submissions' | 'reviews'
+    used?: number
+    limit?: number
+    resets_at?: string
+    can_buy_extra?: boolean
+    extra_price?: string | number | null
+  }
+}
+
+class ApiRequestError extends Error {
+  readonly detail?: Exclude<ApiErrorBody['detail'], string | undefined>
+
+  constructor(
+    message: string,
+    detail?: Exclude<ApiErrorBody['detail'], string | undefined>,
+  ) {
+    super(message)
+    this.detail = detail
+  }
 }
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000'
@@ -121,18 +143,17 @@ const hasTrendBands = (attempt: SubmissionSummary): attempt is ScoredSubmissionS
   attempt.exam_type !== null &&
   typeof attempt.overall_band === 'number' &&
   typeof attempt.task_1.overall_band === 'number' &&
-  typeof attempt.task_2.overall_band === 'number' &&
-  typeof attempt.task_1.criteria === 'object' &&
-  attempt.task_1.criteria !== null &&
-  typeof attempt.task_2.criteria === 'object' &&
-  attempt.task_2.criteria !== null
+  typeof attempt.task_2.overall_band === 'number'
 
-const trendCriteria = (criteria: Record<CriterionName, number>): Record<CriterionKey, number> => ({
-  taskResponse: criteria.task_response,
-  coherenceCohesion: criteria.coherence_cohesion,
-  lexicalResource: criteria.lexical_resource,
-  grammaticalRange: criteria.grammatical_range_accuracy,
-})
+const trendCriteria = (criteria: Record<CriterionName, number> | null): Record<CriterionKey, number> | null =>
+  criteria === null
+    ? null
+    : {
+        taskResponse: criteria.task_response,
+        coherenceCohesion: criteria.coherence_cohesion,
+        lexicalResource: criteria.lexical_resource,
+        grammaticalRange: criteria.grammatical_range_accuracy,
+      }
 
 export function useSubmissionHistory() {
   const { instance, accounts, inProgress } = useMsal()
@@ -142,8 +163,18 @@ export function useSubmissionHistory() {
   const [isLoadingSubmissions, setIsLoadingSubmissions] = useState(true)
   const [submissionError, setSubmissionError] = useState<string | null>(null)
   const [loadingDetailId, setLoadingDetailId] = useState<number | null>(null)
-  const [detailError, setDetailError] = useState<{ id: number; message: string } | null>(null)
-  const [reviewActionError, setReviewActionError] = useState<{ id: number; message: string } | null>(null)
+  const [detailError, setDetailError] = useState<{
+    id: number
+    message: string
+    historyLimited: boolean
+  } | null>(null)
+  const [reviewActionError, setReviewActionError] = useState<{
+    id: number
+    message: string
+    canBuyExtra: boolean
+    extraPrice: string | number | null
+    quotaExceeded: boolean
+  } | null>(null)
   const [reviewActionLoadingId, setReviewActionLoadingId] = useState<number | null>(null)
   const [listRetry, setListRetry] = useState(0)
   const [detailRetry, setDetailRetry] = useState(0)
@@ -179,9 +210,13 @@ export function useSubmissionHistory() {
       })
       if (!response.ok) {
         const body = (await response.json().catch(() => null)) as ApiErrorBody | null
-        if (typeof body?.detail === 'string') throw new Error(body.detail)
-        if (typeof body?.detail?.message === 'string') throw new Error(body.detail.message)
-        throw new Error(`The request failed (${response.status}). Please try again.`)
+        const detail = typeof body?.detail === 'string' ? undefined : body?.detail
+        const message = typeof body?.detail === 'string'
+          ? body.detail
+          : typeof detail?.message === 'string'
+            ? detail.message
+            : `The request failed (${response.status}). Please try again.`
+        throw new ApiRequestError(message, detail)
       }
       if (response.status === 204) return undefined as T
       return (await response.json()) as T
@@ -194,8 +229,30 @@ export function useSubmissionHistory() {
     setSubmissionDetails(current => ({ ...current, [submissionId]: detail }))
   }, [requestApi])
 
+  const loadSubmissionDetails = useCallback(async (submissionIds: number[]) => {
+    const details: SubmissionDetail[] = []
+    for (let index = 0; index < submissionIds.length; index += 8) {
+      const batch = submissionIds.slice(index, index + 8)
+      details.push(...await Promise.all(
+        batch.map(submissionId =>
+          requestApi<SubmissionDetail>(`${SUBMISSIONS_PATH}/${submissionId}`),
+        ),
+      ))
+    }
+    setSubmissionDetails(current => ({
+      ...current,
+      ...Object.fromEntries(details.map(detail => [detail.submission_id, detail])),
+    }))
+    return details
+  }, [requestApi])
+
+  const loadReviewRequests = useCallback(async (submissionIds: number[]) => {
+    const details = await loadSubmissionDetails(submissionIds)
+    return details.flatMap(detail => detail.review_request ? [detail.review_request] : [])
+  }, [loadSubmissionDetails])
+
   const requestTeacherReview = useCallback(
-    async (submissionId: number, task1Comment: string, task2Comment: string) => {
+    async (submissionId: number, task1Comment: string, task2Comment: string, buyExtra = false) => {
       setReviewActionLoadingId(submissionId)
       setReviewActionError(null)
       try {
@@ -206,12 +263,14 @@ export function useSubmissionHistory() {
             body: JSON.stringify({
               task_1_comment: task1Comment.trim() || null,
               task_2_comment: task2Comment.trim() || null,
+              buy_extra: buyExtra,
             }),
           },
         )
         setSubmissionDetails(current => current[submissionId]
           ? { ...current, [submissionId]: { ...current[submissionId], review_request: reviewRequest } }
           : current)
+        toastService.success('Teacher review requested.')
         return true
       } catch (error) {
         let message = error instanceof Error ? error.message : 'Unable to request teacher review.'
@@ -226,6 +285,15 @@ export function useSubmissionHistory() {
         setReviewActionError({
           id: submissionId,
           message,
+          canBuyExtra: error instanceof ApiRequestError
+            && error.detail?.code === 'quota_exceeded'
+            && error.detail.can_buy_extra === true
+            && (typeof error.detail.extra_price === 'string' || typeof error.detail.extra_price === 'number'),
+          extraPrice: error instanceof ApiRequestError
+            && (typeof error.detail?.extra_price === 'string' || typeof error.detail?.extra_price === 'number')
+            ? error.detail.extra_price
+            : null,
+          quotaExceeded: error instanceof ApiRequestError && error.detail?.code === 'quota_exceeded',
         })
         return false
       } finally {
@@ -246,6 +314,7 @@ export function useSubmissionHistory() {
         setSubmissionDetails(current => current[submissionId]
           ? { ...current, [submissionId]: { ...current[submissionId], review_request: null } }
           : current)
+        toastService.success('Teacher review request cancelled.')
         return true
       } catch (error) {
         let message = error instanceof Error ? error.message : 'Unable to cancel teacher review.'
@@ -260,6 +329,9 @@ export function useSubmissionHistory() {
         setReviewActionError({
           id: submissionId,
           message,
+          canBuyExtra: false,
+          extraPrice: null,
+          quotaExceeded: false,
         })
         return false
       } finally {
@@ -315,6 +387,7 @@ export function useSubmissionHistory() {
           setDetailError({
             id: submissionId,
             message: error instanceof Error ? error.message : 'Unable to load submission details.',
+            historyLimited: error instanceof ApiRequestError && error.detail?.code === 'history_limited',
           })
         }
       } finally {
@@ -364,6 +437,8 @@ export function useSubmissionHistory() {
     expandedRow,
     isLoadingSubmissions,
     loadingDetailId,
+    loadReviewRequests,
+    loadSubmissionDetails,
     requestTeacherReview,
     reviewActionError,
     reviewActionLoadingId,
