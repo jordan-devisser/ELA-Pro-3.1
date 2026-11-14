@@ -128,6 +128,32 @@
   font-weight: 700;
 }
 
+.admin-stat-value-button {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font-family: inherit;
+  text-align: left;
+}
+
+.admin-stat-value-button:hover:not(:disabled) {
+  color: #6d28d9;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.admin-stat-value-button:focus-visible {
+  border-radius: 4px;
+  outline: 3px solid #c4b5fd;
+  outline-offset: 3px;
+}
+
+.admin-stat-value-button:disabled {
+  cursor: default;
+}
+
 .admin-stat-note {
   margin-top: 3px;
   color: #059669;
@@ -191,6 +217,113 @@
   border-bottom: 1px solid #f3f4f6;
 }
 
+.admin-audit-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: stretch;
+  gap: 12px;
+}
+
+.admin-audit-row {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 12px;
+}
+
+.admin-audit-row--filters {
+  flex-wrap: nowrap;
+}
+
+.admin-audit-inline-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.admin-activity-actor {
+  box-sizing: border-box;
+  width: 360px;
+  max-width: 100%;
+}
+
+.admin-activity-date {
+  width: 165px;
+  min-width: 0;
+  padding-right: 8px;
+  padding-left: 8px;
+}
+
+.admin-audit-date-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.admin-audit-date-fields {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+
+.admin-activity-time {
+  width: 110px;
+  min-width: 0;
+  padding-right: 8px;
+  padding-left: 8px;
+}
+
+.admin-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+.admin-system-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #4b5563;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.admin-system-filter input {
+  accent-color: #7c3aed;
+}
+
+.admin-audit-actions {
+  display: inline-flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.admin-audit-status {
+  min-height: 34px;
+  padding: 8px 20px 0;
+  color: #6b7280;
+  font-size: 12px;
+}
+
+.admin-audit-status p {
+  margin: 0;
+}
+
+.admin-audit-error {
+  color: #b91c1c;
+}
+
+.admin-audit-pagination {
+  display: flex;
+  justify-content: center;
+  padding: 12px;
+  border-top: 1px solid #f3f4f6;
+}
+
 .admin-filter-label {
   color: #6b7280;
   font-size: 13px;
@@ -225,6 +358,51 @@
   margin-left: auto;
   color: #9ca3af;
   font-size: 12px;
+}
+
+.admin-user-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 20px;
+  border-top: 1px solid #f3f4f6;
+  color: #6b7280;
+  font-size: 13px;
+}
+
+.admin-user-page-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.admin-page-button {
+  min-width: 34px;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid #e5e7eb;
+  border-radius: 7px;
+  background: #ffffff;
+  color: #374151;
+  font: inherit;
+  font-size: 18px;
+  line-height: 1;
+}
+
+.admin-page-button:focus-visible {
+  outline: 3px solid #c4b5fd;
+  outline-offset: 2px;
+}
+
+.admin-page-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.admin-page-indicator {
+  padding: 0 6px;
+  white-space: nowrap;
 }
 
 .admin-primary-button {
@@ -262,6 +440,30 @@
   box-shadow: 0 20px 50px rgb(17 24 39 / 25%);
 }
 
+.admin-signups-modal {
+  display: flex;
+  width: min(100%, 900px);
+  max-height: min(85vh, 760px);
+  flex-direction: column;
+}
+
+.admin-signups-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.admin-signups-heading .admin-modal-description {
+  margin-bottom: 0;
+}
+
+.admin-signups-table-scroll {
+  min-height: 0;
+  margin-top: 20px;
+  overflow: auto;
+}
+
 .admin-modal h2 {
   margin: 0;
   color: #1f2937;
@@ -293,6 +495,13 @@
   color: #4b5563;
   font-size: 13px;
   font-weight: 500;
+}
+
+.admin-form-field-value {
+  color: #1f2937;
+  font-size: 14px;
+  font-weight: 400;
+  overflow-wrap: anywhere;
 }
 
 .admin-form-field input,
@@ -370,6 +579,39 @@
   letter-spacing: 0.05em;
   text-transform: uppercase;
   white-space: nowrap;
+}
+
+.admin-table th.admin-table-sort-active {
+  background: #ede9fe;
+  color: #6d28d9;
+}
+
+.admin-sort-button {
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+
+.admin-table-sort-active .admin-sort-button {
+  font-weight: 700;
+}
+
+.admin-sort-button:hover {
+  color: #4b5563;
+}
+
+.admin-sort-button:focus-visible {
+  border-radius: 3px;
+  outline: 2px solid #7c3aed;
+  outline-offset: 3px;
 }
 
 .admin-table td {
@@ -628,8 +870,34 @@
     padding: 14px;
   }
 
+  .admin-audit-row--filters {
+    flex-wrap: wrap;
+  }
+
+  .admin-audit-inline-field {
+    flex-wrap: wrap;
+  }
+
+  .admin-audit-date-group {
+    flex-wrap: wrap;
+  }
+
+  .admin-audit-actions {
+    margin-left: 0;
+  }
+
+  .admin-audit-status {
+    padding-right: 14px;
+    padding-left: 14px;
+  }
+
   .admin-user-count {
     margin-left: auto;
+  }
+
+  .admin-user-pagination {
+    flex-wrap: wrap;
+    justify-content: center;
   }
 
   .admin-table th,
