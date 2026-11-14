@@ -67,6 +67,28 @@ interface AdminUserResponse {
   } | null
 }
 
+function isAdminUserResponse(value: unknown): value is AdminUserResponse {
+  if (!value || typeof value !== 'object') return false
+  const user = value as Partial<AdminUserResponse>
+  const subscription = user.subscription
+  return typeof user.id === 'number' &&
+    typeof user.email === 'string' &&
+    typeof user.first_name === 'string' &&
+    typeof user.last_name === 'string' &&
+    ['student', 'teacher', 'admin'].includes(user.role ?? '') &&
+    typeof user.is_active === 'boolean' &&
+    typeof user.created_at === 'string' &&
+    (subscription === null || (
+      subscription !== undefined &&
+      typeof subscription === 'object' &&
+      typeof subscription.id === 'number' &&
+      typeof subscription.plan_id === 'number' &&
+      typeof subscription.plan_name === 'string' &&
+      ['Active', 'Cancelled', 'Expired'].includes(subscription.status_name) &&
+      typeof subscription.end_date === 'string'
+    ))
+}
+
 interface AdminUserMutationResponse {
   id: number
   role: 'student' | 'teacher' | 'admin'
@@ -217,6 +239,24 @@ function formatApiDate(date: string | null): string {
     year: 'numeric',
     timeZone: 'UTC',
   }).format(parsed)
+}
+
+function mapAdminUser(user: AdminUserResponse): AdminUser {
+  return {
+    id: `USR-${String(user.id).padStart(3, '0')}`,
+    userId: user.id,
+    name: `${user.first_name} ${user.last_name}`,
+    role: user.role === 'student' ? 'Student' : user.role === 'teacher' ? 'Teacher' : 'Admin',
+    email: user.email,
+    plan: user.subscription?.plan_name ?? '—',
+    status: user.is_active ? 'Active' : 'Inactive',
+    joined: new Intl.DateTimeFormat(undefined, {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    }).format(new Date(user.created_at)),
+    joinedAt: user.created_at,
+  }
 }
 
 const tabs: { id: AdminTab; label: string }[] = [
@@ -934,21 +974,7 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
         })
 
         if (isCurrent) {
-          setUsers(adminUsers.map(user => ({
-            id: `USR-${String(user.id).padStart(3, '0')}`,
-            userId: user.id,
-            name: `${user.first_name} ${user.last_name}`,
-            role: user.role === 'student' ? 'Student' : user.role === 'teacher' ? 'Teacher' : 'Admin',
-            email: user.email,
-            plan: user.subscription?.plan_name ?? '—',
-            status: user.is_active ? 'Active' : 'Inactive',
-            joined: new Intl.DateTimeFormat(undefined, {
-              month: 'short',
-              day: 'numeric',
-              year: 'numeric',
-            }).format(new Date(user.created_at)),
-            joinedAt: user.created_at,
-          })))
+          setUsers(adminUsers.map(mapAdminUser))
           setSubscriptionPlans(plans)
           setSubscriptions(studentSubscriptions)
           setUserLoadError(null)
@@ -1226,22 +1252,20 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
         throw new Error('The admin API returned an unexpected response when creating the user.')
       }
 
-      const joined = new Intl.DateTimeFormat(undefined, {
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric',
-      }).format(new Date())
-      setUsers(current => [{
-        id: `USR-${String(createdUser.id).padStart(3, '0')}`,
-        userId: createdUser.id,
-        name: `${createdUser.first_name} ${createdUser.last_name}`,
-        role: createdUser.role === 'teacher' ? 'Teacher' : 'Admin',
-        email: createdUser.email,
-        plan: ' ',
-        status: createdUser.is_active ? 'Active' : 'Inactive',
-        joined,
-        joinedAt: new Date().toISOString(),
-      }, ...(current ?? [])])
+      const userResponse = await fetch(`${API_BASE_URL}${ADMIN_USERS_PATH}/${createdUser.id}`, {
+        headers: {
+          Accept: 'application/json',
+          Authorization: `Bearer ${accessToken}`,
+        },
+      })
+      if (!userResponse.ok) throw new Error(await getApiError(userResponse))
+
+      const fetchedUser: unknown = await userResponse.json()
+      if (!isAdminUserResponse(fetchedUser) || fetchedUser.id !== createdUser.id) {
+        throw new Error('The admin API returned an unexpected response when fetching the created user.')
+      }
+
+      setUsers(current => [mapAdminUser(fetchedUser), ...(current ?? [])])
       setNewUserFirstName('')
       setNewUserLastName('')
       setNewUserEmail('')
