@@ -52,6 +52,8 @@ USER = {"first_name": "Sam", "last_name": "Student", "role_id": 1, "is_active": 
         "updated_at": "2026-11-01", "updated_by": 1}
 SUB = {"user_id": 42, "plan_id": 2, "status_id": 1, "start_date": "2026-01-06T15:45:00+00:00",
        "end_date": "2026-02-06T15:45:00+00:00", "cancelled_at": None, "scheduled_plan_id": None}
+LEGACY_SUB = {"user_id": 42, "plan_id": 2, "status_id": 1, "started_at": "2026-01-06T15:45:00+00:00",
+              "ended_at": "2026-02-06T15:45:00+00:00", "cancelled_at": None}
 PLAN = {"name": "Premium", "billing_interval": "year", "price": 299.0, "reviews_per_month": 3, "is_active": True,
         "extra_review_price": None}
 TASK = {"task_type_id": 2, "instruction": "Discuss.", "is_active": True, "prompt_embedding": None}
@@ -205,6 +207,25 @@ def test_system_change_has_no_actor_but_sign_up_shows_new_user():
     assert renewal.changed_fields == sign_up.changed_fields == []
 
 
+def test_legacy_subscription_payload_uses_current_field_names():
+    item = svc.describe_entry(
+        update(
+            "subscriptions",
+            LEGACY_SUB,
+            {"cancelled_at": "2026-01-20T00:00:00+00:00"},
+            by=42,
+        ),
+        LOOKUPS,
+    )
+
+    assert item.event == Event.SUBSCRIPTION_CANCELLED
+    assert item.message == (
+        "Sam Student cancelled their Standard (monthly) subscription "
+        "(ends 6 Feb 2026)"
+    )
+    assert item.changed_fields == ["cancelled_at"]
+
+
 def test_unknown_user_is_named_by_id():
     item = svc.describe_entry(entry("submissions", "insert", new={**EXAM, "user_id": 5}, by=5, record_id=1), LOOKUPS)
 
@@ -248,7 +269,7 @@ def test_load_lookups_batches_names_plans_essays_and_task_types(db):
     renewal_start = "2026-02-06T15:45:00+00:00"
     rows = [
         entry("subscriptions", "update", old={**SUB, "plan_id": 1}, new={**SUB, "scheduled_plan_id": 4}, by=1),
-        entry("subscriptions", "insert", new={**SUB, "start_date": renewal_start}, record_id=61),  # renewal
+        entry("subscriptions", "insert", new={**LEGACY_SUB, "started_at": renewal_start}, record_id=61),  # legacy renewal
         entry("review_requests", "update", old=REQUEST, new={**REQUEST, "assigned_to": 8}, by=8),
         entry("tasks", "insert", new=TASK, by=1),
     ]

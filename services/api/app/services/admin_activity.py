@@ -20,6 +20,7 @@ out unless include_system is set, so the default feed is what people did. A new 
 created before the request knows who is signed in, so it has no user, but it is shown, with the new Student as the actor.
 """
 
+import logging
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -43,8 +44,19 @@ from app.schemas.admin_activity import ActivityEvent as Event, AuditAction, Audi
 from app.schemas.me import SubscriptionStatusEnum, UserRoleEnum
 from app.services.subscriptions import FREE_PLAN_NAME
 
+
+logger = logging.getLogger(__name__)
+
 # Columns that change on every edit and say nothing about what was edited
 BOOKKEEPING_FIELDS = {"created_at", "created_by", "updated_at", "updated_by"}
+
+# Audit payloads retain the column names that existed when they were written.
+# Migration 0007 renamed these subscription fields, so reports spanning that
+# migration need a current-schema view of legacy payloads.
+LEGACY_SUBSCRIPTION_FIELDS = {
+    "started_at": "start_date",
+    "ended_at": "end_date",
+}
 
 FIELD_LABELS = {
     "role_id": "role",
@@ -139,6 +151,20 @@ class Lookups:
         return user.name if user else f"user #{user_id}"
 
 
+def _normalize_audit_data(
+        table_name: str,
+        data: dict[str, Any] | None
+) -> dict[str, Any]:
+    normalized = dict(data or {})
+
+    if table_name == AuditedTable.SUBSCRIPTIONS:
+        for legacy_name, current_name in LEGACY_SUBSCRIPTION_FIELDS.items():
+            if current_name not in normalized and legacy_name in normalized:
+                normalized[current_name] = normalized.pop(legacy_name)
+
+    return normalized
+
+
 # LIST
 
 def list_activity(
@@ -188,9 +214,10 @@ def _load_lookups(db: Session, entries) -> Lookups:
         if entry.logged_by is not None:
             user_ids.add(entry.logged_by)
 
-        for data in (entry.old_data, entry.new_data):
-            if not data:
+        for raw_data in (entry.old_data, entry.new_data):
+            if not raw_data:
                 continue
+            data = _normalize_audit_data(entry.table_name, raw_data)
             match entry.table_name:
                 case AuditedTable.SUBMISSIONS:
                     user_ids.add(data["user_id"])
@@ -200,7 +227,15 @@ def _load_lookups(db: Session, entries) -> Lookups:
                     if data.get("scheduled_plan_id") is not None:
                         plan_ids.add(data["scheduled_plan_id"])
                     if entry.action == AuditAction.INSERT and entry.logged_by is None:
-                        renewals[(data["user_id"], datetime.fromisoformat(data["start_date"]))] = entry.record_id
+                        try:
+                            renewal_start = datetime.fromisoformat(data["start_date"])
+                        except (KeyError, TypeError, ValueError):
+                            logger.warning(
+                                "Subscription audit entry has no valid start date",
+                                extra={"audit_log_id": entry.id},
+                            )
+                        else:
+                            renewals[(data["user_id"], renewal_start)] = entry.record_id
                 case AuditedTable.REVIEW_REQUESTS:
                     essay_ids.add(data["response_id"])
                     if data.get("assigned_to") is not None:
@@ -360,12 +395,16 @@ class _Entry:
         self.entry = entry
         self.lookups = lookups
         self.action = AuditAction(entry.action)
-        self.old = entry.old_data or {}
-        self.new = entry.new_data or {}
-        self.data = entry.new_data or entry.old_data
+        self.old = _normalize_audit_data(entry.table_name, entry.old_data)
+        self.new = _normalize_audit_data(entry.table_name, entry.new_data)
+        self.data = self.new or self.old
         self.actor = lookups.user(entry.logged_by)
         self.actor_id = entry.logged_by
-        self.changed = _changed_fields(entry) if self.action is AuditAction.UPDATE else []
+        self.changed = (
+            _changed_fields(self.old, self.new)
+            if self.action is AuditAction.UPDATE
+            else []
+        )
 
     @property
     def actor_name(self) -> str:
@@ -424,8 +463,7 @@ def describe_entry(entry: AuditLog, lookups: Lookups) -> ActivityItem:
     )
 
 
-def _changed_fields(entry: AuditLog) -> list[str]:
-    old, new = entry.old_data or {}, entry.new_data or {}
+def _changed_fields(old: dict[str, Any], new: dict[str, Any]) -> list[str]:
     return [field for field in new if field not in BOOKKEEPING_FIELDS and old.get(field) != new.get(field)]
 
 
