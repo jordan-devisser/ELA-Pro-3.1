@@ -220,7 +220,7 @@ const tabs: { id: AdminTab; label: string }[] = [
   { id: 'audit', label: 'Audit Log' },
 ]
 
-function buildActivityQuery(filters: {
+interface ActivityFilters {
   table: string
   actorId: string
   sinceDate: string
@@ -228,7 +228,23 @@ function buildActivityQuery(filters: {
   untilDate: string
   untilTime: string
   includeSystem: boolean
-}): URLSearchParams {
+}
+
+function readActivityFilters(form: HTMLFormElement): ActivityFilters {
+  const formData = new FormData(form)
+  const value = (name: string) => String(formData.get(name) ?? '')
+  return {
+    table: value('table'),
+    actorId: value('actorId'),
+    sinceDate: value('sinceDate'),
+    sinceTime: value('sinceTime'),
+    untilDate: value('untilDate'),
+    untilTime: value('untilTime'),
+    includeSystem: formData.has('includeSystem'),
+  }
+}
+
+function buildActivityQuery(filters: ActivityFilters): URLSearchParams {
   const params = new URLSearchParams()
   if (filters.table) params.set('table', filters.table)
 
@@ -644,22 +660,30 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
     setActivityReportError(null)
   }
 
-  const displayActivity = async (offset = 0, append = false) => {
+  const syncActivityFilters = (filters: ActivityFilters) => {
+    setActivityTable(filters.table)
+    setActivityActorId(filters.actorId)
+    setActivitySinceDate(filters.sinceDate)
+    setActivitySinceTime(filters.sinceTime)
+    setActivityUntilDate(filters.untilDate)
+    setActivityUntilTime(filters.untilTime)
+    setIncludeSystemActivity(filters.includeSystem)
+  }
+
+  const displayActivity = async (form: HTMLFormElement | null, offset = 0, append = false) => {
     setActivityLoadError(null)
     setActivityReportError(null)
     setIsLoadingActivity(true)
     try {
-      const filters = append && activityQuery !== null
-        ? new URLSearchParams(activityQuery)
-        : buildActivityQuery({
-          table: activityTable,
-          actorId: activityActorId,
-          sinceDate: activitySinceDate,
-          sinceTime: activitySinceTime,
-          untilDate: activityUntilDate,
-          untilTime: activityUntilTime,
-          includeSystem: includeSystemActivity,
-        })
+      let filters: URLSearchParams
+      if (append && activityQuery !== null) {
+        filters = new URLSearchParams(activityQuery)
+      } else {
+        if (!form) throw new Error('The activity filters form could not be found.')
+        const activityFilters = readActivityFilters(form)
+        syncActivityFilters(activityFilters)
+        filters = buildActivityQuery(activityFilters)
+      }
       if (!append) setActivityQuery(filters.toString())
       const params = new URLSearchParams(filters)
       params.set('limit', String(activityPageSize))
@@ -688,20 +712,15 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
     }
   }
 
-  const downloadActivityReport = async () => {
+  const downloadActivityReport = async (form: HTMLFormElement | null) => {
     setActivityReportError(null)
     setActivityLoadError(null)
     setIsDownloadingActivityReport(true)
     try {
-      const params = buildActivityQuery({
-        table: activityTable,
-        actorId: activityActorId,
-        sinceDate: activitySinceDate,
-        sinceTime: activitySinceTime,
-        untilDate: activityUntilDate,
-        untilTime: activityUntilTime,
-        includeSystem: includeSystemActivity,
-      })
+      if (!form) throw new Error('The activity filters form could not be found.')
+      const activityFilters = readActivityFilters(form)
+      syncActivityFilters(activityFilters)
+      const params = buildActivityQuery(activityFilters)
       const accessToken = await acquireAdminAccessToken()
       const response = await fetch(`${API_BASE_URL}${ADMIN_ACTIVITY_PATH}/report.pdf?${params}`, {
         headers: {
@@ -1986,7 +2005,13 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
 
       {activeTab === 'audit' && (
         <section className="admin-panel" aria-labelledby="admin-tab-audit" role="tabpanel">
-          <div className="admin-panel-toolbar admin-audit-toolbar">
+          <form
+            className="admin-panel-toolbar admin-audit-toolbar"
+            onSubmit={event => {
+              event.preventDefault()
+              void displayActivity(event.currentTarget)
+            }}
+          >
             <div className="admin-audit-row admin-audit-row--filters">
               <div className="admin-audit-inline-field">
                 <label className="admin-filter-label" htmlFor="admin-activity-table">Table</label>
@@ -1994,6 +2019,7 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
                   className="admin-filter"
                   disabled={isLoadingActivity || isDownloadingActivityReport}
                   id="admin-activity-table"
+                  name="table"
                   onChange={event => {
                     setActivityTable(event.target.value)
                     resetDisplayedActivity()
@@ -2012,6 +2038,7 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
                   className="admin-filter admin-activity-actor"
                   disabled={isLoadingActivity || isDownloadingActivityReport}
                   id="admin-activity-actor"
+                  name="actorId"
                   onChange={event => {
                     setActivityActorId(event.target.value)
                     resetDisplayedActivity()
@@ -2033,6 +2060,7 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
                   checked={includeSystemActivity}
                   disabled={isLoadingActivity || isDownloadingActivityReport}
                   id="admin-activity-system"
+                  name="includeSystem"
                   onChange={event => {
                     setIncludeSystemActivity(event.target.checked)
                     resetDisplayedActivity()
@@ -2045,18 +2073,17 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
                 <button
                   className="admin-primary-button"
                   disabled={isLoadingActivity || isDownloadingActivityReport}
-                  onClick={() => void displayActivity()}
-                  type="button"
+                  type="submit"
                 >
                   {isLoadingActivity ? 'Loading…' : 'Display'}
                 </button>
                 <button
                   className="admin-primary-button"
                   disabled={isDownloadingActivityReport || isLoadingActivity}
-                  onClick={() => void downloadActivityReport()}
+                  onClick={event => void downloadActivityReport(event.currentTarget.form)}
                   type="button"
                 >
-                  {isDownloadingActivityReport ? 'Generating…' : 'PDF'}
+                  {isDownloadingActivityReport ? 'Generating…' : 'Generate PDF Report'}
                 </button>
               </div>
             </div>
@@ -2069,8 +2096,9 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
                     className="admin-filter admin-activity-date"
                     disabled={isLoadingActivity || isDownloadingActivityReport}
                     id="admin-activity-since-date"
-                    onChange={event => {
-                      setActivitySinceDate(event.target.value)
+                    name="sinceDate"
+                    onInput={event => {
+                      setActivitySinceDate(event.currentTarget.value)
                       resetDisplayedActivity()
                     }}
                     type="date"
@@ -2081,8 +2109,9 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
                     className="admin-filter admin-activity-time"
                     disabled={isLoadingActivity || isDownloadingActivityReport}
                     id="admin-activity-since-time"
-                    onChange={event => {
-                      setActivitySinceTime(event.target.value)
+                    name="sinceTime"
+                    onInput={event => {
+                      setActivitySinceTime(event.currentTarget.value)
                       resetDisplayedActivity()
                     }}
                     type="time"
@@ -2100,8 +2129,9 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
                     className="admin-filter admin-activity-date"
                     disabled={isLoadingActivity || isDownloadingActivityReport}
                     id="admin-activity-until-date"
-                    onChange={event => {
-                      setActivityUntilDate(event.target.value)
+                    name="untilDate"
+                    onInput={event => {
+                      setActivityUntilDate(event.currentTarget.value)
                       resetDisplayedActivity()
                     }}
                     type="date"
@@ -2112,8 +2142,9 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
                     className="admin-filter admin-activity-time"
                     disabled={isLoadingActivity || isDownloadingActivityReport}
                     id="admin-activity-until-time"
-                    onChange={event => {
-                      setActivityUntilTime(event.target.value)
+                    name="untilTime"
+                    onInput={event => {
+                      setActivityUntilTime(event.currentTarget.value)
                       resetDisplayedActivity()
                     }}
                     type="time"
@@ -2146,7 +2177,7 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
                 </select>
               </div>
             </div>
-          </div>
+          </form>
           <div className="admin-audit-status" aria-live="polite">
             {activityLoadError && <p className="admin-audit-error" role="alert">{activityLoadError}</p>}
             {activityReportError && <p className="admin-audit-error" role="alert">{activityReportError}</p>}
@@ -2187,7 +2218,7 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
               <button
                 className="admin-text-button"
                 disabled={isLoadingActivity}
-                onClick={() => void displayActivity(activityItems.length, true)}
+                onClick={() => void displayActivity(null, activityItems.length, true)}
                 type="button"
               >
                 {isLoadingActivity ? 'Loading…' : 'Load more'}
