@@ -269,6 +269,7 @@ const tabs: { id: AdminTab; label: string }[] = [
 interface ActivityFilters {
   table: string
   actorId: string
+  period: ActivityPeriod
   sinceDate: string
   sinceTime: string
   untilDate: string
@@ -276,12 +277,19 @@ interface ActivityFilters {
   includeSystem: boolean
 }
 
+type ActivityPeriod = '7' | '30' | '90' | 'all' | 'manual'
+
 function readActivityFilters(form: HTMLFormElement): ActivityFilters {
   const formData = new FormData(form)
   const value = (name: string) => String(formData.get(name) ?? '')
+  const period = value('period')
+  if (period !== '7' && period !== '30' && period !== '90' && period !== 'all' && period !== 'manual') {
+    throw new Error('Choose a valid activity period.')
+  }
   return {
     table: value('table'),
     actorId: value('actorId'),
+    period,
     sinceDate: value('sinceDate'),
     sinceTime: value('sinceTime'),
     untilDate: value('untilDate'),
@@ -300,6 +308,17 @@ function buildActivityQuery(filters: ActivityFilters): URLSearchParams {
       throw new Error('Actor ID must be a whole number greater than or equal to 1.')
     }
     params.set('actor_id', actorId)
+  }
+
+  if (filters.period !== 'manual') {
+    const until = new Date()
+    if (filters.period !== 'all') {
+      const since = new Date(until.getTime() - Number(filters.period) * 24 * 60 * 60 * 1000)
+      params.set('since', since.toISOString())
+    }
+    params.set('until', until.toISOString())
+    if (filters.includeSystem) params.set('include_system', 'true')
+    return params
   }
 
   if (Boolean(filters.sinceDate) !== Boolean(filters.sinceTime)) {
@@ -501,6 +520,7 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
     key: SubscriptionSortKey
     direction: SortDirection
   }>({ key: 'id', direction: 'asc' })
+  const [activityPeriod, setActivityPeriod] = useState<ActivityPeriod>('7')
   const [activityTable, setActivityTable] = useState('')
   const [activityActorId, setActivityActorId] = useState('')
   const [activitySinceDate, setActivitySinceDate] = useState('')
@@ -717,6 +737,7 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
   const syncActivityFilters = (filters: ActivityFilters) => {
     setActivityTable(filters.table)
     setActivityActorId(filters.actorId)
+    setActivityPeriod(filters.period)
     setActivitySinceDate(filters.sinceDate)
     setActivitySinceTime(filters.sinceTime)
     setActivityUntilDate(filters.untilDate)
@@ -2156,90 +2177,108 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
                 />
                 Include system events
               </label>
-              <div className="admin-audit-actions">
-                <button
-                  className="admin-primary-button"
-                  disabled={isLoadingActivity || isDownloadingActivityReport}
-                  type="submit"
-                >
-                  {isLoadingActivity ? 'Loading…' : 'Display'}
-                </button>
-                <button
-                  className="admin-primary-button"
-                  disabled={isDownloadingActivityReport || isLoadingActivity}
-                  onClick={event => void downloadActivityReport(event.currentTarget.form)}
-                  type="button"
-                >
-                  {isDownloadingActivityReport ? 'Generating…' : 'Generate PDF Report'}
-                </button>
-              </div>
             </div>
-            <div className="admin-audit-row">
-              <div className="admin-audit-date-group">
-                <span className="admin-filter-label">Since (inclusive)</span>
-                <div className="admin-audit-date-fields">
-                  <label className="admin-sr-only" htmlFor="admin-activity-since-date">Since date</label>
-                  <input
-                    className="admin-filter admin-activity-date"
+            <div className="admin-audit-row admin-audit-period-row">
+              <span className="admin-filter-label">Period</span>
+              <div aria-label="Activity period" className="admin-audit-period-options" role="group">
+                {([
+                  ['7', '7 days'],
+                  ['30', '30 days'],
+                  ['90', '90 days'],
+                  ['all', 'All Dates'],
+                  ['manual', 'Manual'],
+                ] as const).map(([period, label]) => (
+                  <button
+                    aria-pressed={activityPeriod === period}
+                    className={`admin-period-button${activityPeriod === period ? ' admin-period-button--active' : ''}`}
                     disabled={isLoadingActivity || isDownloadingActivityReport}
-                    id="admin-activity-since-date"
-                    name="sinceDate"
-                    onInput={event => {
-                      setActivitySinceDate(event.currentTarget.value)
+                    key={period}
+                    onClick={() => {
+                      setActivityPeriod(period)
+                      setActivitySinceDate('')
+                      setActivitySinceTime('')
+                      setActivityUntilDate('')
+                      setActivityUntilTime('')
                       resetDisplayedActivity()
                     }}
-                    type="date"
-                    value={activitySinceDate}
-                  />
-                  <label className="admin-sr-only" htmlFor="admin-activity-since-time">Since time</label>
-                  <input
-                    className="admin-filter admin-activity-time"
-                    disabled={isLoadingActivity || isDownloadingActivityReport}
-                    id="admin-activity-since-time"
-                    name="sinceTime"
-                    onInput={event => {
-                      setActivitySinceTime(event.currentTarget.value)
-                      resetDisplayedActivity()
-                    }}
-                    type="time"
-                    value={activitySinceTime}
-                  />
+                    type="button"
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <input name="period" type="hidden" value={activityPeriod} />
+            </div>
+            {activityPeriod === 'manual' && (
+              <>
+                <div className="admin-audit-row">
+                  <div className="admin-audit-date-group">
+                    <span className="admin-filter-label">Since (inclusive)</span>
+                    <div className="admin-audit-date-fields">
+                      <label className="admin-sr-only" htmlFor="admin-activity-since-date">Since date</label>
+                      <input
+                        className="admin-filter admin-activity-date"
+                        disabled={isLoadingActivity || isDownloadingActivityReport}
+                        id="admin-activity-since-date"
+                        name="sinceDate"
+                        onInput={event => {
+                          setActivitySinceDate(event.currentTarget.value)
+                          resetDisplayedActivity()
+                        }}
+                        type="date"
+                        value={activitySinceDate}
+                      />
+                      <label className="admin-sr-only" htmlFor="admin-activity-since-time">Since time</label>
+                      <input
+                        className="admin-filter admin-activity-time"
+                        disabled={isLoadingActivity || isDownloadingActivityReport}
+                        id="admin-activity-since-time"
+                        name="sinceTime"
+                        onInput={event => {
+                          setActivitySinceTime(event.currentTarget.value)
+                          resetDisplayedActivity()
+                        }}
+                        type="time"
+                        value={activitySinceTime}
+                      />
+                    </div>
+                  </div>
                 </div>
-              </div>
-            </div>
-            <div className="admin-audit-row">
-              <div className="admin-audit-date-group">
-                <span className="admin-filter-label">Until (exclusive)</span>
-                <div className="admin-audit-date-fields">
-                  <label className="admin-sr-only" htmlFor="admin-activity-until-date">Until date</label>
-                  <input
-                    className="admin-filter admin-activity-date"
-                    disabled={isLoadingActivity || isDownloadingActivityReport}
-                    id="admin-activity-until-date"
-                    name="untilDate"
-                    onInput={event => {
-                      setActivityUntilDate(event.currentTarget.value)
-                      resetDisplayedActivity()
-                    }}
-                    type="date"
-                    value={activityUntilDate}
-                  />
-                  <label className="admin-sr-only" htmlFor="admin-activity-until-time">Until time</label>
-                  <input
-                    className="admin-filter admin-activity-time"
-                    disabled={isLoadingActivity || isDownloadingActivityReport}
-                    id="admin-activity-until-time"
-                    name="untilTime"
-                    onInput={event => {
-                      setActivityUntilTime(event.currentTarget.value)
-                      resetDisplayedActivity()
-                    }}
-                    type="time"
-                    value={activityUntilTime}
-                  />
+                <div className="admin-audit-row">
+                  <div className="admin-audit-date-group">
+                    <span className="admin-filter-label">Until (exclusive)</span>
+                    <div className="admin-audit-date-fields">
+                      <label className="admin-sr-only" htmlFor="admin-activity-until-date">Until date</label>
+                      <input
+                        className="admin-filter admin-activity-date"
+                        disabled={isLoadingActivity || isDownloadingActivityReport}
+                        id="admin-activity-until-date"
+                        name="untilDate"
+                        onInput={event => {
+                          setActivityUntilDate(event.currentTarget.value)
+                          resetDisplayedActivity()
+                        }}
+                        type="date"
+                        value={activityUntilDate}
+                      />
+                      <label className="admin-sr-only" htmlFor="admin-activity-until-time">Until time</label>
+                      <input
+                        className="admin-filter admin-activity-time"
+                        disabled={isLoadingActivity || isDownloadingActivityReport}
+                        id="admin-activity-until-time"
+                        name="untilTime"
+                        onInput={event => {
+                          setActivityUntilTime(event.currentTarget.value)
+                          resetDisplayedActivity()
+                        }}
+                        type="time"
+                        value={activityUntilTime}
+                      />
+                    </div>
+                  </div>
                 </div>
-              </div>
-            </div>
+              </>
+            )}
             <div className="admin-audit-row">
               <div className="admin-audit-inline-field">
                 <label className="admin-filter-label" htmlFor="admin-activity-page-size">Maximum Events Display</label>
@@ -2262,6 +2301,25 @@ function AdminDashboard({ firstName }: AdminDashboardProps) {
                     <option key={size} value={size}>{size}</option>
                   ))}
                 </select>
+              </div>
+            </div>
+            <div className="admin-audit-row">
+              <div className="admin-audit-actions">
+                <button
+                  className="admin-primary-button"
+                  disabled={isLoadingActivity || isDownloadingActivityReport}
+                  type="submit"
+                >
+                  {isLoadingActivity ? 'Loading…' : 'Display'}
+                </button>
+                <button
+                  className="admin-primary-button"
+                  disabled={isDownloadingActivityReport || isLoadingActivity}
+                  onClick={event => void downloadActivityReport(event.currentTarget.form)}
+                  type="button"
+                >
+                  {isDownloadingActivityReport ? 'Generating…' : 'Generate PDF Report'}
+                </button>
               </div>
             </div>
           </form>

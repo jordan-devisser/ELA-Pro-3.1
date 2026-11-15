@@ -260,6 +260,43 @@
   gap: 12px;
 }
 
+.admin-audit-period-options {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.admin-period-button {
+  padding: 6px 10px;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #4b5563;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.admin-period-button:hover:not(:disabled):not(.admin-period-button--active) {
+  background: #f9fafb;
+}
+
+.admin-period-button--active {
+  border-color: #7c3aed;
+  background: #7c3aed;
+  color: #ffffff;
+}
+
+.admin-period-button:focus-visible {
+  outline: 3px solid #c4b5fd;
+  outline-offset: 2px;
+}
+
+.admin-period-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
 .admin-audit-date-fields {
   display: flex;
   flex-wrap: nowrap;
@@ -299,7 +336,6 @@
 .admin-audit-actions {
   display: inline-flex;
   gap: 8px;
-  margin-left: auto;
 }
 
 .admin-audit-status {
@@ -414,6 +450,7 @@
   font: inherit;
   font-size: 13px;
   font-weight: 600;
+  cursor: pointer;
 }
 
 .admin-primary-button:disabled {
@@ -690,6 +727,7 @@
   font: inherit;
   font-size: 12px;
   font-weight: 600;
+  cursor: pointer;
 }
 
 .admin-text-button--danger {
@@ -880,10 +918,6 @@
 
   .admin-audit-date-group {
     flex-wrap: wrap;
-  }
-
-  .admin-audit-actions {
-    margin-left: 0;
   }
 
   .admin-audit-status {
