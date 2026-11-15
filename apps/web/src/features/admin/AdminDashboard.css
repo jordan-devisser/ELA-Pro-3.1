@@ -414,6 +414,7 @@
   font: inherit;
   font-size: 13px;
   font-weight: 600;
+  cursor: pointer;
 }
 
 .admin-primary-button:disabled {
@@ -690,6 +691,7 @@
   font: inherit;
   font-size: 12px;
   font-weight: 600;
+  cursor: pointer;
 }
 
 .admin-text-button--danger {
