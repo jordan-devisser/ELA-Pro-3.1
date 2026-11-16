@@ -5,6 +5,15 @@ import { tokenRequest } from '../../auth/msalConfig'
 import toastService from '../../services/toastService'
 
 export type ExamTaskKey = 'task1' | 'task2'
+
+// Counts words the same way as the API (WORD_COUNT_REGEX in services/api/app/services/submissions.py), so the
+// counter matches the word count that is saved and graded: "don't" and "re-enter" are one word, "e.g." is two.
+const WORD_REGEX = /[\p{L}\p{M}\p{N}_]+(?:['-]+[\p{L}\p{M}\p{N}_]+)*/gu
+
+export function countWords(text: string) {
+  return text.match(WORD_REGEX)?.length ?? 0
+}
+
 export type ExamType = 'general' | 'academic'
 
 export interface SubmissionTask {
@@ -287,7 +296,7 @@ export function useExamSubmission({
             const updatedTask = {
               ...task,
               draft_text: draftText,
-              word_count: draftText.trim().split(/\s+/).filter(Boolean).length,
+              word_count: countWords(draftText),
               server_saved_at: new Date().toISOString(),
             }
             const nextExam = taskKey === 'task1'
