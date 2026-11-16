@@ -159,7 +159,7 @@ def test_claim_closes_stale_job_that_used_its_final_attempt(db):
 # BUILDING THE REQUEST
 
 def build_response(task_type_id=2, word_count=8):
-    task_type = NS(name="Academic Task 2", task_number=2, min_words=250, max_words=750)
+    task_type = NS(name="Academic Task 2", task_number=2, min_words=250)
     task = NS(instruction="Discuss both views.", task_type_id=task_type_id, task_type=task_type)
     return NS(id=70, task=task, response_text=ESSAY, word_count=word_count)
 
