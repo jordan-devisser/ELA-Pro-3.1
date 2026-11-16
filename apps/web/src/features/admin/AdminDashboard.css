@@ -424,6 +424,7 @@
   font: inherit;
   font-size: 18px;
   line-height: 1;
+  cursor: pointer;
 }
 
 .admin-page-button:focus-visible {
