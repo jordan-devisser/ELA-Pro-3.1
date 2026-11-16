@@ -9,8 +9,8 @@ counted from the Student's exams and review requests in that window. A plan chan
 usage month.
 
 The limits (a null limit means unlimited):
-- submissions_per_month: exams started in the usage month, whatever happened to them. Abandoning an exam does not give it back,
-  so starting and abandoning exams cannot get round the limit.
+- submissions_per_month: exams started in the usage month, unless the Student abandoned them. Like a cancelled review request,
+  an abandoned exam gives its place back. Exams that time out are submitted, so they still count.
 - reviews_per_month: exams with a teacher review requested in the usage month. A cancelled request gives its review back.
   Extra reviews bought in the usage month are added on top (see extra_review_purchases). When a Student has none left, they can
   buy an extra one as part of the request, if their plan has an extra_review_price.
@@ -45,6 +45,7 @@ from app.models.tables import (
     Subscriptions
 )
 from app.schemas.review_requests import ReviewRequestStatus
+from app.schemas.submission import SubmissionStatusEnum
 from app.schemas.subscription_usage import (
     HistoryAllowanceResponse,
     QuotaExceededResponse,
@@ -300,10 +301,12 @@ def history_cutoff(rules: HistoryRules, now: datetime | None = None) -> datetime
 # COUNTING
 
 def _count_exams_started(db: Session, student_id: int, period: UsagePeriod) -> int:
+    # Open and submitted exams; an abandoned exam gives its place back
     return db.scalar(
         select(func.count(Submissions.id))
         .where(
             Submissions.user_id == student_id,
+            Submissions.status != SubmissionStatusEnum.ABANDONED,
             Submissions.started_at >= period.start,
             Submissions.started_at < period.end
         )

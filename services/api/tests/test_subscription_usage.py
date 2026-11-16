@@ -96,7 +96,7 @@ def test_get_plan_usage_counts_this_months_exams_reviews_and_extras(db, monkeypa
     window = "'2026-11-05 09:30:00+00:00' AND {col} < '2026-12-05 09:30:00+00:00'"
     assert "submissions.user_id = 42" in exams
     assert "submissions.started_at >= " + window.format(col="submissions.started_at") in exams
-    assert "status" not in exams   # abandoned exams count too
+    assert "submissions.status != 'abandoned'" in exams   # an abandoned exam gives its place back
     assert "count(DISTINCT submissions.id)" in reviews
     assert "review_requests.status != 'cancelled'" in reviews
     assert "review_requests.requested_at >= " + window.format(col="review_requests.requested_at") in reviews
