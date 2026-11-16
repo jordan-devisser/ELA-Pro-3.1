@@ -9,7 +9,9 @@ requests in the meantime.
 Each call to grade_next_job() does the following (see app/services/grading.py for the detail of each step):
 
 1) Claim the next job that is due and build its prompts, in one short transaction
-2) Ask Gemini for a grade, outside of any transaction. Blank responses skip Gemini and receive band 0
+2) Ask Gemini for a grade, outside of any transaction, then apply the length penalty for writing under the minimum. Blank
+   writing (band 0) and writing of 20 words or fewer, or 20 or fewer different words (band 1), skip Gemini. See
+   app/core/grading_rules.py
 3) Save the grade and mark the job 'succeeded', or record the failure so the job is retried or closed, in a second transaction
 
 After grading a job, the loop immediately looks for another. When there is nothing to do, it waits POLL_INTERVAL_SECONDS.
@@ -22,11 +24,17 @@ import socket
 from datetime import datetime, timezone
 
 from app.core.gemini import GeminiError, request_grade
+from app.core.grading_rules import (
+    apply_length_rule,
+    build_blank_response_grade,
+    build_minimal_response_grade,
+    is_minimal_response,
+    length_rule
+)
 from app.core.prompts import PromptError
 from app.db.session import SessionLocal
 from app.services.grading import (
     GradingJobLostError,
-    build_blank_response_grade,
     build_grading_request,
     claim_next_grading_job,
     record_grading_failure,
@@ -65,8 +73,11 @@ def grade_next_job() -> bool:
     try:
         if request.word_count == 0:
             grade = build_blank_response_grade()
+        elif is_minimal_response(request.word_count, request.distinct_word_count):
+            grade = build_minimal_response_grade(request.word_count)
         else:
             grade = request_grade(request.system_prompt, request.student_prompt)
+            grade = apply_length_rule(grade, length_rule(request.task_number, request.word_count))
 
         with SessionLocal.begin() as db:
             saved = save_grading_result(

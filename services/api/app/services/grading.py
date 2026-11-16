@@ -51,7 +51,8 @@ from app.models.tables import (
     SubmissionResponses,
     Tasks
 )
-from app.schemas.grading import CRITERIA_IDS, GeminiCriteria, GeminiCriterionGrade, GeminiGrade
+from app.schemas.grading import CRITERIA_IDS, GeminiGrade
+from app.services.submissions import WORD_COUNT_REGEX
 
 # A job that has been 'running' for longer than this is assumed to belong to a worker that has stopped
 STALE_LOCK_MINUTES = 10
@@ -61,8 +62,6 @@ MAX_RETRY_DELAY_MINUTES = 60
 
 LAST_ERROR_MAX_CHARS = 2000
 
-BLANK_RESPONSE_COMMENT = "No writing was submitted for this task, so this criterion could not be assessed."
-BLANK_RESPONSE_SUMMARY = "No writing was submitted for this task. Write a response next time to receive feedback and a band score."
 
 # EXCEPTION TYPES
 
@@ -82,7 +81,9 @@ class GradingRequest:
     job_id: int
     response_id: int
     response_text: str
+    task_number: int
     word_count: int
+    distinct_word_count: int   # Different words, ignoring case (see is_minimal_response() in app/core/grading_rules.py)
     system_prompt: str
     student_prompt: str
 
@@ -154,24 +155,16 @@ def build_grading_request(db: Session, claimed: ClaimedGradingJob) -> GradingReq
         job_id=claimed.job_id,
         response_id=response.id,
         response_text=response.response_text,
+        task_number=response.task.task_type.task_number,
         word_count=response.word_count,
+        distinct_word_count=count_distinct_words(response.response_text),
         system_prompt=build_system_prompt(response.task.task_type_id),
         student_prompt=build_student_prompt(response)
     )
 
-def build_blank_response_grade() -> GeminiGrade:
-    # Band 0 is for a task that was not attempted, so there is nothing for Gemini to read
-    criterion = GeminiCriterionGrade(annotations=[], comment=BLANK_RESPONSE_COMMENT, band=0)
-
-    return GeminiGrade(
-        criteria=GeminiCriteria(
-            task_response=criterion,
-            coherence_cohesion=criterion,
-            lexical_resource=criterion,
-            grammatical_range_accuracy=criterion
-        ),
-        feedback_summary=BLANK_RESPONSE_SUMMARY
-    )
+def count_distinct_words(text: str) -> int:
+    # Counted the same way as word_count (see app/services/submissions.py)
+    return len({word.casefold() for word in WORD_COUNT_REGEX.findall(text)})
 
 # SAVE A GRADE PROCEDURE & HELPERS
 

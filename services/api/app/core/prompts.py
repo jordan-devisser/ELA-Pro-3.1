@@ -5,7 +5,8 @@ The purpose of this file is to build the two pieces of text that are sent to Gem
   They are made of the grading instructions, the band descriptors for the task (Task 1 or Task 2), and for Task 1, extra
   guidance for the Academic or General Training version of the task.
 - build_student_prompt(): the material to grade. This is different every time. It is built from database rows: the task
-  type, the task question, the student's writing and its word count.
+  type, the task question, the student's writing and its word count. For writing under the minimum, it also tells Gemini
+  the length penalty our code will apply afterwards (see app/core/grading_rules.py), so Gemini does not apply one too.
 
 The wording of the instructions lives in app/prompts/*.md, so it can be read and edited without touching any Python.
 
@@ -22,6 +23,7 @@ of the guidance should be removed.
 from functools import lru_cache
 from pathlib import Path
 
+from app.core.grading_rules import describe_length_rule, length_rule
 from app.models.tables import SubmissionResponses
 
 PROMPTS_DIR = Path(__file__).resolve().parents[1] / "prompts"
@@ -56,13 +58,15 @@ def build_system_prompt(task_type_id: int) -> str:
 def build_student_prompt(response: SubmissionResponses) -> str:
     task = response.task
     task_type = task.task_type
+    length_note = describe_length_rule(task_type.task_number, length_rule(task_type.task_number, response.word_count))
 
     return (
         "<task_details>\n"
         f"Task type: {task_type.name}\n"
         f"Minimum words: {task_type.min_words}\n"
         f"Student's word count: {_describe_word_count(response.word_count, task_type.min_words)}\n"
-        "</task_details>\n\n"
+        + (f"Length penalty: {length_note}\n" if length_note else "")
+        + "</task_details>\n\n"
         "<task_question>\n"
         f"{task.instruction}\n"
         "</task_question>\n\n"

@@ -159,7 +159,7 @@ def test_claim_closes_stale_job_that_used_its_final_attempt(db):
 # BUILDING THE REQUEST
 
 def build_response(task_type_id=2, word_count=8):
-    task_type = NS(name="Academic Task 2", task_number=2, min_words=250)
+    task_type = NS(name="Academic Task 2", task_number=2, min_words=250, max_words=750)
     task = NS(instruction="Discuss both views.", task_type_id=task_type_id, task_type=task_type)
     return NS(id=70, task=task, response_text=ESSAY, word_count=word_count)
 
@@ -169,7 +169,7 @@ def test_build_grading_request_builds_prompts_from_the_response(db):
 
     request = svc.build_grading_request(db, svc.ClaimedGradingJob(7, 70, 1))
 
-    assert (request.job_id, request.response_id, request.word_count) == (7, 70, 8)
+    assert (request.job_id, request.response_id, request.task_number, request.word_count) == (7, 70, 2, 8)
     assert request.response_text == ESSAY
     assert request.system_prompt.startswith("# Your role")
     assert "<student_writing>\n" + ESSAY in request.student_prompt
@@ -182,12 +182,13 @@ def test_build_grading_request_raises_for_task_type_without_prompts(db):
         svc.build_grading_request(db, svc.ClaimedGradingJob(7, 70, 1))
 
 
-def test_blank_response_grade_awards_band_zero_without_annotations():
-    grade = svc.build_blank_response_grade()
-
-    for field in CRITERIA_FIELDS:
-        criterion = getattr(grade.criteria, field)
-        assert (criterion.band, criterion.annotations) == (0, [])
+@pytest.mark.parametrize("text, expected", [
+    ("Test test TEST test.", 1),
+    ("Cars are bad. Buses are good, and cars aren't.", 7),   # "aren't" is one word, as in word_count
+    ("", 0),
+])
+def test_count_distinct_words_ignores_case(text, expected):
+    assert svc.count_distinct_words(text) == expected
 
 
 # SAVING RESULTS
