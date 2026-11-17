@@ -103,6 +103,7 @@ pytest -q
 | Document | Contents |
 | --- | --- |
 | [Backend API guide](docs/api/README.md) | API structure, endpoints, authentication, data model, workers, and domain behaviour. |
+| [Frontend SPA guide](apps/web/README.md) | Routes, React components, styling, authentication flow, and local setup notes. |
 | [Azure deployment guide](docs/deployment/azure-deployment-guide.md) | Azure resources, Entra configuration, secrets, database provisioning, CI/CD, and rollout. |
 | [Local environment setup guide](dev/local/README.md) | Full Docker setup, local identities, common workflows, data reset, and troubleshooting. |
 | [Local Postman guide](docs/api/postman/README.md) | Importing and using the checked-in local API collection and environment. |
