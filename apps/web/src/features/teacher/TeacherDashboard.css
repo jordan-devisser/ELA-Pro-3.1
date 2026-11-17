@@ -690,6 +690,13 @@
   font-weight: 600;
 }
 
+.teacher-metric-note {
+  margin: 10px 0 0;
+  color: #6b7280;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
 .teacher-chart {
   display: flex;
   height: 135px;
@@ -720,24 +727,10 @@
   background: #10b981bb;
 }
 
-.teacher-score-list,
 .teacher-task-breakdown {
   display: flex;
   flex-direction: column;
   gap: 13px;
-}
-
-.teacher-score-row {
-  display: grid;
-  grid-template-columns: 92px minmax(0, 1fr) 30px;
-  align-items: center;
-  gap: 10px;
-  color: #6b7280;
-  font-size: 12px;
-}
-
-.teacher-score-row strong {
-  text-align: right;
 }
 
 .teacher-progress-track {
@@ -817,10 +810,6 @@
   .teacher-summary {
     flex-wrap: wrap;
     gap: 14px;
-  }
-
-  .teacher-score-row {
-    grid-template-columns: 70px minmax(0, 1fr) 28px;
   }
 
   .teacher-review-annotation {
