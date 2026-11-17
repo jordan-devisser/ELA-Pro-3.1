@@ -12,8 +12,6 @@ See `dev/local/README.md` for local environment setup instructions.
   configuration, descriptions, and saved response examples.
 - `ELA-Pro-Local.postman_environment.json` — localhost base URL, local
   development tokens, and empty workflow variables.
-- `ELA-Pro-Local-response-examples.pdf` — optional static summary of saved
-  examples.
 
 ## Prerequisites
 
