@@ -1,16 +1,12 @@
 import './ExamScreen.css'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { type ExamTaskKey, useExamSubmission } from './useExamSubmission'
+import { countWords, type ExamTaskKey, useExamSubmission } from './useExamSubmission'
 
 interface ExamPageProps {
   userID: number
   preview?: boolean
   onReturnToDashboard: () => void
-}
-
-function wordCount(text: string) {
-  return text.trim().split(/\s+/).filter(Boolean).length
 }
 
 function formatTime(seconds: number) {
@@ -42,8 +38,8 @@ function ExamPage({ userID, preview = false, onReturnToDashboard }: ExamPageProp
     abandonExam,
   } = useExamSubmission({ preview })
 
-  const task1Words = useMemo(() => wordCount(responses.task1), [responses.task1])
-  const task2Words = useMemo(() => wordCount(responses.task2), [responses.task2])
+  const task1Words = useMemo(() => countWords(responses.task1), [responses.task1])
+  const task2Words = useMemo(() => countWords(responses.task2), [responses.task2])
   const underMinimumTasks = exam
     ? [
         task1Words < exam.task_1.min_words

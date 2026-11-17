@@ -66,3 +66,19 @@ def test_build_student_prompt_describes_word_count_against_minimum(word_count, e
     result = prompts.build_student_prompt(build_response(word_count=word_count))
 
     assert expected in result
+
+@pytest.mark.parametrize(("word_count", "expected"), [
+    (250, None),
+    (230, "Task Response will be lowered by 1 band"),
+    (160, "Task Response will be limited to band 5 at most"),
+    (60, "check lexical_resource and grammatical_range_accuracy against the Band 3 descriptors"),
+])
+def test_build_student_prompt_tells_gemini_the_length_penalty(word_count, expected):
+    result = prompts.build_student_prompt(build_response(word_count=word_count))
+    details = result.split("</task_details>")[0]
+
+    if expected is None:
+        assert "Length penalty" not in details
+    else:
+        assert "Length penalty: This response is under the minimum" in details
+        assert expected in details

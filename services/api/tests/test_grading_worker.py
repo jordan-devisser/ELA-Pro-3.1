@@ -13,7 +13,7 @@ from app.services.grading import ClaimedGradingJob, GradingJobLostError, Grading
 NOW = datetime(2026, 10, 17, tzinfo=timezone.utc)
 CLAIMED = ClaimedGradingJob(job_id=7, response_id=70, attempt_count=1)
 REQUEST = GradingRequest(
-    job_id=7, response_id=70, response_text="An essay.", word_count=2,
+    job_id=7, response_id=70, response_text="An essay.", task_number=2, word_count=260, distinct_word_count=140,
     system_prompt="system prompt", student_prompt="student prompt",
 )
 SAVED = NS(job_id=7, overall_band="6.5", annotation_count=3, dropped_quotes=())
@@ -31,6 +31,9 @@ def mocks(monkeypatch):
         build=Mock(return_value=REQUEST),
         request_grade=Mock(return_value="gemini grade"),
         blank_grade=Mock(return_value="blank grade"),
+        minimal_grade=Mock(return_value="minimal grade"),
+        apply_rule=Mock(side_effect=lambda grade, rule: f"{grade} after {rule}"),
+        rule=Mock(return_value="length rule"),
         save=Mock(return_value=SAVED),
         record=Mock(return_value="pending"),
     )
@@ -38,6 +41,9 @@ def mocks(monkeypatch):
     monkeypatch.setattr(worker, "build_grading_request", result.build)
     monkeypatch.setattr(worker, "request_grade", result.request_grade)
     monkeypatch.setattr(worker, "build_blank_response_grade", result.blank_grade)
+    monkeypatch.setattr(worker, "build_minimal_response_grade", result.minimal_grade)
+    monkeypatch.setattr(worker, "apply_length_rule", result.apply_rule)
+    monkeypatch.setattr(worker, "length_rule", result.rule)
     monkeypatch.setattr(worker, "save_grading_result", result.save)
     monkeypatch.setattr(worker, "record_grading_failure", result.record)
     monkeypatch.setattr(worker, "logger", Mock())
@@ -55,8 +61,9 @@ def test_grades_job_and_saves_result(mocks):
     assert worker.grade_next_job() is True
 
     mocks.request_grade.assert_called_once_with("system prompt", "student prompt")
+    mocks.rule.assert_called_once_with(2, 260)
     assert mocks.save.call_args.kwargs == {
-        "job_id": 7, "worker_id": worker.WORKER_ID, "grade": "gemini grade",
+        "job_id": 7, "worker_id": worker.WORKER_ID, "grade": "gemini grade after length rule",
         "response_text": "An essay.", "now": NOW,
     }
     mocks.record.assert_not_called()
@@ -72,6 +79,18 @@ def test_blank_response_skips_gemini(mocks):
 
     mocks.request_grade.assert_not_called()
     assert mocks.save.call_args.kwargs["grade"] == "blank grade"
+
+
+@pytest.mark.parametrize("word_count, distinct", [(20, 18), (7000, 1)])
+def test_minimal_response_skips_gemini(mocks, word_count, distinct):
+    # 20 words or fewer, or the same few words repeated (e.g. "test" pasted 7000 times)
+    mocks.build.return_value = GradingRequest(**{**REQUEST.__dict__, "word_count": word_count, "distinct_word_count": distinct})
+
+    assert worker.grade_next_job() is True
+
+    mocks.request_grade.assert_not_called()
+    mocks.minimal_grade.assert_called_once_with(word_count)
+    assert mocks.save.call_args.kwargs["grade"] == "minimal grade"
 
 
 @pytest.mark.parametrize("retryable", [True, False])
