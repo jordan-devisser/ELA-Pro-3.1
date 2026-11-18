@@ -716,6 +716,18 @@ function TeacherDashboard({ firstName, userID }: TeacherDashboardProps) {
     return [...weeks.entries()].sort(([a], [b]) => a.localeCompare(b)).slice(-8)
   }, [submissions])
 
+  const weeklyReviewRequestCounts = useMemo(() => {
+    const weeks = new Map<string, number>()
+    reviewRequests.forEach(request => {
+      const date = new Date(request.requested_at)
+      const weekStart = new Date(date)
+      weekStart.setDate(date.getDate() - ((date.getDay() + 6) % 7))
+      const key = weekStart.toISOString().slice(0, 10)
+      weeks.set(key, (weeks.get(key) ?? 0) + 1)
+    })
+    return [...weeks.entries()].sort(([a], [b]) => a.localeCompare(b)).slice(-8)
+  }, [reviewRequests])
+
   const taskTypeCounts = useMemo(() => {
     const counts = new Map<string, number>()
     submissions.forEach(submission => {
@@ -724,10 +736,6 @@ function TeacherDashboard({ firstName, userID }: TeacherDashboardProps) {
     })
     return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8)
   }, [submissions])
-
-  const scoreChartStudents = students.filter(student => student.averageBand !== null)
-    .sort((a, b) => (b.averageBand ?? 0) - (a.averageBand ?? 0))
-    .slice(0, 8)
 
   return (
     <main className="teacher-dashboard">
@@ -1471,29 +1479,6 @@ function TeacherDashboard({ firstName, userID }: TeacherDashboardProps) {
             )}
           </article>
           <article className="teacher-metric-card">
-            <h2>Average Band by Student</h2>
-            {scoreChartStudents.length === 0 ? (
-              <p className="teacher-empty-state">No student band scores are available.</p>
-            ) : (
-              <div className="teacher-score-list">
-                {scoreChartStudents.map(student => (
-                  <div className="teacher-score-row" key={student.id}>
-                    <span>{student.name.split(' ')[0]}</span>
-                    <div className="teacher-progress-track">
-                      <div
-                        className={teacherScoreClass(student.averageBand ?? 0)}
-                        style={{ width: `${((student.averageBand ?? 0) / 9) * 100}%` }}
-                      />
-                    </div>
-                    <strong className={teacherScoreClass(student.averageBand ?? 0)}>
-                      {(student.averageBand ?? 0).toFixed(1)}
-                    </strong>
-                  </div>
-                ))}
-              </div>
-            )}
-          </article>
-          <article className="teacher-metric-card">
             <h2>Exam Types</h2>
             {taskTypeCounts.length === 0 ? (
               <p className="teacher-empty-state">No exam submissions are available.</p>
@@ -1511,6 +1496,29 @@ function TeacherDashboard({ firstName, userID }: TeacherDashboardProps) {
                   </div>
                 ))}
               </div>
+            )}
+          </article>
+          <article className="teacher-metric-card">
+            <h2>Review Requests Per Week</h2>
+            {weeklyReviewRequestCounts.length === 0 ? (
+              <p className="teacher-empty-state">No review requests are available.</p>
+            ) : (
+              <>
+                <div className="teacher-chart teacher-weekly-chart">
+                  {weeklyReviewRequestCounts.map(([week, count]) => (
+                    <div className="teacher-chart-column" key={week}>
+                      <span>{count}</span>
+                      <div style={{
+                        height: `${Math.max(3, (count / Math.max(...weeklyReviewRequestCounts.map(([, value]) => value))) * 80)}px`,
+                      }} />
+                      <span>{formatDate(week)}</span>
+                    </div>
+                  ))}
+                </div>
+                <p className="teacher-metric-note">
+                  Includes pending and completed requests; cancelled requests are excluded.
+                </p>
+              </>
             )}
           </article>
         </section>
